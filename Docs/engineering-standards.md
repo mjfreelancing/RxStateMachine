@@ -1,4 +1,4 @@
-# Engineering Standards (input to the project constitution)
+# Engineering Standards
 
 These are the rules the project is built by. They combine product-level constraints with established
 .NET best practice. The wording is `MUST` / `SHOULD` so each rule can be checked. Feature-specific
@@ -156,8 +156,8 @@ not here.
   domain list.
 - Prefer the simplest design that satisfies the requirement. Later features MUST NOT leak partial
   designs into earlier features' public API.
-- The non-goals in [vision.md](vision.md) MUST NOT be built into the core without a constitutional
-  amendment. Saga-style usage is supported, but compensation, distributed coordination, and
+- The non-goals in [vision.md](vision.md) MUST NOT be built into the core without an amendment
+  to this document. Saga-style usage is supported, but compensation, distributed coordination, and
   long-running workflow scheduling belong in a separate companion library.
 - The repository `README.md` MUST describe the product only. It MAY link to the consumer-facing
   documents in `Docs/` (vision, observable model, use cases, glossary, references, diagrams) and MUST
@@ -189,8 +189,5 @@ not here.
   document; a violation requires a fix or a justified, recorded exception.
 - Commits MUST be focused and messages MUST describe the why; the release process MUST tag the commit
   that produced the published package.
-- Each feature's specification, plan, and tasks MUST be checked against this document before
+- Each feature's brief and implementation approach MUST be checked against this document before
   implementation; conflicts MUST be resolved before work begins.
-- Amendments to this document are made with a written rationale and versioned
-  (semantic: MAJOR for removals/redefinitions, MINOR for new principles or materially expanded
-  guidance, PATCH for clarifications).

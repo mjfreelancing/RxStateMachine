@@ -2,7 +2,7 @@
 
 **Builds on:** all previous features. **Prefix:** `HRD`.
 
-## Feature input (paste into `/speckit-specify`)
+## Feature description
 
 Finish the library. Add the opt-in queued firing mode that is safe under concurrent callers, prove it
 with reproducible stress tests, prove the hot path is fast and allocation-free with a benchmark
@@ -61,7 +61,7 @@ UC-5 (queued firing under load); all samples — see [use-cases.md](../use-cases
 ## Design decisions relied on
 DD-04, DD-09, DD-19, DD-21, DD-22.
 
-## Open questions (for `/speckit-clarify`)
+## Open questions
 - Default queue bound and behaviour at the bound.
 - Drain versus discard on dispose.
 - Whether to publish the package to a public feed immediately after the readiness check.

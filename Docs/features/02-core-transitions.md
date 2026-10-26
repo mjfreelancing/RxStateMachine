@@ -2,7 +2,7 @@
 
 **Builds on:** 01. **Prefix:** `CORE`.
 
-## Feature input (paste into `/speckit-specify`)
+## Feature description
 
 Provide the synchronous heart of the library: a generic, type-safe state machine whose states and
 triggers can be any .NET type, configured with a fluent API. A developer defines states, permitted
@@ -85,7 +85,7 @@ UC-1, UC-5 (reentry, internal), UC-7, UC-10 — see [use-cases.md](../use-cases.
 ## Design decisions relied on
 DD-06, DD-07, DD-08, DD-09, DD-10, DD-11, DD-12.
 
-## Open questions (for `/speckit-clarify`)
+## Open questions
 - Is a permit to the same state a reentry or a configuration error?
 - The final closed set of transition kinds (DD-11).
 - Shape of the payload-carrying trigger wrapper (DD-02).

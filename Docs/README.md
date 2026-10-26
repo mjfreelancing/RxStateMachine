@@ -19,14 +19,6 @@
 | -------- | -------------- |
 | [roadmap.md](roadmap.md) | Feature delivery order, risks, definition of a successful final deliverable |
 | [design-decisions.md](design-decisions.md) | Cross-cutting behaviours (`DD-nn`) that features rely on |
-| [engineering-standards.md](engineering-standards.md) | Engineering rules; the input to the project constitution |
+| [engineering-standards.md](engineering-standards.md) | Engineering rules the library is built by |
 | [api-sketch.md](api-sketch.md) | Illustrative, non-normative API and package layout |
-| [features/](features/) | One brief per feature, in delivery order; each is the input to one specification run |
-
-## Using these documents with Spec Kit
-
-1. Run the constitution step using `engineering-standards.md` as its input.
-2. For each brief in `features/`, in numeric order, run the specify step using the brief's
-   "Feature input" section, then clarify using its "Open questions", then plan and tasks.
-3. Requirement IDs in briefs use a feature prefix (for example `CORE-04`); decisions are `DD-nn`.
-   Neither changes when a document is edited, so specs can cite them.
+| [features/](features/) | One brief per feature, in delivery order; each defines that feature's requirements |

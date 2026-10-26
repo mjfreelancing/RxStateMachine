@@ -2,7 +2,7 @@
 
 **Builds on:** 04, 07. **Prefix:** `EXP`.
 
-## Feature input (paste into `/speckit-specify`)
+## Feature description
 
 Let developers turn a machine's configuration into documentation: diagrams in Mermaid and D2 text
 formats they can paste into pull requests and docs, and a plain-text report listing states,
@@ -47,7 +47,7 @@ UC-1 — see [use-cases.md](../use-cases.md) and the sample outputs in [diagrams
 ## Design decisions relied on
 DD-20.
 
-## Open questions (for `/speckit-clarify`)
+## Open questions
 - Final detail-level content and label wording.
 - Is the format-neutral seam internal only, or a public extension point for consumers' own formats?
 

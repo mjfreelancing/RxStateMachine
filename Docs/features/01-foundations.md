@@ -2,7 +2,7 @@
 
 **Builds on:** nothing. **Prefix:** `FND`.
 
-## Feature input (paste into `/speckit-specify`)
+## Feature description
 
 Establish the RxStateMachine project so every later feature is built and verified the same way: a
 single multi-targeted NuGet package, an automated build-and-test pipeline on GitHub Actions with
@@ -122,7 +122,7 @@ DD-22 (how targets are measured).
 - SC-3 Introducing an undocumented public member, an unrecorded API change, a formatting violation, or
   a vulnerable dependency each independently turns CI red.
 
-## Proposed defaults (tool choices to confirm in `/speckit-clarify` or `/speckit-plan`)
+## Proposed defaults (tool choices to confirm before implementation)
 Tool names are kept out of the requirements above; these are the intended picks.
 - **Versioning:** MinVer, deriving the version from git tags (alternative: Nerdbank.GitVersioning if
   a committed version file is wanted).
@@ -135,7 +135,7 @@ Tool names are kept out of the requirements above; these are the intended picks.
   supports the runtime chosen for its test leg (FND-15) before committing to it.
 - **Branching:** trunk-based (FND-26). Revisit only if old major versions must be maintained.
 
-## Open questions (for `/speckit-clarify`)
+## Open questions
 - Confirm the proposed defaults above.
 - **Whether to keep `netstandard2.0` as a target.** It is the only thing that makes the package
   usable from .NET Framework 4.7.2+/4.8, and it is also the only source of the shims and `#if` gates

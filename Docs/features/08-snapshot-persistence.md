@@ -2,7 +2,7 @@
 
 **Builds on:** 06, 07. **Prefix:** `PER`.
 
-## Feature input (paste into `/speckit-specify`)
+## Feature description
 
 Allow a machine to be saved and restored. A snapshot captures the machine's position (including
 hierarchy history, and a reserved place for the pending triggers queued mode adds in feature 10) as
@@ -50,7 +50,7 @@ UC-1 (persist-on-change), UC-8 — see [use-cases.md](../use-cases.md).
 ## Design decisions relied on
 DD-05, DD-10, DD-14, DD-17, DD-18, DD-19.
 
-## Open questions (for `/speckit-clarify`)
+## Open questions
 - What does a subscriber see immediately after a restore?
 - How much configuration identity is verified on restore (names only, or full shape)?
 - Which serializer, if any, does a sample use to show persisting a snapshot?

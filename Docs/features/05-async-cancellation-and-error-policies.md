@@ -2,7 +2,7 @@
 
 **Builds on:** 02, 03, 04. **Prefix:** `ASY`.
 
-## Feature input (paste into `/speckit-specify`)
+## Feature description
 
 Add asynchronous behaviour and failure handling. Guards, entry/exit/transition actions, and firing
 itself gain awaitable variants that never block, accept cancellation, and keep the machine consistent
@@ -57,7 +57,7 @@ UC-2, UC-6 — see [use-cases.md](../use-cases.md).
 ## Design decisions relied on
 DD-07, DD-08, DD-11, DD-13, DD-16.
 
-## Open questions (for `/speckit-clarify`)
+## Open questions
 - Behaviour of overlapping `FireAsync` calls in immediate mode: reject, queue, or serialize?
 - What exactly does a cancelled awaited firing return or throw once the position is committed?
 

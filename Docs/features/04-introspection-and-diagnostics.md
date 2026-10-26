@@ -2,7 +2,7 @@
 
 **Builds on:** 02, 03. **Prefix:** `INS`.
 
-## Feature input (paste into `/speckit-specify`)
+## Feature description
 
 Let developers and tools ask a machine questions without firing anything: which triggers are permitted
 right now (honouring guards), what is the full configured shape of the machine, why was a particular
@@ -41,7 +41,7 @@ UC-6, UC-7 (permitted triggers drive UI) — see [use-cases.md](../use-cases.md)
 ## Design decisions relied on
 DD-06, DD-13, DD-15.
 
-## Open questions (for `/speckit-clarify`)
+## Open questions
 - Should the description include payload types and action names?
 - Is the description a live view or a point-in-time snapshot?
 - Do guard evaluations performed by a query appear on the guard-result stream (OBS-04)? Proposed:

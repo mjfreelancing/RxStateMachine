@@ -2,7 +2,7 @@
 
 **Builds on:** 02–05. **Prefix:** `HIE`.
 
-## Feature input (paste into `/speckit-specify`)
+## Feature description
 
 Let states nest. A state can be declared a substate of a superstate, inherits the superstate's
 transitions, and can be asked whether the machine is "in" a superstate whenever it is in any of its
@@ -51,7 +51,7 @@ UC-3 (draft-of-published) — see [use-cases.md](../use-cases.md).
 ## Design decisions relied on
 DD-06, DD-07, DD-08, DD-10, DD-18.
 
-## Open questions (for `/speckit-clarify`)
+## Open questions
 - Exit/entry rule for a transition from a substate to an ancestor, and for reentry of a superstate.
 - Whether the wording "a superstate used as destination without an initial substate is an error" also
   covers unresolvable composite destinations.

@@ -2,7 +2,7 @@
 
 **Builds on:** 02. **Prefix:** `OBS`.
 
-## Feature input (paste into `/speckit-specify`)
+## Feature description
 
 Make the machine a first-class reactive citizen. It exposes its current state as a hot observable that
 replays the latest value, plus streams for state changes, transitions, transition completions, guard
@@ -66,7 +66,7 @@ UC-1, UC-4, UC-7, UC-9 — see [use-cases.md](../use-cases.md).
 ## Design decisions relied on
 DD-02, DD-08, DD-10, DD-13, DD-15, DD-22.
 
-## Open questions (for `/speckit-clarify`)
+## Open questions
 - Does the transition record include a duration (DD-12)?
 - What happens when observable input arrives concurrently in immediate mode: rejected, queued, or
   serialized?

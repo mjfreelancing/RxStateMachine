@@ -4,7 +4,7 @@ There are no milestones, sprints, or deadlines. Features are built **in the orde
 completed and verified before the next starts. The only milestone is the **final deliverable**: the
 complete library, documentation, and samples, released as a stable package.
 
-Each feature has a brief in [features/](features/) that is the input to one specification run.
+Each feature has a brief in [features/](features/) that defines its requirements.
 
 | # | Feature | Brief | Builds on | Relative complexity |
 | - | ------- | ----- | --------- | ------------------- |

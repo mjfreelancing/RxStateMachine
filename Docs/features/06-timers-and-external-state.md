@@ -2,7 +2,7 @@
 
 **Builds on:** 03, 05. **Prefix:** `TES`.
 
-## Feature input (paste into `/speckit-specify`)
+## Feature description
 
 Support time-driven behaviour and state that lives outside the machine. Developers can fire a trigger
 after a delay, attach a timeout to a state ("after N in this state, fire Y") that arms on entry and
@@ -50,7 +50,7 @@ UC-3, UC-4, UC-6, UC-8 — see [use-cases.md](../use-cases.md).
 ## Design decisions relied on
 DD-05, DD-13, DD-14, DD-17, DD-22.
 
-## Open questions (for `/speckit-clarify`)
+## Open questions
 - Winner rule when a timeout and a trigger race in a way that is not decided by processing order.
 - Does the external getter/setter also apply to hierarchy state (feature 07)?
 - Are timeouts expressed per state, per trigger, or both?
