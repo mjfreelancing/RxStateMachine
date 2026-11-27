@@ -10,7 +10,7 @@ Use coverage to find gaps in the code that was added or changed, then close them
 ## The command
 
 The coverage command, its output location and whether any floor applies are defined in `Running things`
-and `Quality gates` in `.github/copilot-instructions.md`. If coverage is not defined there yet, say so
+and `Quality gates` in `AGENTS.md`. If coverage is not defined there yet, say so
 and ask the human how they want it measured; do not add a coverage package or tool on their behalf.
 
 ## Procedure

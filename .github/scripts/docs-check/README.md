@@ -17,7 +17,7 @@ run by hand before a change is offered for review, and by the `adr` and `prd-del
   "No records yet."
 - **Relative links** — every Markdown link in `Docs/` and `.github/` (recursively) and in the root
   `README.md` must resolve. Links inside fenced code blocks, absolute URLs and bare anchors are ignored.
-- **Instruction citations** — an `ADR-NNNN` in `.github/instructions/` or `.github/copilot-instructions.md`
+- **Instruction citations** — an `ADR-NNNN` in `.github/instructions/` or `AGENTS.md`
   must name an ADR that exists and is `accepted`.
 - **Document identifiers in code** — a `PRD-NNNN` or `ADR-NNNN` in a code or configuration file
   (`.cs`, `.csproj`, `.props`, `.targets`, `.json`, `.yml`, `.editorconfig`, `.ps1` and similar; the full

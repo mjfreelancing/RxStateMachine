@@ -43,7 +43,7 @@
 - [ ] C.1 Cross-reference every PRD requirement and edge case and record where each is met
 - [ ] C.2 Full build of every target framework with warnings cleared in touched code
 - [ ] C.3 Full test suite on every target framework
-- [ ] C.4 Every agreed quality gate in `.github/copilot-instructions.md`
+- [ ] C.4 Every agreed quality gate in `AGENTS.md`
 - [ ] C.5 Coverage of every new or changed line and branch
 - [ ] C.6 Decisions taken in delivery: ADR raised, or the reason none is needed
 - [ ] C.7 Manual test plan, or record `Not required` and name the automated coverage

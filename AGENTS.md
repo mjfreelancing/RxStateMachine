@@ -1,13 +1,33 @@
 # RxStateMachine
 
-RxStateMachine is a generic, type-safe, observable-first state machine library for .NET, built on
-System.Reactive. The product overview is in the root `README.md`.
+Instructions for any coding agent working in this repository (GitHub Copilot in VS Code, Claude Code or
+others). RxStateMachine is a generic, type-safe, observable-first state machine library for .NET, built
+on System.Reactive. The product overview is in the root `README.md`.
 
 Layout: there is no source code yet. Requirements live in `Docs/prd/`, decisions in `Docs/adr/`, binding
 conventions in `Docs/standards/`, and the map of every document in `Docs/README.md`. Scoped rules live in
-`.github/instructions/` (applied by `applyTo` glob) and multi-step workflows in `.github/skills/`. The
-source layout, build and test commands are settled by the first PRD that delivers code; until then,
-`Running things` below says so.
+`.github/instructions/` and multi-step workflows in `.github/skills/`. The source layout, build and test
+commands are settled by the first PRD that delivers code; until then, `Running things` below says so.
+
+## Scoped rules and workflows
+
+GitHub Copilot applies the scoped rules by their `applyTo` glob and offers the workflows on its own.
+Other agents may not, so whatever tool you are, read the matching file before you start:
+
+| Before you…                                       | Read                                                    |
+| ------------------------------------------------- | ------------------------------------------------------- |
+| edit or write any `.cs` file                      | `.github/instructions/csharp.instructions.md`           |
+| edit or write a test (`*Tests*/**/*.cs`)          | `.github/instructions/dotnet-tests.instructions.md`, as well |
+| turn a feature idea into a PRD                    | `.github/skills/prd-discovery/SKILL.md`                 |
+| deliver a discovered PRD                          | `.github/skills/prd-delivery/SKILL.md`                  |
+| make a change that has no PRD                     | `.github/skills/feature-implementation/SKILL.md`        |
+| record an architectural decision                  | `.github/skills/adr/SKILL.md`                           |
+| write or extend unit tests                        | `.github/skills/dotnet-unit-test/SKILL.md`              |
+| run tests                                         | `.github/skills/run-tests/SKILL.md`                     |
+| measure coverage                                  | `.github/skills/code-coverage/SKILL.md`                 |
+| write XML documentation                           | `.github/skills/document-csharp/SKILL.md`               |
+
+The list of workflows is in `.github/skills/README.md`.
 
 ## Working agreement
 
@@ -22,6 +42,7 @@ source layout, build and test commands are settled by the first PRD that deliver
 - Before an architectural change, read `Docs/adr/README.md`. Do not contradict an accepted ADR without asking. A change that makes a new architectural decision adds a proposed ADR in the same change.
 - Never remove existing comments. If one looks out of date, ask before changing it (spelling fixes are fine).
 - Never run a git command that changes the repository or working tree (including `git mv`, `git rm`, `git add`, `git stash`, `git checkout`, `git restore`, `git reset`, `git commit` and `git push`) without the user's explicit approval. Read-only commands (`git status`, `git diff`, `git log`, `git show`, `git blame`) are fine. The user reviews changes and stages/commits themselves; make edits in the working tree only. Rename or delete files with ordinary file operations rather than their git equivalents, and ask first if a git write is genuinely needed.
+- In documentation, never describe the planning as an earlier or previous phase: say "the planning capture" for `Docs/planning-capture.md`. Never name or refer to other repositories in any file.
 
 ## Code style (all languages)
 
@@ -62,3 +83,4 @@ The definition of done is in `Docs/standards/workflow.md` (rule 3):
 - Coding conventions: `Docs/standards/` (C#: `Docs/standards/csharp.md`; tool-checked rules in `.editorconfig`; tests: `Docs/standards/testing.md`; build and CI: `Docs/standards/build.md`; packaging: `Docs/standards/packaging.md`; releases: `Docs/standards/release.md`; working practice: `Docs/standards/workflow.md`)
 - PRDs: `Docs/prd/README.md`
 - Unsettled planning notes: `Docs/planning-capture.md` (scratch; nothing in it is agreed)
+- Picking up the work in a new session: `Docs/handover.md`

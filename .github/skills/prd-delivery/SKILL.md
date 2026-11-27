@@ -37,7 +37,7 @@ skill.
 - **Track progress in the plan.** Tick each sub-task's checkbox (`- [x]`) as it is implemented and keep each stage's `Progress: n/total complete` line accurate. Reference work by task number (e.g. `2.3`) in summaries and questions.
 - **Stay inside PRD scope.** Do not refactor unrelated code or change public API shape beyond what the PRD specifies; ask if scope is unclear.
 - **Never reference PRDs, ADRs, task lists, stage numbers or requirement IDs in code, tests, comments or test names.** Those belong only inside `Docs/` (the plan file lives in `Docs/prd/`, so references to the PRD are fine in it).
-- Obey `.github/copilot-instructions.md` and the scoped `.github/instructions/` file for every area the stage touches.
+- Obey `AGENTS.md` and the scoped `.github/instructions/` file for every area the stage touches.
 
 ## Procedure
 
@@ -81,9 +81,9 @@ delivery holds as a whole. Run every check below, report each result, then **sto
 A failing check is reported and paused on — never worked around.
 
 1. **Cross-reference the requirements.** For each numbered requirement and edge case in the PRD, name the code and the test that satisfy it. Put the result in the report as a requirement table. An unaccounted requirement is a blocker: implement it or have the human amend the PRD — never close a PRD with a requirement unaccounted for. A requirement the PRD marks out of scope is listed as out of scope, not as a gap.
-2. **Full build, warnings cleared.** Build every target framework with the build command in `.github/copilot-instructions.md` (`Running things`). Fix every warning in code this PRD touched in the code itself — not with a `#pragma` or a blanket `NoWarn`. A warning that predates the PRD is reported, not fixed, unless the human asks.
+2. **Full build, warnings cleared.** Build every target framework with the build command in `AGENTS.md` (`Running things`). Fix every warning in code this PRD touched in the code itself — not with a `#pragma` or a blanket `NoWarn`. A warning that predates the PRD is reported, not fixed, unless the human asks.
 3. **Full test suite**, on every target framework the build produces.
-4. **Every agreed quality gate.** Run each gate listed under `Quality gates` in `.github/copilot-instructions.md` and report each result. Do not invent gates that are not listed; if one seems missing, say so and ask whether to raise it.
+4. **Every agreed quality gate.** Run each gate listed under `Quality gates` in `AGENTS.md` and report each result. Do not invent gates that are not listed; if one seems missing, say so and ask whether to raise it.
 5. **Coverage of the new code.** Run the `code-coverage` skill over the code this PRD added or changed and check that every new or changed line and branch is exercised. Report what is uncovered together with the reason a line cannot be reached — unreachable code is a defect, not a coverage gap.
 6. **List the decisions delivery took that no ADR covers.** Re-read the work: a shape chosen because the first attempt failed, a contract detail settled in a stage, a constraint discovered late. For each one, decide whether it meets the significance test in the "When to write one" section of [the ADR guide](../../../Docs/adr/README.md). Ask, and if approved, raise a `proposed` ADR for each that does, and name it in the report. For each that does not, say in one line why it is a rule or a product detail instead. A delivery that reports "no ADR needed" without listing what it considered has not done this check.
 7. **Report and stop.** Summarize the requirement table, the build and warning results, the suite and gate results, the coverage outcome and the ADRs raised, then stop for final approval. No bookkeeping happens before the human approves.

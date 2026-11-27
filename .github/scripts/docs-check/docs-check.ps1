@@ -7,8 +7,8 @@
     Checks, and fails on:
       - an ADR whose front matter is missing, unsupported or invalid;
       - a generated ADR index that is out of date;
-      - a broken relative link in Markdown under Docs/ or .github/, or in the root README.md;
-      - an instruction file (.github/instructions/ or .github/copilot-instructions.md) citing an ADR that
+      - a broken relative link in Markdown under Docs/ or .github/, or in the root README.md or AGENTS.md;
+      - an instruction file (.github/instructions/ or AGENTS.md) citing an ADR that
         does not exist or is not accepted;
       - a PRD or ADR identifier written into code or configuration anywhere outside the documentation.
 
@@ -57,11 +57,11 @@ $script:IndexEndMarker = '<!-- END GENERATED INDEX -->'
 
 # Markdown whose relative links must resolve: everything under these folders, plus these files.
 $script:LinkScopeDirectories = @('Docs', '.github')
-$script:LinkScopeFiles = @('README.md')
+$script:LinkScopeFiles = @('README.md', 'AGENTS.md')
 
 # Instruction files whose ADR citations must name an accepted record.
 $script:InstructionDirectory = '.github/instructions'
-$script:InstructionFiles = @('.github/copilot-instructions.md')
+$script:InstructionFiles = @('AGENTS.md')
 
 # The code scan covers the whole repository except these top-level folders (git's own store, the
 # documentation itself, and the agent configuration) ...

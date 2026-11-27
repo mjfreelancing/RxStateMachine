@@ -30,11 +30,11 @@ that restores documented behaviour, internal refactoring, tests, samples, build 
 ## Validate
 
 - Run the smallest scope that proves the change, then broaden only when the result is unclear. `run-tests` has the commands.
-- Run every gate listed under `Quality gates` in `.github/copilot-instructions.md` that the change could affect.
+- Run every gate listed under `Quality gates` in `AGENTS.md` that the change could affect.
 - New or changed lines and branches should be exercised; `code-coverage` measures it when the work deserves the run.
 
 ## Stop
 
 - **One stage at a time.** In a staged plan, implement the approved stage, validate it, and stop; never begin the next stage until the human approves it.
-- Obey the working agreement in `.github/copilot-instructions.md`: no unrelated refactors, no unapproved public API changes, no PRD or ADR IDs in code.
+- Obey the working agreement in `AGENTS.md`: no unrelated refactors, no unapproved public API changes, no PRD or ADR IDs in code.
 - Never stage or commit. Summarize the changed files, behaviour and public-API impact and any follow-up, offer a commit message, and stop.

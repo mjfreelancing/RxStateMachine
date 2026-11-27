@@ -103,7 +103,7 @@ Describe 'docs-check' {
 
             # The instruction files cite a record, so they must not cite one that no longer exists.
             Set-FixtureFile -RelativePath '.github/instructions/library.instructions.md' -Value "Operators are pure.`n"
-            Set-FixtureFile -RelativePath '.github/copilot-instructions.md' -Value "Operators are pure.`n"
+            Set-FixtureFile -RelativePath 'AGENTS.md' -Value "Operators are pure.`n"
         }
 
         It 'regenerates an empty index and then passes' {
@@ -243,11 +243,11 @@ Describe 'docs-check' {
                 Should -Match ".github/instructions/library.instructions.md: cites ADR-0005, which is 'proposed' rather than 'accepted'"
         }
 
-        It 'checks copilot-instructions.md and rejects a citation of an ADR that does not exist' {
+        It 'checks AGENTS.md and rejects a citation of an ADR that does not exist' {
             New-FixtureCopy -Name 'bad' | Out-Null
 
             Get-Errors { param($e) Test-InstructionCitations -Records (Get-AdrRecords -Errors $e) -Errors $e } |
-                Should -Match '.github/copilot-instructions.md: cites ADR-0099, which does not exist'
+                Should -Match 'AGENTS.md: cites ADR-0099, which does not exist'
         }
 
         It 'accepts a citation of an accepted ADR' {

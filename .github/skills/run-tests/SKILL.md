@@ -12,7 +12,7 @@ the full suite.
 ## Commands
 
 The solution name, test projects and any repository script are defined in `Running things` in
-`.github/copilot-instructions.md`. Use those first. If that section still says the commands are not
+`AGENTS.md`. Use those first. If that section still says the commands are not
 defined, there is no solution yet: say so and stop.
 
 These `dotnet` CLI forms apply once a solution exists. Run them from the repository root unless
