@@ -1,0 +1,8 @@
+# Git stores text as LF and checks out the platform's line endings, whatever core.autocrlf says.
+# See Docs/standards/csharp.md, "Files: spaces, encoding, line endings".
+* text=auto
+
+# The working-tree ending is a correctness issue for these, so it is pinned.
+*.sh text eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
