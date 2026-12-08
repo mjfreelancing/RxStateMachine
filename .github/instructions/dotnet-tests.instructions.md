@@ -30,7 +30,7 @@ rule document is not agreed: ask before adopting one.
 - Assert observable behaviour; verify an interaction only when it (or its absence) is the behaviour, and pair a negative assertion with a positive one.
 - When mocking: never the type under test, a type the library doesn't own, or a pure collaborator; never add an interface just for a mock.
 - Reach internals through `InternalsVisibleTo`, never by making a type public; add `DynamicProxyGenAssembly2` only when something internal is first mocked.
-- Fixture member order: shared fields, constructor and disposal first; nested test classes next; private helpers last.
+- Fixture member order follows production order: nested test classes first; then shared constants and fields, constructor and disposal (kept together); private helpers last.
 - Extend a shared helper on the third repetition; a little duplication that keeps a test readable is fine.
 - Shouldly: `ignoreOrder: true` when collection order isn't the behaviour; assert throws through a lambda and `ShouldThrow<T>()`; assert the count before `ShouldAllBe`.
 - No coverage floor; read coverage for the code you touched and cover every behaviour and decision branch, error paths included. Coverage is Microsoft.CodeCoverage plus ReportGenerator through the repository's coverage script (created with the first test project); never add Coverlet. Mutation testing is not used. `[ExcludeFromCodeCoverage]` only with a `Justification`, for code unreachable by design.

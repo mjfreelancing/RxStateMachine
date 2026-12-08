@@ -74,8 +74,8 @@ collaborators, lambdas and Rx's testable observers. When a seam genuinely needs 
 ### 4. Property and snapshot testing arrive with the feature that needs them
 
 - **Property-based tests** are not part of the baseline. The PRD whose invariants call for them (for
-  example "never transition to an unconfigured state") decides; FsCheck is the first option to consider.
-- **Snapshot tests** use Verify, added with the first feature that generates output (diagram export).
+  example "never transition to an unconfigured state") decides; **FsCheck** is the first option to consider.
+- **Snapshot tests** use **Verify**, added with the first feature that generates output (diagram export).
   Once in use: prefer one `await Verifier.Verify(content)` over several string assertions; never mix the
   two in one test; snapshots live in a `Snapshots` folder configured in a `[ModuleInitializer]` with
   `Verifier.UseProjectRelativeDirectory("Snapshots")`; machine-specific content is scrubbed there; approve
@@ -209,10 +209,9 @@ in a test is taken seriously rather than suppressed.
 
 ### 18. Fixture member order
 
-One difference from the production order: nested test classes move from first to just before the
-private helpers. Shared constants, fields, the constructor and disposal come first (what every test
-receives), then the nested test classes, then the shared helpers a test chooses to call. The constructor
-and disposal stay together.
+A fixture follows the production order ([csharp.md](csharp.md) rule 24), so the nested test classes come
+first, before everything else: then shared constants and fields, the constructor and disposal, and last
+the shared helpers a test chooses to call. The constructor and disposal stay together.
 
 ### 19. Shared helpers on the third use
 
