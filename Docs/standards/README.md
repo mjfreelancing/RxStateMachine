@@ -20,7 +20,7 @@ Conventions are agreed one topic at a time, when the work that needs them arrive
 
 ## Adding one
 
-- Agree the rule with the maintainer first; never add a rule on an agent's initiative.
+- Agree the rule with the maintainer first.
 - One topic per file, named for the topic (for example `testing.md`, `public-api.md`).
 - Rules a tool can decide go in `.editorconfig` (or the build settings) as well; the matching
   `.github/instructions/` file condenses only the rules review enforces, citing the rule document.
