@@ -1,7 +1,6 @@
 # Working practice
 
-How a change is made, recorded and reviewed. The rules were agreed with the maintainer on 2026-11-27,
-before any code existed. Which feature comes next and how it is planned is in
+How a change is made, recorded and reviewed. Which feature comes next and how it is planned is in
 [Docs/prd/README.md](../prd/README.md).
 
 ## 1. Every change reaches `main` through a pull request

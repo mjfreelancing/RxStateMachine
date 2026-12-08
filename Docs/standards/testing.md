@@ -1,7 +1,7 @@
 # Test conventions
 
-How tests are written in this repository. The rules were agreed with the maintainer on 2026-11-27,
-before any code existed; the enforcement tags are the ones defined in [csharp.md](csharp.md#enforcement-tags).
+How tests are written in this repository. The enforcement tags are the ones defined in
+[csharp.md](csharp.md#enforcement-tags).
 Everything in [csharp.md](csharp.md) applies to test code too, except the relaxations in
 [rule 17](#17-where-test-code-differs-from-the-c-rules).
 

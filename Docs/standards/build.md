@@ -1,7 +1,6 @@
 # Build and CI conventions
 
-How the repository is built and checked, on a developer machine and in CI. The rules were agreed with
-the maintainer on 2026-11-27, before any code existed.
+How the repository is built and checked, on a developer machine and in CI.
 
 What the package contains is in [packaging.md](packaging.md); how a release is published is in
 [release.md](release.md).

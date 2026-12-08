@@ -1,8 +1,7 @@
 # Packaging conventions
 
-What the library ships as and how the package is built. The rules were agreed with the maintainer on
-2026-11-27, before any code existed. The package is built by the build script's pack step
-([build.md](build.md) rule 1).
+What the library ships as and how the package is built. The package is built by the build script's
+pack step ([build.md](build.md) rule 1).
 
 How a release is published is in [release.md](release.md).
 

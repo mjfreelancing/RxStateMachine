@@ -1,8 +1,7 @@
 # C# code conventions
 
-How C# is written in this repository. Each rule says how it is enforced; the rules were agreed with the
-maintainer on 2026-11-27, before any code existed. Where a rule depends on the target frameworks it
-cites [ADR-0001](../adr/ADR-0001-the-library-targets-net10-and-above.md).
+How C# is written in this repository. Each rule says how it is enforced. Where a rule depends on the
+target frameworks it cites [ADR-0001](../adr/ADR-0001-the-library-targets-net10-and-above.md).
 
 [`.editorconfig`](../../.editorconfig) holds every rule a tool can decide; this document states each rule
 once, with the reason. `.github/instructions/csharp.instructions.md` carries the review-only rules in

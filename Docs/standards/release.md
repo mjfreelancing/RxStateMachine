@@ -1,7 +1,6 @@
 # Release conventions
 
-How a version of the package reaches nuget.org and how changes are recorded for consumers. The rules
-were agreed with the maintainer on 2026-11-27, before any code existed.
+How a version of the package reaches nuget.org and how changes are recorded for consumers.
 
 ## 1. Releases are published by a tag-triggered workflow
 
