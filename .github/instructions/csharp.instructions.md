@@ -14,7 +14,7 @@ the rule document is not agreed: ask before adopting one.
 ## Review-only rules
 
 - One type per file, named for the type without generic arity; nested types are exempt.
-- `sealed` unless inheritance is a designed, documented extension point. `internal` unless a consumer genuinely needs it public.
+- `sealed` unless inheritance is a designed, documented extension point. `internal` unless a consumer genuinely needs it public; never public so a test can reach it (`InternalsVisibleTo` does that).
 - No primary constructors on classes or structs; positional records and the base-call-only form (`class X() : Base(50)`) are allowed.
 - `const` only for values that can never change; otherwise `static readonly`.
 - Never use the null-forgiving `!`; restructure or guard. Use `required`, never `= null!`. Annotate `Try…` `out` parameters with `[NotNullWhen(true)]`, throw helpers with `[DoesNotReturn]`, and use `nameof` in attributes. Public state/trigger type parameters take `notnull`.
@@ -27,7 +27,7 @@ the rule document is not agreed: ask before adopting one.
 - Member order: nested types, constants, static readonly fields, readonly dependency fields, other fields, properties, constructors, then methods public → protected → internal → private.
 - Chain constructor overloads to one main constructor; declare backing fields in parameter order.
 - Spell names out, lambda parameters included (`transition => …`, never `x => …`); accepted short forms are `config`, `info`, `max`/`min`, `id`, `kvp`, and `i` as a single `for` counter.
-- Acronyms: two letters uppercase (`IO`), three or more PascalCase (`Json`); one-word abbreviations as words (`Id`).
+- Acronyms: two letters uppercase (`IO`), three or more PascalCase (`Json`); one-word abbreviations as words (`Id`). Expand it and count the words to tell a two-letter acronym from an abbreviation. Product names keep their own spelling (`Rx`).
 - `GetX` throws when missing, `FindXOrDefault` returns `null`, `TryGetX` returns `bool` plus an annotated `out`. A `Get…` never returns `null`.
 - Return `IReadOnlyList<T>` (or `IReadOnlyCollection<T>`) for materialised results, `IEnumerable<T>` only when laziness is the contract, and an empty collection, never `null`.
 - `Async` suffix on every awaitable-returning method except tests. `CancellationToken` last, optional on the public API, passed to every call that accepts one.
