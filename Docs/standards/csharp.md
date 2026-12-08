@@ -370,6 +370,24 @@ A two-letter acronym is uppercase (`IO`, `UI`), and lowercase when it starts a c
 An acronym of three or more letters is PascalCase (`Json`, `Http`, `Xml`). An abbreviation of one word is
 cased as a word (`Id`, `Db`). Test: expand it and count the words.
 
+The count only decides two-letter forms: two words make an acronym, one word an abbreviation. Three
+letters or more are PascalCase either way.
+
+| Short form | Expands to                  | Words | Cased as           | In a name                     |
+| ---------- | --------------------------- | ----- | ------------------ | ----------------------------- |
+| `IO`       | Input/Output                | 2     | two-letter acronym | `IOException`, `ioStream`     |
+| `UI`       | User Interface              | 2     | two-letter acronym | `UIElement`, `uiThread`       |
+| `OS`       | Operating System            | 2     | two-letter acronym | `OSVersion`, `osName`         |
+| `Id`       | Identifier                  | 1     | a word             | `ManagedThreadId`, `id`       |
+| `Db`       | Database                    | 1     | a word             | `DbConnection`, `dbCommand`   |
+| `Json`     | JavaScript Object Notation  | 3     | PascalCase         | `JsonSerializer`, `jsonText`  |
+| `Http`     | Hypertext Transfer Protocol | 3     | PascalCase         | `HttpClient`, `httpClient`    |
+
+So never `ID`, `DB`, `Ui` or `JSON`.
+
+A product or brand name keeps its own spelling and is not counted: `Rx`, as in `RxStateMachine` and
+Rx.NET, stays `Rx` although it stands for two words.
+
 ### 29. The name says what happens when it is not found
 
 `[review]`
