@@ -533,6 +533,11 @@ on, and review asks whether the rest says anything.
 - Immutable by default: state changes only where the design needs it to.
 - The simplest design that meets the requirement. No abstraction, option or extension point for a
   hypothetical need, and no partial design for a later feature leaking into the public API early.
+- Duplication is removed on the third occurrence: a second copy is tolerated, the third is extracted, so
+  the abstraction is shaped by three real cases rather than guessed from two. The exception is logic
+  that decides one behaviour of the engine (how guards are evaluated, for example): it exists in one
+  place from the start, because two copies that drift apart make the library contradict itself. Tests
+  follow the same rule ([testing.md](testing.md) rule 19).
 
 **Why.** Every public type and option is a promise to consumers. A seam added for a need that never
 arrives still has to be documented, tested and kept compatible.

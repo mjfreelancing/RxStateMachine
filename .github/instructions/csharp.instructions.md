@@ -38,6 +38,7 @@ the rule document is not agreed: ask before adopting one.
 - Throw the most specific BCL exception, never `Exception`/`SystemException`/`ApplicationException`; the message names the state and trigger and says how to fix it.
 - Catch only what you can act on; `throw;` not `throw ex;`; to rethrow outside the `catch`, `ExceptionDispatchInfo.Capture` then `.Throw()`; keep the inner exception; use `when` filters; never swallow silently; let `OperationCanceledException` propagate.
 - One clear responsibility per type and method; composition over inheritance; immutable by default; the simplest design that meets the requirement, with no abstraction, option or extension point for a hypothetical need.
+- Extract duplication on the third occurrence, not the second; but logic that decides one engine behaviour (such as guard evaluation) exists in one place from the start.
 - Comments explain why. No commented-out or unused code, and no `TODO`: deferred work goes in the PRD's Out of Scope or deferred list, never in code.
 - Library code: no static mutable state, no dynamic code loading, no deserialization of untrusted input. The library is `IsAotCompatible`; fix trimming/AOT warnings, never suppress them without a justification.
 
