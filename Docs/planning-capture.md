@@ -457,7 +457,7 @@ a candidate to argue, not a rule. Wording kept close to the original so the cand
 
 **ES-9 Security and supply chain**
 - ES-9.1 No dynamic code loading; no deserialization of untrusted input in the core. — **settled:** standards/csharp.md rule 42
-- ES-9.2 Dependencies scanned for known vulnerabilities in CI on every change and on a schedule. — on every change **settled:** standards/build.md rule 10 (NuGet Audit); the schedule is **dropped:** standards/release.md rule 6
+- ES-9.2 Dependencies scanned for known vulnerabilities in CI on every change and on a schedule. — on every change **settled:** standards/build.md rule 10 (NuGet Audit as a separate, non-blocking CI check); the schedule is **dropped:** standards/release.md rule 6
 - ES-9.3 A `SECURITY.md` describing how to report vulnerabilities. — **settled:** standards/release.md rule 4
 - ES-9.4 Dependencies pinned centrally; no secrets in the repository. — **settled:** standards/packaging.md rule 6 and standards/release.md rule 2
 
@@ -580,7 +580,7 @@ _Build and quality gates_
 - **FND-10** Every public member has XML documentation; a missing comment is a build error. — **settled:** standards/csharp.md rule 39 (CS1591)
 - **FND-11** Version from a single source; deterministic builds with source link and symbol packages. — **settled:** standards/packaging.md rule 4 (one `Version` property)
 - **FND-12** Package validation on every pack: framework-compatibility across target assets; baseline against the previous release for stable releases, skipped when none exists (FND-E8). — validation on every pack **settled:** standards/packaging.md rule 5; the previous-release baseline **settled:** rule 5 (from the first stable release)
-- **FND-13** Dependencies scanned for vulnerabilities on every change and by a scheduled workflow (at least weekly); a failed scheduled run is the notification. — on every change **settled:** standards/build.md rule 10 (NuGet Audit at restore); the scheduled workflow is **dropped:** standards/release.md rule 6
+- **FND-13** Dependencies scanned for vulnerabilities on every change and by a scheduled workflow (at least weekly); a failed scheduled run is the notification. — on every change **settled:** standards/build.md rule 10 (NuGet Audit as a separate, non-blocking CI check); the scheduled workflow is **dropped:** standards/release.md rule 6
 - **FND-14** A `SECURITY.md`; release notes platform-generated; no changelog file. — **settled** differently: standards/release.md rules 3–5 (a hand-maintained `CHANGELOG.md` instead of platform notes, in Keep a Changelog format, plus `SECURITY.md`; both with the foundations)
 
 _Tests, benchmarks, samples_
@@ -590,7 +590,7 @@ _Tests, benchmarks, samples_
 - **FND-18** A samples area; every sample built and run in CI; an empty area or single placeholder passes (FND-E9). — **settled:** standards/testing.md rule 27 (the area is created with the first sample; no empty placeholder)
 
 _Continuous integration_
-- **FND-19** On every push to `main` and every PR: restore, build every target with zero warnings, all tests on every target, formatting, analyzers, build and run samples, pack, validate, scan. Red blocks a release, and merging when a PR is used. — **settled:** see ES-11.2; the scan is NuGet Audit at restore (standards/build.md rule 10)
+- **FND-19** On every push to `main` and every PR: restore, build every target with zero warnings, all tests on every target, formatting, analyzers, build and run samples, pack, validate, scan. Red blocks a release, and merging when a PR is used. — **settled:** see ES-11.2; the scan is a separate NuGet Audit check that does not block merges (standards/build.md rule 10)
 - **FND-20** Publishing a separate, explicit, CI-only, re-runnable step, impossible from a developer machine, triggered only by a version tag, only after build and test pass. In this feature exercised against a dry run or local feed only. — **settled:** standards/release.md rule 1
 - **FND-21** Every workflow file begins with a plain-language comment; every step has a readable name. — **settled:** standards/build.md rule 7
 - **FND-22** Secrets only in the platform secret store. — **settled:** standards/release.md rule 2 (trusted publishing; no long-lived key)

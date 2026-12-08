@@ -2,7 +2,8 @@
 # Docs/standards/csharp.md; change a rule there first, then here.
 #
 # Severity: 'warning' is the only level used. Whether a warning fails the build is decided by the build
-# settings (TreatWarningsAsErrors, with the style tier listed in WarningsNotAsErrors), not here.
+# settings (TreatWarningsAsErrors, with the style tier and NuGet Audit's warnings listed in
+# WarningsNotAsErrors; see Docs/standards/build.md rule 10), not here.
 # end_of_line is deliberately unset: .gitattributes stores LF and checks out the platform's endings.
 
 root = true

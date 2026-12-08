@@ -46,11 +46,12 @@ The workflow runs on every push to `main`, on every pull request targeting `main
 
 ## 6. Changes reach `main` only through a green pull request
 
-A branch ruleset on `main` requires every change to arrive through a pull request, and the CI check to
-pass before it can merge; direct pushes to `main` are blocked ([workflow.md](workflow.md) rule 1). No
-approving review is required, since the maintainer cannot approve their own pull request. A red `main`
-is fixed before other work continues. The ruleset lives in the repository settings, not in a file, and is set up when the workflow
-is created.
+A branch ruleset on `main` requires every change to arrive through a pull request, and the CI build
+check to pass before it can merge; direct pushes to `main` are blocked ([workflow.md](workflow.md)
+rule 1). The audit check is not required (rule 10). No approving review is required, since the
+maintainer cannot approve their own pull request. A red `main` (a failing build check) is fixed before
+other work continues. The ruleset lives in the repository settings, not in a file, and is set up when
+the workflow is created.
 
 ## 7. Workflow files are written for a reader
 
@@ -78,11 +79,27 @@ A new push to a pull request cancels that pull request's run still in progress; 
 never cancelled. NuGet packages are cached through `actions/setup-dotnet`. A cache miss restores
 normally, so caching can never hide a failure.
 
-## 10. Vulnerable dependencies fail the build
+## 10. Vulnerable dependencies are reported by a separate audit check
 
 NuGet Audit, built into the .NET SDK, checks direct and transitive packages for known vulnerabilities
-at restore. Its warnings are errors like any other, so a vulnerable dependency fails the build locally
-and in CI without a separate scan step.
+at restore. A newly disclosed advisory must not block unrelated work, so the audit is kept apart from
+the build, as Microsoft's
+[auditing guidance](https://learn.microsoft.com/en-us/nuget/concepts/auditing-packages) recommends:
+
+- In an ordinary build, local or in CI, NuGet Audit's warnings stay warnings: the advisories
+  (`NU1901`–`NU1904`), a vulnerability source that could not be reached (`NU1900`) and a source with no
+  vulnerability data (`NU1905`) are listed in `WarningsNotAsErrors`, so they are reported without
+  failing the build. An offline build still passes.
+- The build script can also run the audit on its own, with each of those warnings an error. CI runs it
+  as a separate check beside the build. The ruleset on `main` does not require it (rule 6), so a failing
+  audit check never blocks a merge, and it does not make `main` red: it is resolved when practical,
+  without stopping other work.
+
+When a fixed version exists, the package, or the nearest package that brings it in, is updated. When
+none exists, the advisory is checked for mitigating factors and reported to the package's maintainers.
+Suppressing it with `NuGetAuditSuppress` is a last resort, used only when analysis shows it does not
+apply to this repository. The suppression carries a comment giving that analysis, and is removed once
+a fixed version exists.
 
 ## 11. Analyzers at `latest-recommended`, set once
 

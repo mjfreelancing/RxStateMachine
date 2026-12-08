@@ -44,5 +44,5 @@ code. The release workflow is created, and tried as a dry run, when the first re
 
 ## 6. No scheduled dependency scan
 
-Dependencies are checked by NuGet Audit on every build ([build.md](build.md) rule 10). There is no
-scheduled workflow; a newly disclosed vulnerability surfaces at the next build.
+Dependencies are checked by the audit check whenever CI runs ([build.md](build.md) rule 10). There is
+no scheduled workflow; a newly disclosed vulnerability surfaces at the next CI run.
