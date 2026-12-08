@@ -36,7 +36,7 @@ the rule document is not agreed: ask before adopting one.
 - Every timestamp and timer comes from the injected `IScheduler`; never `DateTime.Now`, `DateTime.UtcNow` or `DateTimeOffset.UtcNow`.
 - Guard arguments first, at public and internal entry points only, with the BCL throw helpers (`ArgumentNullException.ThrowIfNull` and siblings); prefer early returns.
 - Throw the most specific BCL exception, never `Exception`/`SystemException`/`ApplicationException`; the message names the state and trigger and says how to fix it.
-- Catch only what you can act on; `throw;` not `throw ex;`; keep the inner exception; use `when` filters; never swallow silently; let `OperationCanceledException` propagate.
+- Catch only what you can act on; `throw;` not `throw ex;`; to rethrow outside the `catch`, `ExceptionDispatchInfo.Capture` then `.Throw()`; keep the inner exception; use `when` filters; never swallow silently; let `OperationCanceledException` propagate.
 - One clear responsibility per type and method; composition over inheritance; immutable by default; the simplest design that meets the requirement, with no abstraction, option or extension point for a hypothetical need.
 - Comments explain why. No commented-out or unused code, and no `TODO`: deferred work goes in the PRD's Out of Scope or deferred list, never in code.
 - Library code: no static mutable state, no dynamic code loading, no deserialization of untrusted input. The library is `IsAotCompatible`; fix trimming/AOT warnings, never suppress them without a justification.

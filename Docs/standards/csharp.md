@@ -492,6 +492,9 @@ Every timestamp and timer comes from the injected `IScheduler` (`scheduler.Now`,
 - Catch only what you can act on. Never catch and ignore; an empty `catch` that is truly safe says why in
   a comment.
 - `throw;`, never `throw ex;`. When wrapping, pass the original as the inner exception.
+- To rethrow outside the `catch` block (after cleanup, or on the caller's thread), capture the exception
+  in the handler with `ExceptionDispatchInfo.Capture(exception)` and call `.Throw()` later, so the
+  original stack trace is kept. An exception carried by a `Task` needs neither: `await` keeps the trace.
 - Use an exception filter (`catch (X exception) when (…)`) rather than catching and rethrowing after a
   test.
 - Do not catch `OperationCanceledException` to hide cancellation; let it propagate.
