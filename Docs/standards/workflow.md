@@ -32,6 +32,6 @@ first item.
 
 ## 4. Review
 
-The maintainer reviews every change against the standards, optionally after an agent review. A
-deviation is either fixed or kept as a recorded exception: a justified suppression in code
-([csharp.md](csharp.md) rule 1), or an ADR for anything architectural.
+The maintainer reviews every change against the standards. A deviation is either fixed or kept
+as a recorded exception: a justified suppression in code ([csharp.md](csharp.md) rule 1), or an
+ADR for anything architectural.
