@@ -129,7 +129,8 @@ non-breaking one-word change, while sealing later is breaking.
 
 Start at `internal` and promote to `public` only when a consumer genuinely needs the type or member.
 Accessibility modifiers are always written out. In a library every public member is a commitment that
-survives until the next major version.
+survives until the next major version. Tests are not a reason to promote: they reach internals through
+`InternalsVisibleTo` ([testing.md](testing.md) rule 16).
 
 ### 7. No primary constructors on classes and structs
 
