@@ -16,10 +16,7 @@ decision lives in that ADR, not here.
 | [release.md](release.md) | How a release is published, the changelog, the security policy                              |
 | [workflow.md](workflow.md) | How a change is made: pull requests, commit messages, definition of done, review          |
 
-Conventions are agreed one topic at a time, when the work that needs them arrives. Planning proposed a full set of engineering
-standards; those not yet settled are kept in
-[planning-capture.md](../planning-capture.md#engineering-standards) as candidates to argue, not rules to
-apply.
+Conventions are agreed one topic at a time, when the work that needs them arrives.
 
 ## Adding one
 
