@@ -51,10 +51,11 @@ skill.
    - name the projects and files it touches, and the targeted validation command(s);
    - be small enough to review and commit as one unit;
    - be broken into numbered sub-tasks (`1.1`, `1.2`, …) that each carry a checkbox.
-3. Write the plan to `docs/prd/TASKS-PRD-NNNN.md`, beside the PRD (`NNNN` taken from the PRD filename), using the [stage plan template](./references/stage-plan.template.md). The file is typically not committed, but it may be, so delivery can continue over several sessions. It is deleted when the PRD closes (step 7 of "Close the PRD"), so the branch's final tree holds no copy; once the pull request is squash-merged, `main`'s history never contains it.
+3. Write the plan to `docs/prd/TASKS-PRD-NNNN.md`, beside the PRD (`NNNN` taken from the PRD filename), using the [stage plan template](./references/stage-plan.template.md). Once approved, the plan reaches `main` before the first stage starts (step 6), so `main`'s history keeps the plan as approved. On the delivery branch it may be committed again as it is ticked, so delivery can continue over several sessions. It is deleted when the PRD closes (step 7 of "Close the PRD"); if the delivery branch is squash-merged, the ticked plan never reaches `main`. The PRD, not the plan, is the record of what was delivered.
 4. Do the start-of-work bookkeeping: set the PRD `Status` to `In Progress`, update `Last Updated`, and update the matching `docs/prd/README.md` row (`Status`, `Last Updated`) plus the index-update date.
 5. Add a **Try-it checkpoints** table near the top of the plan: which stage first produces something the human can exercise by hand (a sample, a scratch console app, a test they can step through), and what they can try after each later stage. A human should never have to guess when something is ready to try.
 6. Present the plan and **stop.** Wait for the plan to be approved. If the human changes it, edit the TASKS file in place; do not create another.
+7. **Once approved, the plan reaches `main` first.** Offer a commit message for the approved plan and the start-of-work bookkeeping. The human commits them and merges them into `main` through a pull request, as every change to `main` is ([workflow.md](../../../docs/standards/workflow.md) rule 1), then starts the delivery branch from `main`. Do not begin Stage 1 until the human confirms the plan is in `main`.
 
 ### 2. Implement one stage
 
@@ -101,5 +102,5 @@ After final approval:
 4. **Amend what this delivery made wrong.** For every row of the PRD's "Effect on Earlier Documents" — and for any other Complete PRD this delivery contradicted, even if the row was missed — append an `AM-n` entry to that document, add or update its `**Amended:**` header line, and leave the body text alone. Use the type that fits: `Superseded`, `Obsoleted`, `Corrected` or `Clarified`.
 5. **Flip the ADRs this PRD raised to `accepted`.** Every ADR named in the PRD's decisions table, and any raised during delivery, moves from `proposed` to `accepted`; one whose work was abandoned moves to `rejected` instead. Run `docs-check` with `-Update` and then without, because the status change alters the index.
 6. **Offer the README update.** If the delivered feature changes what the root `README.md` can truthfully say (status, capabilities, the quick look, how to build), propose the change.
-7. Delete `docs/prd/TASKS-PRD-NNNN.md`. If it was ever committed, state that in the summary so the removal is staged with the rest of the close.
+7. Delete `docs/prd/TASKS-PRD-NNNN.md`. It is already in `main`'s history from planning, so state in the summary that its removal is staged with the rest of the close.
 8. Summarize the whole delivery, offer a final commit message, and **stop** for final review.
