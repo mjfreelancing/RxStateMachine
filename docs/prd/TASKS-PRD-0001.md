@@ -1,0 +1,145 @@
+# TASKS — PRD-0001 Project foundations
+
+> Temporary delivery plan. Merged into `main` once approved, so its history keeps the plan as approved;
+> deleted when the PRD is Complete.
+
+- PRD: `docs/prd/PRD-0001-project-foundations.md`
+- Status: In Progress
+- Started: 2026-12-09
+- Progress: 0/43
+- Package versions: each package the PRD does not pin takes its latest stable version when its stage starts, named in the stage report. System.Reactive stays at 7.0.0 (B3).
+
+## How "tests first" applies here
+
+This PRD delivers build infrastructure, not library behaviour, and its test project stays empty (E2).
+Each stage therefore starts with a **Checks** sub-task that writes down, before any file is created,
+the results that prove the stage: the green run it must produce and the faults that must turn it red.
+After the stage is green, each fault is injected one at a time in the working tree, its result is
+recorded in the stage notes, and it is reverted. Those records feed the PRD's Verification Evidence at
+close. A check that cannot run until the change is pushed (the first CI run) is named, and left to the
+Manual Test Plan.
+
+## Try-it checkpoints
+
+| After   | What can be tried, and how |
+| ------- | -------------------------- |
+| Stage 1 | `dotnet build RxStateMachine.slnx -c Release` builds the empty library for `net10.0` and `net11.0` with no warnings. Add a public class to see the documentation and public API gates fail. |
+| Stage 2 | `dotnet test RxStateMachine.slnx -c Release` runs the empty test project on both targets and passes. |
+| Stage 3 | `dotnet pack src/RxStateMachine -c Release` produces `RxStateMachine.0.1.0.nupkg` and `.snupkg`; open the `.nupkg` to see the metadata, readme and icon. |
+| Stage 4 | `./build.ps1` runs every step and exits 0; `./build.ps1 -Audit` runs the audit alone. |
+| Stage 5 | `./coverage.ps1` (or the VS Code task) opens a report covering only `RxStateMachine`. |
+| Stage 6 | Nothing runs locally. The workflow can be read; it first runs when the branch is pushed and a pull request is opened. |
+| Stage 7 | The documents describe the real commands; `docs-check` passes. |
+
+## Stage 1 — Library project and repository-wide build settings
+
+- Goal: the empty library builds on both targets with every agreed build setting, and the compiler and analyzer gates fail when broken.
+- Touches: `global.json`, `Directory.Build.props`, `Directory.Packages.props`, `src/RxStateMachine/RxStateMachine.csproj`, `src/RxStateMachine/PublicAPI.Shipped.txt`, `src/RxStateMachine/PublicAPI.Unshipped.txt`, `RxStateMachine.slnx`
+- Validation: `dotnet build RxStateMachine.slnx -c Release` (green, no warnings), then the injected faults below
+- Progress: 0/7 complete
+- Notes: The style tier in `WarningsNotAsErrors` is the set of rules csharp.md tags `[warning]`, plus `NU1900`–`NU1905`. System.Reactive is pinned at 7.0.0, its minimum (B3). The public API analyzer is a build-time package, `PrivateAssets="all"`.
+
+- [ ] 1.1 **Checks** — green: the empty library builds for both targets, no warnings. Red, one at a time: a public type with no XML docs → `CS1591` (MT B1); a documented public type missing from the public API files → the public API analyzer's error (MT B2); an unused private parameter → `IDE0060` (MT B4); `throw ex;` in an internal method → result recorded for the CA2200 open question (MT B7)
+- [ ] 1.2 **Green** — `global.json`: SDK 11.0 line, `rollForward: latestFeature` (D3)
+- [ ] 1.3 **Green** — `Directory.Build.props`: `AnalysisLevel`, `Nullable`, `TreatWarningsAsErrors`, `WarningsNotAsErrors`, `EnforceCodeStyleInBuild`, `ImplicitUsings`, `Version` 0.1.0; no `LangVersion` (D1, B7)
+- [ ] 1.4 **Green** — `Directory.Packages.props` with central package management: System.Reactive 7.0.0 and the public API analyzer (D2)
+- [ ] 1.5 **Green** — `src/RxStateMachine/RxStateMachine.csproj`: `net10.0;net11.0`, XML documentation file, `IsAotCompatible`, `InternalsVisibleTo` `RxStateMachine.Tests`, no signing; empty `PublicAPI.*.txt` (A1, B1–B6)
+- [ ] 1.6 **Green** — `RxStateMachine.slnx` holding the library (A2)
+- [ ] 1.7 Build, inject each fault from 1.1 and revert it, record the results and the CA2200 answer in these notes
+
+## Stage 2 — Test project
+
+- Goal: the empty test project builds and runs on both targets, and a test run with no tests passes.
+- Touches: `Directory.Packages.props`, `tests/RxStateMachine.Tests/RxStateMachine.Tests.csproj`, `RxStateMachine.slnx`, `.editorconfig`
+- Validation: `dotnet test RxStateMachine.slnx -c Release`
+- Progress: 0/5 complete
+- Notes: The PRD assumes a VSTest run of an xUnit v3 project with no tests exits 0. If it does not, delivery stops and asks rather than adding a placeholder test.
+
+- [ ] 2.1 **Checks** — green: `dotnet test` exits 0 on `net10.0` and `net11.0` with no tests found. Relaxations: a scratch test class with a `Should_` method name, no XML docs, a nested public fixture class and no `ConfigureAwait` builds clean, then is deleted; an unused `using` in it still fails (`IDE0005`), so only the agreed rules are relaxed
+- [ ] 2.2 **Green** — test package versions in `Directory.Packages.props`: `xunit.v3.mtp-off`, `xunit.runner.visualstudio`, `Microsoft.NET.Test.Sdk`, Shouldly, Microsoft.Reactive.Testing (E1)
+- [ ] 2.3 **Green** — `tests/RxStateMachine.Tests/RxStateMachine.Tests.csproj`: both targets, `OutputType` `Exe`, project reference to the library; added to the solution (A1, E1)
+- [ ] 2.4 **Green** — `.editorconfig` test-project block with the testing.md rule 17 relaxations and nothing else (D4)
+- [ ] 2.5 Run the tests and the checks from 2.1, delete the scratch class, record the results
+
+## Stage 3 — The package
+
+- Goal: packing produces the agreed `RxStateMachine` 0.1.0 package and its symbol package, validated.
+- Touches: `Directory.Build.props` or the library project file, `src/RxStateMachine/README.md`, `resources/icon.png`
+- Validation: `dotnet pack src/RxStateMachine -c Release`, then inspection of the `.nupkg`
+- Progress: 0/5 complete
+- Notes: The icon needs your approval before the PRD completes (C3, MT C2). `RSM-SOURCE.png` is 1408×768, so the square icon is composed from it rather than scaled.
+
+- [ ] 3.1 **Checks** — green: the `.nupkg` carries every C1 field, the readme, the icon, the MIT expression and a System.Reactive (≥ 7.0.0) dependency for both targets; a `.snupkg` sits beside it; the pack log shows package validation ran with no baseline. Red: removing the icon file fails the pack
+- [ ] 3.2 **Green** — package metadata, deterministic build, `ContinuousIntegrationBuild` when CI is set, `.snupkg`, `EnablePackageValidation` (C1, C4, C5)
+- [ ] 3.3 **Green** — `src/RxStateMachine/README.md`: what it is, in development with no API yet, how to install, absolute links only, no quick start (C2)
+- [ ] 3.4 **Green** — `resources/icon.png`: square 128×128 PNG under 1 MB made from `RSM-SOURCE.png`; shown to you for approval (C3)
+- [ ] 3.5 Pack, inspect the package against 3.1, inject the missing-icon fault and revert it, record the results
+
+## Stage 4 — The build script
+
+- Goal: `build.ps1` runs every agreed step in `Release`, names the step that failed, and runs the audit on its own with `-Audit`.
+- Touches: `build.ps1`
+- Validation: `./build.ps1`; `./build.ps1 -Audit`; the injected faults below
+- Progress: 0/3 complete
+- Notes: The steps are restore, build, test, format check, `docs-check` with its Pester tests, pack (F1). No samples step yet.
+
+- [ ] 4.1 **Checks** — green: `./build.ps1` exits 0 after every step; `./build.ps1 -Audit` exits 0. Red, one at a time, each naming its step: a mis-indented line → the format step (MT B3); a broken relative link under `docs/` → the `docs-check` step (MT B6); Pester 5 hidden from the session → fails before the Pester step with the install message, installing nothing (F6, MT A5)
+- [ ] 4.2 **Green** — `build.ps1`: the steps of F1 in order, `Release` throughout, `-Audit` as the only option, a non-zero exit and the step name on failure, the Pester 5 check (F1–F6)
+- [ ] 4.3 Run both modes, inject each fault from 4.1 and revert it, record the results
+
+## Stage 5 — Coverage
+
+- Goal: one command produces a coverage report for the `RxStateMachine` assembly only, from a script and from a VS Code task.
+- Touches: `coverage.ps1`, `RxStateMachine.runsettings` (name settled in the stage), `.config/dotnet-tools.json`, `.vscode/tasks.json`, `.gitignore`
+- Validation: `./coverage.ps1 -NoOpen`
+- Progress: 0/3 complete
+- Notes: The PRD assumes the collector writes an empty report for an assembly with no executed code. If it does not, delivery stops and asks.
+
+- [ ] 5.1 **Checks** — green: `CoverageReport/` holds `Summary.txt` and an HTML report listing only `RxStateMachine`; `git status` shows the folder ignored; nothing opens with `-NoOpen` (MT A3)
+- [ ] 5.2 **Green** — the `.runsettings` file, ReportGenerator pinned in the tool manifest, `coverage.ps1`, the VS Code task, `CoverageReport/` in `.gitignore` (G1, G2)
+- [ ] 5.3 Run the script and record the results
+
+## Stage 6 — The CI workflow
+
+- Goal: one workflow that runs the build script on Ubuntu and Windows, coverage on Ubuntu, and the audit as its own job.
+- Touches: `.github/workflows/ci.yml`
+- Validation: `docs-check` (it scans `.yml` files) and inspection against H1–H7 and K2; the run itself is MT A4 once you push the branch and open the pull request
+- Progress: 0/4 complete
+- Notes: Runner image versions and action SHAs are looked up when the stage starts, and named in the stage report.
+
+- [ ] 6.1 **Checks** — inspection list: triggers (H1); both build jobs on pinned images (H2); coverage, job summary and artifact on Ubuntu only (H3); audit job on Ubuntu (H4); SDK from `global.json` plus the .NET 10 runtime (H5); top comment, step names, GitHub-owned actions pinned to SHAs, `contents: read`, pull request runs cancelled, NuGet cache (H6); no secrets, no upload of the package, no Dependabot (H7, K2)
+- [ ] 6.2 **Green** — look up the newest Ubuntu and Windows runner image versions and the current release SHAs of `actions/checkout`, `actions/setup-dotnet` and `actions/upload-artifact`
+- [ ] 6.3 **Green** — `.github/workflows/ci.yml` (H1–H7)
+- [ ] 6.4 Run `docs-check` and check the workflow against the 6.1 list
+
+## Stage 7 — Repository files and documents
+
+- Goal: the repository files exist and every document that describes running or finding things matches what now exists.
+- Touches: `CHANGELOG.md`, `SECURITY.md`, `README.md`, `docs/standards/build.md`, `docs/standards/packaging.md`, `docs/standards/csharp.md`, `docs/standards/testing.md`, `docs/standards/workflow.md`, `AGENTS.md`, `docs/README.md`, `.github/README.md`, `.github/instructions/*.instructions.md`, `.github/scripts/docs-check/README.md`
+- Validation: `./build.ps1` (its `docs-check` step covers the documents)
+- Progress: 0/6 complete
+- Notes: I3 and I4 are repository settings: you make them in the GitHub web interface, after the first CI run so the build check names exist to require.
+
+- [ ] 7.1 **Checks** — green: `./build.ps1` exits 0 with every document change in place; every row of the PRD's "Effect on Earlier Documents" is accounted for
+- [ ] 7.2 **Green** — `CHANGELOG.md` (Keep a Changelog, empty `Unreleased`) and `SECURITY.md` (I1, I2)
+- [ ] 7.3 **Green** — root `README.md`: CI, NuGet and license badges; status "in development" (I5)
+- [ ] 7.4 **Green** — the standards rewrites: build.md (rules 1, 2, 3, 10 and the new "Repository settings" section, which lists the ruleset's squash-only merge method), packaging.md, csharp.md, testing.md rule 23, workflow.md rule 3 (I6, I7)
+- [ ] 7.5 **Green** — `AGENTS.md` (layout, Running things, Quality gates), `docs/README.md` (package readme row), `.github/README.md` and the instruction files' `applyTo` globs reviewed against the real layout; the docs-check README says the build script and CI run it, rather than that there is no CI (I7)
+- [ ] 7.6 Run `./build.ps1`; hand you the exact settings for private vulnerability reporting and the `main` ruleset, squash as its only merge method included (I3, I4)
+
+## Completion
+
+- [ ] C.1 Cross-reference every PRD requirement and edge case and record where each is met
+- [ ] C.2 Full build of every target framework with warnings cleared in touched code
+- [ ] C.3 Full test suite on every target framework
+- [ ] C.4 Every agreed quality gate in `AGENTS.md`
+- [ ] C.5 Coverage of every new or changed line and branch
+- [ ] C.6 Decisions taken in delivery: ADR raised, or the reason none is needed
+- [ ] C.7 Manual test plan, or record `Not required` and name the automated coverage
+- [ ] C.8 PRD bookkeeping: requirement table, verification evidence, `Complete`, index row
+- [ ] C.9 Flip the PRD's ADRs to `accepted`, amend the documents it made wrong, run `docs-check -Update`
+- [ ] C.10 Offer the README update, then delete this file
+
+## Deferred / follow-up
+
+- None yet.
