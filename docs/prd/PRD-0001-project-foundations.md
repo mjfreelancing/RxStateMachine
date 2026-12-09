@@ -1,6 +1,6 @@
 # Project Foundations PRD
 
-**Status:** Planned
+**Status:** In Progress
 **Priority:** High
 **Last Updated:** 2026-12-09
 <!-- **Amended:** <yyyy-mm-dd> — <count> amendments, see [Amendments](#amendments). Uncomment only once the document is Complete and a later change has overtaken it. -->
@@ -230,6 +230,7 @@ and guides change, written during delivery:
 | [docs/README.md](../README.md) | A row for the package readme | (rewrite) |
 | [.github/README.md](../../.github/README.md) and the instruction files' `applyTo` globs | Reviewed against the real layout, as `.github/README.md` says | (rewrite) |
 | [README.md](../../README.md) | Badges and status (I5) | (rewrite) |
+| [docs-check README](../../.github/scripts/docs-check/README.md) | Its "no CI yet, so it is run by hand" sentence becomes: the build script and CI run it | (rewrite) |
 
 ## Open Questions
 

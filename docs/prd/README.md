@@ -25,7 +25,7 @@ Status legend:
 
 | ID | Feature | Status | Priority | Last Updated | Document | Summary |
 | -- | ------- | ------ | -------- | ------------ | -------- | ------- |
-| PRD-0001 | Project foundations | Planned | High | 2026-12-09 | [PRD-0001](PRD-0001-project-foundations.md) | An empty but complete library: projects, build and coverage scripts, CI, packaging and repository files, all green |
+| PRD-0001 | Project foundations | In Progress | High | 2026-12-09 | [PRD-0001](PRD-0001-project-foundations.md) | An empty but complete library: projects, build and coverage scripts, CI, packaging and repository files, all green |
 
 ## Notes
 
