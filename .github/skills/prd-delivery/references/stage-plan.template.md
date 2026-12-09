@@ -1,6 +1,7 @@
 # TASKS — PRD-NNNN <feature name>
 
-> Temporary delivery plan. Never committed; delete when the PRD is Complete.
+> Temporary delivery plan. Typically not committed, but may be committed to continue delivery over
+> several sessions; delete when the PRD is Complete.
 
 - PRD: `docs/prd/PRD-NNNN-<slug>.md`
 - Status: <Planned | In Progress | Complete>

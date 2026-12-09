@@ -51,7 +51,7 @@ skill.
    - name the projects and files it touches, and the targeted validation command(s);
    - be small enough to review and commit as one unit;
    - be broken into numbered sub-tasks (`1.1`, `1.2`, …) that each carry a checkbox.
-3. Write the plan to `docs/prd/TASKS-PRD-NNNN.md`, beside the PRD (`NNNN` taken from the PRD filename), using the [stage plan template](./references/stage-plan.template.md). The file is never committed — leave it unstaged.
+3. Write the plan to `docs/prd/TASKS-PRD-NNNN.md`, beside the PRD (`NNNN` taken from the PRD filename), using the [stage plan template](./references/stage-plan.template.md). The file is typically not committed, but it may be, so delivery can continue over several sessions. It is deleted when the PRD closes (step 7 of "Close the PRD"), so the branch's final tree holds no copy; once the pull request is squash-merged, `main`'s history never contains it.
 4. Do the start-of-work bookkeeping: set the PRD `Status` to `In Progress`, update `Last Updated`, and update the matching `docs/prd/README.md` row (`Status`, `Last Updated`) plus the index-update date.
 5. Add a **Try-it checkpoints** table near the top of the plan: which stage first produces something the human can exercise by hand (a sample, a scratch console app, a test they can step through), and what they can try after each later stage. A human should never have to guess when something is ready to try.
 6. Present the plan and **stop.** Wait for the plan to be approved. If the human changes it, edit the TASKS file in place; do not create another.
