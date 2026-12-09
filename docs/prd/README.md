@@ -5,8 +5,8 @@
 A PRD records what a feature must do and why. It is written by the `prd-discovery` skill, delivered by
 `prd-delivery`, and frozen once it reaches `Complete`.
 
-- **When to write one.** A new feature, or a change to behaviour a consumer can observe through the public API. A technical decision that outlives its feature is an ADR ([Docs/adr/](../adr/README.md)), a binding convention is a rule document ([Docs/standards/](../standards/README.md)), and neither needs a PRD.
-- **One at a time.** A feature is discovered when it is next to be built, not in advance. Ideas for later features wait in [planning-capture.md](../planning-capture.md) (while it exists) or in the Out of Scope section of the PRD that deferred them.
+- **When to write one.** A new feature, or a change to behaviour a consumer can observe through the public API. A technical decision that outlives its feature is an ADR ([docs/adr/](../adr/README.md)), a binding convention is a rule document ([docs/standards/](../standards/README.md)), and neither needs a PRD.
+- **One at a time.** A feature is discovered when it is next to be built, not in advance. Ideas for later features wait in the Out of Scope section of the PRD that deferred them.
 - **How to create one.** Use the `prd-discovery` skill. It claims the next number from this file, writes a scratch discovery document, gathers requirements in numbered rounds, and produces the PRD from [the template](../../.github/skills/prd-discovery/references/prd.template.md).
 - **The format.** The template defines it: header metadata, problem statement, actors, terms, public API, grouped requirements, edge cases, requirement coverage, out of scope, risks, assumptions, decisions, effect on earlier documents, open questions, the manual test plan, and the empty `Amendments` and `Verification Evidence` sections that delivery fills in.
 - **Statuses and lifecycle.** `Proposed` → `Planning` → `Planned` → `In Progress` → `Complete`, or `Blocked` while a prerequisite is missing. A PRD may be edited freely until `Complete`; delivery starts only from `Planned` or `In Progress`.
@@ -25,9 +25,10 @@ Status legend:
 
 | ID | Feature | Status | Priority | Last Updated | Document | Summary |
 | -- | ------- | ------ | -------- | ------------ | -------- | ------- |
+| PRD-0001 | Project foundations | Planned | High | 2026-12-09 | [PRD-0001](PRD-0001-project-foundations.md) | An empty but complete library: projects, build and coverage scripts, CI, packaging and repository files, all green |
 
 ## Notes
 
 - Keep one row per feature; detail belongs in the feature's own document and the Summary column carries one line.
-- Next free PRD number: PRD-0001. ADRs are numbered separately, from the highest number in `Docs/adr/`.
-- Current date of this index update: 2026-11-26.
+- Next free PRD number: PRD-0002. ADRs are numbered separately, from the highest number in `docs/adr/`.
+- Current date of this index update: 2026-12-09.
