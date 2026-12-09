@@ -1,7 +1,7 @@
 # Working practice
 
 How a change is made, recorded and reviewed. Which feature comes next and how it is planned is in
-[Docs/prd/README.md](../prd/README.md).
+[docs/prd/README.md](../prd/README.md).
 
 ## 1. Every change reaches `main` through a pull request
 

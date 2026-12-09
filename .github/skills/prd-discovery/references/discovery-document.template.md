@@ -12,7 +12,7 @@
 <The human's words, unedited, or the notes gathered by interview. Keep this so later rounds can be
 checked against what was actually asked for.>
 
-**Drawn from the planning capture:** <section names and IDs from `Docs/planning-capture.md` this
+**Drawn from the planning capture:** <section names and IDs from `docs/planning-capture.md` this
 discovery questions — for example "DD-06, DD-11, CORE-01…CORE-22". Candidate ideas, not answers.>
 
 ## Draft problem statement

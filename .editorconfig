@@ -1,9 +1,9 @@
 # Code style for the whole repository. The rules, their reasons and their enforcement tier are in
-# Docs/standards/csharp.md; change a rule there first, then here.
+# docs/standards/csharp.md; change a rule there first, then here.
 #
 # Severity: 'warning' is the only level used. Whether a warning fails the build is decided by the build
 # settings (TreatWarningsAsErrors, with the style tier and NuGet Audit's warnings listed in
-# WarningsNotAsErrors; see Docs/standards/build.md rule 10), not here.
+# WarningsNotAsErrors; see docs/standards/build.md rule 10), not here.
 # end_of_line is deliberately unset: .gitattributes stores LF and checks out the platform's endings.
 
 root = true
@@ -240,7 +240,7 @@ dotnet_naming_rule.parameters_and_locals_are_camel_case.symbols = parameters_and
 dotnet_naming_rule.parameters_and_locals_are_camel_case.style = camel_case
 dotnet_naming_rule.parameters_and_locals_are_camel_case.severity = warning
 
-#### Test projects: the relaxations in Docs/standards/testing.md (rule 17), and nothing else ####
+#### Test projects: the relaxations in docs/standards/testing.md (rule 17), and nothing else ####
 
 [**/*.Tests/**.cs]
 dotnet_diagnostic.CS1591.severity = none

@@ -14,11 +14,11 @@ a reason to ask, not to invent a folder.
 | If you are writing…                                       | It goes in                                                                                         |
 | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | What the library is and why, for a first-time reader      | the root [README.md](../README.md)                                                                  |
-| What a feature must do, and for whom                      | `Docs/prd/` — see [prd/README.md](prd/README.md)                                                    |
+| What a feature must do, and for whom                      | `docs/prd/` — see [prd/README.md](prd/README.md)                                                    |
 | A later change to a Complete PRD                          | that PRD's `## Amendments`                                                                          |
-| A significant technical decision, and why                 | `Docs/adr/` — see [adr/README.md](adr/README.md)                                                    |
-| A binding coding or engineering convention                | `Docs/standards/` — see [standards/README.md](standards/README.md)                                  |
-| How a concept works as a whole (the observable model, …)  | `Docs/explanation/` (created when the first page is written)                                        |
+| A significant technical decision, and why                 | `docs/adr/` — see [adr/README.md](adr/README.md)                                                    |
+| A binding coding or engineering convention                | `docs/standards/` — see [standards/README.md](standards/README.md)                                  |
+| How a concept works as a whole (the observable model, …)  | `docs/explanation/` (created when the first page is written)                                        |
 | A rule an agent must follow                               | `.github/instructions/` — the condensed rule plus a citation of its ADR or rule document            |
 | A term with a precise meaning                             | the Terms section of the PRD that introduces it; a shared glossary is created when terms repeat     |
 

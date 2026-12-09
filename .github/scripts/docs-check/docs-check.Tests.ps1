@@ -42,7 +42,7 @@ Describe 'docs-check' {
 
         It 'leaves a current index unchanged with -Update' {
             $root = New-FixtureCopy -Name 'good'
-            $readmePath = Join-Path $root 'Docs/adr/README.md'
+            $readmePath = Join-Path $root 'docs/adr/README.md'
             $before = [IO.File]::ReadAllText($readmePath)
 
             Invoke-DocsCheck -RepositoryRoot $root -UpdateIndex | Should -Be 0
@@ -53,7 +53,7 @@ Describe 'docs-check' {
         It 'fails when the generated index is out of date, and -Update fixes it' {
             $root = New-FixtureCopy -Name 'good'
 
-            $readmePath = Join-Path $root 'Docs/adr/README.md'
+            $readmePath = Join-Path $root 'docs/adr/README.md'
             $content = [IO.File]::ReadAllText($readmePath)
             $content = $content -replace '(?s)<!-- BEGIN GENERATED INDEX -->.*<!-- END GENERATED INDEX -->', "<!-- BEGIN GENERATED INDEX -->`n<!-- END GENERATED INDEX -->"
             [IO.File]::WriteAllText($readmePath, $content)
@@ -68,7 +68,7 @@ Describe 'docs-check' {
 
         It 'groups the index by the RxStateMachine areas' {
             $root = New-FixtureCopy -Name 'good'
-            $content = [IO.File]::ReadAllText((Join-Path $root 'Docs/adr/README.md'))
+            $content = [IO.File]::ReadAllText((Join-Path $root 'docs/adr/README.md'))
 
             $content | Should -Match '### Core'
             $content | Should -Match '### API'
@@ -97,7 +97,7 @@ Describe 'docs-check' {
         BeforeEach {
             $root = New-FixtureCopy -Name 'good'
 
-            Get-ChildItem -Path (Join-Path $root 'Docs/adr') -Filter '*.md' -File |
+            Get-ChildItem -Path (Join-Path $root 'docs/adr') -Filter '*.md' -File |
                 Where-Object { $_.Name -ne 'README.md' } |
                 ForEach-Object { Remove-Item -LiteralPath $_.FullName }
 
@@ -111,7 +111,7 @@ Describe 'docs-check' {
             Invoke-DocsCheck -RepositoryRoot $root -UpdateIndex | Should -Be 0
             Invoke-DocsCheck -RepositoryRoot $root | Should -Be 0
 
-            $content = [IO.File]::ReadAllText((Join-Path $root 'Docs/adr/README.md'))
+            $content = [IO.File]::ReadAllText((Join-Path $root 'docs/adr/README.md'))
             $content | Should -Match 'No records yet\.'
             $content | Should -Not -Match '## By area'
         }
@@ -121,14 +121,14 @@ Describe 'docs-check' {
             Format-AdrIndex -Records @() -Eol "`n" | Should -Match 'No records yet\.'
         }
 
-        It 'treats a missing Docs/adr folder as no records, but still requires the guide' {
-            Remove-Item -LiteralPath (Join-Path $root 'Docs/adr') -Recurse
+        It 'treats a missing docs/adr folder as no records, but still requires the guide' {
+            Remove-Item -LiteralPath (Join-Path $root 'docs/adr') -Recurse
 
             $errors = [System.Collections.Generic.List[string]]::new()
             @(Get-AdrRecords -Errors $errors).Count | Should -Be 0
             $errors.Count | Should -Be 0
 
-            Get-Errors { param($e) Test-AdrIndex -Records @() -Errors $e } | Should -Match 'Docs/adr/README.md is missing'
+            Get-Errors { param($e) Test-AdrIndex -Records @() -Errors $e } | Should -Match 'docs/adr/README.md is missing'
         }
     }
 
@@ -167,7 +167,7 @@ Describe 'docs-check' {
         It 'rejects a file name that carries no four-digit number' {
             $root = New-FixtureCopy -Name 'good'
 
-            $adrDirectory = Join-Path $root 'Docs/adr'
+            $adrDirectory = Join-Path $root 'docs/adr'
             Copy-Item -Path (Join-Path $adrDirectory 'ADR-0001-keep-an-accepted-decision.md') -Destination (Join-Path $adrDirectory 'not-numbered.md')
 
             Get-Errors { param($e) Get-AdrRecords -Errors $e } | Should -Match 'must be ADR-NNNN-kebab-case-title.md'
@@ -176,7 +176,7 @@ Describe 'docs-check' {
         It 'rejects a numbered file name that lacks the ADR- prefix' {
             $root = New-FixtureCopy -Name 'good'
 
-            $adrDirectory = Join-Path $root 'Docs/adr'
+            $adrDirectory = Join-Path $root 'docs/adr'
             Rename-Item -LiteralPath (Join-Path $adrDirectory 'ADR-0002-keep-a-proposed-decision.md') -NewName '0002-keep-a-proposed-decision.md'
 
             Get-Errors { param($e) Get-AdrRecords -Errors $e } |
@@ -186,7 +186,7 @@ Describe 'docs-check' {
         It 'rejects an id that does not match the file name' {
             $root = New-FixtureCopy -Name 'good'
 
-            $path = Join-Path $root 'Docs/adr/ADR-0002-keep-a-proposed-decision.md'
+            $path = Join-Path $root 'docs/adr/ADR-0002-keep-a-proposed-decision.md'
             [IO.File]::WriteAllText($path, ([IO.File]::ReadAllText($path) -replace 'id: ADR-0002', 'id: ADR-0007'))
 
             Get-Errors { param($e) Get-AdrRecords -Errors $e } | Should -Match "id 'ADR-0007' does not match the file name; expected 'ADR-0002'"
@@ -197,13 +197,13 @@ Describe 'docs-check' {
         It 'rejects a broken relative link' {
             New-FixtureCopy -Name 'bad' | Out-Null
 
-            Get-Errors { param($e) Test-MarkdownLinks -Errors $e } | Should -Match "Docs/README.md: broken relative link 'missing.md'"
+            Get-Errors { param($e) Test-MarkdownLinks -Errors $e } | Should -Match "docs/README.md: broken relative link 'missing.md'"
         }
 
-        It 'checks nested Docs folders, .github and the root README' {
+        It 'checks nested docs folders, .github and the root README' {
             New-FixtureCopy -Name 'good' | Out-Null
 
-            Set-FixtureFile -RelativePath 'Docs/standards/README.md' -Value "[gone](gone-standards.md)`n"
+            Set-FixtureFile -RelativePath 'docs/standards/README.md' -Value "[gone](gone-standards.md)`n"
             Set-FixtureFile -RelativePath '.github/skills/adr/SKILL.md' -Value "[gone](gone-skill.md)`n"
             Set-FixtureFile -RelativePath 'README.md' -Value "[gone](gone-root.md)`n"
 
@@ -225,7 +225,7 @@ Describe 'docs-check' {
         It 'ignores links inside a fenced code block, absolute URLs and bare anchors' {
             $root = New-FixtureCopy -Name 'good'
 
-            $readmePath = Join-Path $root 'Docs/README.md'
+            $readmePath = Join-Path $root 'docs/README.md'
             $content = [IO.File]::ReadAllText($readmePath)
             $content += "`n``````markdown`nAn example: [not a link](does-not-exist.md).`n```````n"
             $content += "[web](https://example.com/missing.md) and [anchor](#fixture-documents)`n"
@@ -293,7 +293,7 @@ Describe 'docs-check' {
             New-FixtureCopy -Name 'good' | Out-Null
 
             foreach ($path in @(
-                    'Docs/example.json', '.github/workflows/build.yml',
+                    'docs/example.json', '.github/workflows/build.yml',
                     'src/bin/Debug/app.json', 'src/obj/project.assets.json', 'node_modules/pkg/index.json',
                     'tests/TestResults/run.xml', '.vs/settings.json'
                 )) {

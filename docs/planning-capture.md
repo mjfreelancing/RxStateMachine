@@ -10,7 +10,7 @@
 - **Item IDs are the originals** (`G1`, `DD-06`, `CORE-14`, `UC-3`, …) so they can be cited in discovery documents and PRD decision tables ("Source: DD-11").
 - **Marking an item settled.** Append ` — **settled:** <PRD-NNNN | ADR-NNNN | standards/<file>.md | README>` to the item, or ` — **dropped:** <reason>`. When every item in a section is marked, collapse the section to one line naming where it went.
 - **"Likely home"** notes under each heading are a guess at where the material ends up. They are not decisions.
-- **Provenance.** Sources: the original planning documents at commit `e5cb2ea` (branch `planning`), where they live as `Docs/*.md` and `Docs/features/*.md` — read one back with `git show e5cb2ea:Docs/vision.md` — and the SpecKit constitution deleted in that commit (`git show e5cb2ea^:.specify/memory/constitution.md`). The constitution's rules duplicate the engineering standards below; only its rationale paragraphs and governance notes were extra, and they are captured under [Engineering standards](#engineering-standards). The logo images in `Resources/` are unchanged from that commit.
+- **Provenance.** Sources: the original planning documents at commit `e5cb2ea` (branch `planning`), where they live as `Docs/*.md` and `Docs/features/*.md` — read one back with `git show e5cb2ea:Docs/vision.md` — and the SpecKit constitution deleted in that commit (`git show e5cb2ea^:.specify/memory/constitution.md`). The constitution's rules duplicate the engineering standards below; only its rationale paragraphs and governance notes were extra, and they are captured under [Engineering standards](#engineering-standards). The logo images in `resources/` are unchanged from that commit.
 
 ## Settlement progress
 
@@ -23,8 +23,8 @@
 | [Glossary](#glossary)                                       | terms                    | PRD Terms sections                              | unsettled  |
 | [References](#references)                                   | links                    | README or explanation                           | unsettled  |
 | [Design decisions](#design-decisions)                       | DD-01–DD-22              | ADRs and PRD requirements                       | unsettled  |
-| [Engineering standards](#engineering-standards)             | ES-1–ES-12               | `Docs/standards/`; ADRs                         | partly settled  |
-| [Candidate test and style conventions](#candidate-test-and-style-conventions) | test, style | `Docs/standards/`                    | mostly settled  |
+| [Engineering standards](#engineering-standards)             | ES-1–ES-12               | `docs/standards/`; ADRs                         | partly settled  |
+| [Candidate test and style conventions](#candidate-test-and-style-conventions) | test, style | `docs/standards/`                    | mostly settled  |
 | [Roadmap](#roadmap)                                         | order, risks, done       | PRD index order; risks into PRDs                | unsettled  |
 | [Feature briefs](#feature-briefs)                           | FND, CORE, OBS, INS, ASY, TES, HIE, PER, EXP, HRD | one PRD each, discovered in turn | unsettled |
 | [API sketch](#api-sketch)                                   | shapes                   | PRD Public API sections                         | unsettled  |
@@ -98,7 +98,7 @@ configuration style.
 ## Observable model
 
 _Likely home: an ADR for the hybrid architecture; stream semantics into the observable-surface PRD; a
-`Docs/explanation/` page once agreed._
+`docs/explanation/` page once agreed._
 
 An `IObservable<T>` is a push-based, potentially lazy stream: a producer pushes `OnNext`, `OnError` and
 `OnCompleted` to consumers, who react with LINQ-style operators. The machine sits between two flows:
@@ -379,7 +379,7 @@ settled API._
 
 ## Engineering standards
 
-_Likely home: `Docs/standards/` rule documents and some ADRs — **only** where the maintainer agrees each
+_Likely home: `docs/standards/` rule documents and some ADRs — **only** where the maintainer agrees each
 rule when the work that needs it arrives. The maintainer found this set over-prescriptive; every item is
 a candidate to argue, not a rule. Wording kept close to the original so the candidates are precise._
 
@@ -475,7 +475,7 @@ a candidate to argue, not a rule. Wording kept close to the original so the cand
 - ES-11.4 No plain-text secrets; the platform secret store only. — **settled:** standards/release.md rule 2 (trusted publishing; no long-lived key)
 
 **ES-12 Development workflow**
-- ES-12.1 Features built in roadmap order; a later feature does not start before its prerequisites are complete. — **settled** differently: one PRD at a time (Docs/prd/README.md); `prd-delivery` blocks until prerequisite PRDs are complete. There is no roadmap
+- ES-12.1 Features built in roadmap order; a later feature does not start before its prerequisites are complete. — **settled** differently: one PRD at a time (docs/prd/README.md); `prd-delivery` blocks until prerequisite PRDs are complete. There is no roadmap
 - ES-12.2 Small, focused changes; PRs optional. Definition of Done: tests passing, analyzers clean, public-API baseline updated, XML docs updated, deferred work tracked, no unjustified suppressions. Release notes generated by the platform; no changelog file. — **settled** differently: standards/workflow.md rules 1 and 3 (every change by pull request; the definition of done adds `CHANGELOG.md`)
 - ES-12.3 The maintainer (optionally with agent review) checks each change against the standards; a violation needs a fix or a justified, recorded exception. — **settled:** standards/workflow.md rule 4
 - ES-12.4 Focused commits whose messages describe the why; the release process tags the commit that produced the published package. — **settled:** standards/workflow.md rule 2 and standards/release.md rule 1 (the release tag)
@@ -490,7 +490,7 @@ and tasks were checked against it. Version 1.0.0, ratified 2026-09-30. The PRD/A
 
 ## Candidate test and style conventions
 
-_Likely home: `Docs/standards/` and `.github/instructions/dotnet-tests.instructions.md`, if the maintainer
+_Likely home: `docs/standards/` and `.github/instructions/dotnet-tests.instructions.md`, if the maintainer
 wants them. These were never part of the original planning documents; they are listed only so the Foundations
 discovery can offer them as options._
 

@@ -7,7 +7,7 @@
     Checks, and fails on:
       - an ADR whose front matter is missing, unsupported or invalid;
       - a generated ADR index that is out of date;
-      - a broken relative link in Markdown under Docs/ or .github/, or in the root README.md or AGENTS.md;
+      - a broken relative link in Markdown under docs/ or .github/, or in the root README.md or AGENTS.md;
       - an instruction file (.github/instructions/ or AGENTS.md) citing an ADR that
         does not exist or is not accepted;
       - a PRD or ADR identifier written into code or configuration anywhere outside the documentation.
@@ -21,7 +21,7 @@
     Repository root. Defaults to three levels above this script.
 
 .PARAMETER Update
-    Rewrites the generated index in Docs/adr/README.md instead of failing when it is out of date.
+    Rewrites the generated index in docs/adr/README.md instead of failing when it is out of date.
 
 .EXAMPLE
     pwsh ./.github/scripts/docs-check/docs-check.ps1
@@ -56,7 +56,7 @@ $script:IndexStartMarker = '<!-- BEGIN GENERATED INDEX -->'
 $script:IndexEndMarker = '<!-- END GENERATED INDEX -->'
 
 # Markdown whose relative links must resolve: everything under these folders, plus these files.
-$script:LinkScopeDirectories = @('Docs', '.github')
+$script:LinkScopeDirectories = @('docs', '.github')
 $script:LinkScopeFiles = @('README.md', 'AGENTS.md')
 
 # Instruction files whose ADR citations must name an accepted record.
@@ -65,7 +65,7 @@ $script:InstructionFiles = @('AGENTS.md')
 
 # The code scan covers the whole repository except these top-level folders (git's own store, the
 # documentation itself, and the agent configuration) ...
-$script:CodeScanExcludedRootDirectories = @('.git', 'Docs', '.github')
+$script:CodeScanExcludedRootDirectories = @('.git', 'docs', '.github')
 
 # ... and these folders wherever they appear (build output, restored packages, IDE state, test results).
 $script:CodeScanExcludedDirectoryNames = @('bin', 'obj', 'node_modules', 'TestResults', '.vs', '.idea')
@@ -270,7 +270,7 @@ function Get-AdrRecord {
 function Get-AdrRecords {
     param($Errors)
 
-    $adrDirectory = Join-RepoPath -Root $script:Root -RelativePath 'Docs/adr'
+    $adrDirectory = Join-RepoPath -Root $script:Root -RelativePath 'docs/adr'
     $records = @()
 
     if (-not (Test-Path $adrDirectory)) {
@@ -454,9 +454,9 @@ function Get-PreferredLineEnding {
 function Test-AdrIndex {
     param($Records, [switch] $Write, $Errors)
 
-    $readmePath = Join-RepoPath -Root $script:Root -RelativePath 'Docs/adr/README.md'
+    $readmePath = Join-RepoPath -Root $script:Root -RelativePath 'docs/adr/README.md'
     if (-not (Test-Path $readmePath)) {
-        $Errors.Add('Docs/adr/README.md is missing; it holds the hand-written guide and the generated index')
+        $Errors.Add('docs/adr/README.md is missing; it holds the hand-written guide and the generated index')
         return
     }
 
@@ -465,7 +465,7 @@ function Test-AdrIndex {
     $endIndex = $content.IndexOf($script:IndexEndMarker, [StringComparison]::Ordinal)
 
     if ($startIndex -lt 0 -or $endIndex -lt 0 -or $endIndex -lt $startIndex) {
-        $Errors.Add("Docs/adr/README.md: the generated index markers '$($script:IndexStartMarker)' and '$($script:IndexEndMarker)' are missing or out of order")
+        $Errors.Add("docs/adr/README.md: the generated index markers '$($script:IndexStartMarker)' and '$($script:IndexEndMarker)' are missing or out of order")
         return
     }
 
@@ -484,12 +484,12 @@ function Test-AdrIndex {
     }
 
     if (-not $Write) {
-        $Errors.Add('Docs/adr/README.md: the generated index is out of date; run docs-check -Update')
+        $Errors.Add('docs/adr/README.md: the generated index is out of date; run docs-check -Update')
         return
     }
 
     [IO.File]::WriteAllText($readmePath, $expected)
-    Write-Host 'Updated the generated index in Docs/adr/README.md'
+    Write-Host 'Updated the generated index in docs/adr/README.md'
 }
 
 function Get-MarkdownFilesInScope {

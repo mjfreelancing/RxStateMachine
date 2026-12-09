@@ -5,17 +5,17 @@ run by hand before a change is offered for review, and by the `adr` and `prd-del
 
 ## What it checks
 
-- **ADR front matter** — every file in `Docs/adr/` except `README.md` must be named
+- **ADR front matter** — every file in `docs/adr/` except `README.md` must be named
   `ADR-NNNN-kebab-case-title.md` and carry `id`, `title`, `status`, `date` (`yyyy-mm-dd`) and `area`,
   with the `id` matching the file number. `status` is one of `proposed`, `accepted`, `rejected`,
   `deprecated` or `superseded`; `area` is one of `core`, `api`, `build`, `testing`, `process` or
   `cross-cutting`. Front matter is limited to flat `key: value` pairs and simple lists, because the
   script parses it without a YAML library; anything else is an error.
 - **The generated index** — the block between `<!-- BEGIN GENERATED INDEX -->` and
-  `<!-- END GENERATED INDEX -->` in `Docs/adr/README.md` must match what the script generates from the
+  `<!-- END GENERATED INDEX -->` in `docs/adr/README.md` must match what the script generates from the
   front matter: sections by area, by status and by related PRD. With no ADRs the index says
   "No records yet."
-- **Relative links** — every Markdown link in `Docs/` and `.github/` (recursively) and in the root
+- **Relative links** — every Markdown link in `docs/` and `.github/` (recursively) and in the root
   `README.md` must resolve. Links inside fenced code blocks, absolute URLs and bare anchors are ignored.
 - **Instruction citations** — an `ADR-NNNN` in `.github/instructions/` or `AGENTS.md`
   must name an ADR that exists and is `accepted`.
@@ -25,7 +25,7 @@ run by hand before a change is offered for review, and by the `adr` and `prd-del
   Markdown is exempt, so a developer guide beside the code may cite an ADR.
 
 Never checked: any `fixtures/` folder (its documents are broken on
-purpose), and — for the code scan — `.git/`, `Docs/`, `.github/` and any `bin/`, `obj/`,
+purpose), and — for the code scan — `.git/`, `docs/`, `.github/` and any `bin/`, `obj/`,
 `node_modules/`, `TestResults/`, `.vs/` or `.idea/` folder.
 
 ## Running it
@@ -39,7 +39,7 @@ pwsh ./.github/scripts/docs-check/docs-check.ps1
 | Mode                 | Flags     | Effect                                                                             |
 | -------------------- | --------- | ---------------------------------------------------------------------------------- |
 | Check                | none      | Reports errors; changes nothing. Exit code 1 when anything fails.                  |
-| Regenerate the index | `-Update` | Rewrites the generated block in `Docs/adr/README.md`, then checks everything else. |
+| Regenerate the index | `-Update` | Rewrites the generated block in `docs/adr/README.md`, then checks everything else. |
 
 `-Root <path>` checks a different repository root (the default is three folders above the script).
 

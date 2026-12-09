@@ -4,8 +4,8 @@ Instructions for any coding agent working in this repository (GitHub Copilot in 
 others). RxStateMachine is a generic, type-safe, observable-first state machine library for .NET, built
 on System.Reactive. The product overview is in the root `README.md`.
 
-Layout: there is no source code yet. Requirements live in `Docs/prd/`, decisions in `Docs/adr/`, binding
-conventions in `Docs/standards/`, and the map of every document in `Docs/README.md`. Scoped rules live in
+Layout: there is no source code yet. Requirements live in `docs/prd/`, decisions in `docs/adr/`, binding
+conventions in `docs/standards/`, and the map of every document in `docs/README.md`. Scoped rules live in
 `.github/instructions/` and multi-step workflows in `.github/skills/`. The source layout, build and test
 commands are settled by the first PRD that delivers code; until then, `Running things` below says so.
 
@@ -39,10 +39,10 @@ The list of workflows is in `.github/skills/README.md`.
 - Before creating or moving code into shared helpers or a shared project (production or test), ask the user where it should go when the decision is not obvious.
 - Preserve public API shape unless a change is explicitly requested or approved. The public API is the product.
 - Never reference PRDs, ADRs, task lists, stage numbers or requirement IDs (e.g. `PRD-0002`, `A3`, `Stage 2`) in code, tests, comments or test names. Describe the behaviour itself. Task lists are temporary; PRDs and ADRs are permanent but are cited from docs and instruction files only — code states the rule itself.
-- Before an architectural change, read `Docs/adr/README.md`. Do not contradict an accepted ADR without asking. A change that makes a new architectural decision adds a proposed ADR in the same change.
+- Before an architectural change, read `docs/adr/README.md`. Do not contradict an accepted ADR without asking. A change that makes a new architectural decision adds a proposed ADR in the same change.
 - Never remove existing comments. If one looks out of date, ask before changing it (spelling fixes are fine).
 - Never run a git command that changes the repository or working tree (including `git mv`, `git rm`, `git add`, `git stash`, `git checkout`, `git restore`, `git reset`, `git commit` and `git push`) without the user's explicit approval. Read-only commands (`git status`, `git diff`, `git log`, `git show`, `git blame`) are fine. The user reviews changes and stages/commits themselves; make edits in the working tree only. Rename or delete files with ordinary file operations rather than their git equivalents, and ask first if a git write is genuinely needed.
-- In documentation, never describe the planning as an earlier or previous phase: say "the planning capture" for `Docs/planning-capture.md`. Never name or refer to other repositories in any file.
+- In documentation, never describe the planning as an earlier or previous phase: say "the planning capture" for `docs/planning-capture.md`. Never name or refer to other repositories in any file.
 
 ## Code style (all languages)
 
@@ -57,8 +57,8 @@ The list of workflows is in `.github/skills/README.md`.
 
 | Task                        | Command                                                                     |
 | --------------------------- | --------------------------------------------------------------------------- |
-| Build, test, pack           | A build script, created with the project foundations (`Docs/standards/build.md`). Not available yet. |
-| Coverage                    | A script and VS Code task, created with the first test project (`Docs/standards/testing.md`, rule 23). Not available yet. |
+| Build, test, pack           | A build script, created with the project foundations (`docs/standards/build.md`). Not available yet. |
+| Coverage                    | A script and VS Code task, created with the first test project (`docs/standards/testing.md`, rule 23). Not available yet. |
 | Check the documentation     | `pwsh ./.github/scripts/docs-check/docs-check.ps1` from the repository root |
 | Regenerate the ADR index    | `pwsh ./.github/scripts/docs-check/docs-check.ps1 -Update`                  |
 
@@ -67,7 +67,7 @@ The list of workflows is in `.github/skills/README.md`.
 The checks every delivered change must pass. A gate is added here only when a PRD, ADR or rule document
 the user has agreed introduces it, with a citation.
 
-The definition of done is in `Docs/standards/workflow.md` (rule 3):
+The definition of done is in `docs/standards/workflow.md` (rule 3):
 
 - The build script passes: build, tests on every target, formatting, samples and pack. Until the script
   exists: the solution builds without warnings and the test suite passes.
@@ -78,9 +78,9 @@ The definition of done is in `Docs/standards/workflow.md` (rule 3):
 
 ## References
 
-- Docs map and where each kind of document goes: `Docs/README.md`
-- Decisions (ADRs): `Docs/adr/README.md`
-- Coding conventions: `Docs/standards/` (C#: `Docs/standards/csharp.md`; tool-checked rules in `.editorconfig`; tests: `Docs/standards/testing.md`; build and CI: `Docs/standards/build.md`; packaging: `Docs/standards/packaging.md`; releases: `Docs/standards/release.md`; working practice: `Docs/standards/workflow.md`)
-- PRDs: `Docs/prd/README.md`
-- Unsettled planning notes: `Docs/planning-capture.md` (scratch; nothing in it is agreed)
-- Picking up the work in a new session: `Docs/handover.md`
+- docs map and where each kind of document goes: `docs/README.md`
+- Decisions (ADRs): `docs/adr/README.md`
+- Coding conventions: `docs/standards/` (C#: `docs/standards/csharp.md`; tool-checked rules in `.editorconfig`; tests: `docs/standards/testing.md`; build and CI: `docs/standards/build.md`; packaging: `docs/standards/packaging.md`; releases: `docs/standards/release.md`; working practice: `docs/standards/workflow.md`)
+- PRDs: `docs/prd/README.md`
+- Unsettled planning notes: `docs/planning-capture.md` (scratch; nothing in it is agreed)
+- Picking up the work in a new session: `docs/handover.md`

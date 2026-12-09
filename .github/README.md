@@ -18,7 +18,7 @@ Instructions for GitHub Copilot in this repository.
 | `csharp.instructions.md`        | `**/*.cs`              |
 | `dotnet-tests.instructions.md`  | `**/*Tests*/**/*.cs`   |
 
-Both condense the review-only rules of `Docs/standards/csharp.md` and `Docs/standards/testing.md`. The
+Both condense the review-only rules of `docs/standards/csharp.md` and `docs/standards/testing.md`. The
 globs are revisited once the source layout exists.
 
 `AGENTS.md` is read by Copilot and by other agents such as Claude Code. Those other agents do not apply

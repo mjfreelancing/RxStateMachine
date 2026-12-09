@@ -6,7 +6,7 @@ applyTo: "**/*.cs"
 # C#
 
 The conventions are stated once, with their reasons, in
-[`Docs/standards/csharp.md`](../../Docs/standards/csharp.md). Every rule a tool can decide is in
+[`docs/standards/csharp.md`](../../docs/standards/csharp.md). Every rule a tool can decide is in
 [`.editorconfig`](../../.editorconfig) and reported by the build: fix every warning in the files you
 touch. This file condenses only the rules **no tool checks**, which review enforces. A convention not in
 the rule document is not agreed: ask before adopting one.

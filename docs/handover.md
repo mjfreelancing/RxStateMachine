@@ -3,7 +3,7 @@
 Context for an agent picking up this work in a new session (GitHub Copilot Chat in VS Code, agent
 mode). Start a session with:
 
-> Read #file:Docs/handover.md and continue from where it leaves off.
+> Read #file:docs/handover.md and continue from where it leaves off.
 
 This is a snapshot, written on 2026-11-27 at commit `58e9342` on branch `planning`. Where it disagrees
 with the repository, the repository wins. Delete it once it no longer describes the state of the work.
@@ -12,9 +12,9 @@ with the repository, the repository wins. Delete it once it no longer describes 
 
 1. [AGENTS.md](../AGENTS.md): the working agreement, and which scoped rule or workflow to read before
    which task. Copilot loads it automatically; follow it exactly.
-2. [Docs/README.md](README.md): where each kind of document goes.
-3. [Docs/standards/README.md](standards/README.md) and the rule documents it lists.
-4. [Docs/adr/README.md](adr/README.md): when an ADR is needed, and the accepted ADRs.
+2. [docs/README.md](README.md): where each kind of document goes.
+3. [docs/standards/README.md](standards/README.md) and the rule documents it lists.
+4. [docs/adr/README.md](adr/README.md): when an ADR is needed, and the accepted ADRs.
 5. The "Settlement progress" table at the top of [planning-capture.md](planning-capture.md).
 
 The scoped rules in `.github/instructions/` apply automatically by file glob. The workflows in
@@ -79,14 +79,14 @@ These are on top of the working agreement in `AGENTS.md`.
 
 ## Recording a decision
 
-1. Write the rule in the matching `Docs/standards/*.md`: numbered, with its enforcement where the
+1. Write the rule in the matching `docs/standards/*.md`: numbered, with its enforcement where the
    document uses tags, its quick-reference row where there is a table, and the document's "Not agreed
    yet" line updated.
 2. A rule a tool can decide also goes in `.editorconfig` or the build settings. A rule only review can
    enforce is condensed into the matching `.github/instructions/*.instructions.md`.
 3. Mark each item it settles in `planning-capture.md`, in the format the file's "How to use this
    document" section gives (`— **settled:** …`, `— **dropped:** …`, or `— **deferred:** …`).
-4. Keep the indexes current: the table in `Docs/standards/README.md` and the References and "Running
+4. Keep the indexes current: the table in `docs/standards/README.md` and the References and "Running
    things" sections of `AGENTS.md`. A new instruction file or skill also gets a row in the "Scoped rules
    and workflows" table in `AGENTS.md`.
 5. Run `pwsh ./.github/scripts/docs-check/docs-check.ps1` from the repository root and report the
@@ -98,7 +98,7 @@ follow the ADR guide for decisions about architecture and the public contract.
 ## Wording rules
 
 - Never describe the planning as an "earlier" or previous phase. Say "the planning capture" for
-  `Docs/planning-capture.md`, or "the original planning documents" for the git-history sources.
+  `docs/planning-capture.md`, or "the original planning documents" for the git-history sources.
 - Never name or refer to other repositories in any file.
 - Never cite a PRD, ADR or requirement ID in code, tests or comments.
 

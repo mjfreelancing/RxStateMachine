@@ -1,7 +1,7 @@
 <table>
   <tr>
     <td width="340" valign="top">
-      <img src="Resources/RSM.png" alt="RxStateMachine" width="320"/>
+      <img src="resources/RSM.png" alt="RxStateMachine" width="320"/>
     </td>
     <td valign="top">
 
@@ -101,10 +101,10 @@ becomes next, rather than specified up front.
 
 | Where                                                   | What                                                                                   |
 | ------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| [Docs/prd/](Docs/prd/README.md)                         | Feature index and PRDs                                                                 |
-| [Docs/adr/](Docs/adr/README.md)                         | Architecture decision records                                                          |
-| [Docs/standards/](Docs/standards/README.md)             | Agreed coding and engineering conventions                                              |
-| [Docs/README.md](Docs/README.md)                        | Map of the documentation and where each kind of document goes                          |
+| [docs/prd/](docs/prd/README.md)                         | Feature index and PRDs                                                                 |
+| [docs/adr/](docs/adr/README.md)                         | Architecture decision records                                                          |
+| [docs/standards/](docs/standards/README.md)             | Agreed coding and engineering conventions                                              |
+| [docs/README.md](docs/README.md)                        | Map of the documentation and where each kind of document goes                          |
 
 The capabilities expected to be covered, in no committed order: project foundations (build, packaging,
 CI), core transitions, the observable surface and trigger input, introspection, async and error
@@ -115,8 +115,8 @@ policies, timers and external state storage, hierarchical states, snapshot persi
 
 ```
 .github/      Agent instructions, skills and the docs-check script
-Docs/         PRDs, ADRs, standards and the documentation map
-Resources/    Logo and artwork
+docs/         PRDs, ADRs, standards and the documentation map
+resources/    Logo and artwork
 ```
 
 Source, test, sample and benchmark folders arrive with the first feature that delivers code.

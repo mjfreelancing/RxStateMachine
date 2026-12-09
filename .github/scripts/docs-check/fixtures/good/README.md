@@ -1,3 +1,3 @@
 # Fixture repository
 
-The documentation starts at [Docs/README.md](Docs/README.md).
+The documentation starts at [docs/README.md](docs/README.md).

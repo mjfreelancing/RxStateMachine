@@ -6,7 +6,7 @@ applyTo: "**/*Tests*/**/*.cs"
 # .NET test conventions
 
 The conventions are stated once, with their reasons, in
-[`Docs/standards/testing.md`](../../Docs/standards/testing.md). The C# rules in
+[`docs/standards/testing.md`](../../docs/standards/testing.md). The C# rules in
 `csharp.instructions.md` apply to tests too, with the relaxations listed below. A convention not in the
 rule document is not agreed: ask before adopting one.
 

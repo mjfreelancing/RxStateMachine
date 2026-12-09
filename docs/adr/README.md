@@ -2,7 +2,7 @@
 
 Every significant technical decision in RxStateMachine is recorded here, one file each, in one numbered
 series. A decision that outlives the feature which prompted it belongs here; a binding convention belongs
-in [Docs/standards/](../standards/README.md), a product rule belongs in a PRD, and the _process_ of
+in [docs/standards/](../standards/README.md), a product rule belongs in a PRD, and the _process_ of
 writing either belongs in the skills.
 
 One numbered file per decision gives each a stable address that a PRD, an instruction file and a review
@@ -17,7 +17,7 @@ Raise an ADR when any of these is true:
 - it defines the public contract, the dependency set, the target frameworks or the packaging;
 - it was a consequential choice, and the alternatives, rationale or trade-offs would be lost if only the code remained.
 
-Do not raise one for a coding convention ([Docs/standards/](../standards/README.md) holds those), for a
+Do not raise one for a coding convention ([docs/standards/](../standards/README.md) holds those), for a
 product rule or feature-specific behaviour (a PRD holds those), or for an approach that was tried and
 dropped without shipping — record that in the "Considered Options" of the ADR that replaced it.
 
@@ -61,7 +61,7 @@ anything else.
 | `cross-cutting` | Anything that spans several of the above                                            |
 
 Target 40–120 lines, with a ceiling of about 150. A longer draft is either several decisions (split it)
-or a design document (move the detail to `Docs/explanation/` and link it).
+or a design document (move the detail to `docs/explanation/` and link it).
 
 ## Statuses and lifecycle
 
