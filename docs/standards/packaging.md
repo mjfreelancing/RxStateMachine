@@ -68,9 +68,10 @@ rule 42).
 ## 8. Semantic Versioning, 0.x until stable
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/). Before the API is declared stable the
-version is `0.x`, and any release may change the API. `1.0.0` is the deliberate point at which the API
-is declared stable; from then on a breaking change ships only in a new MAJOR, additions in a MINOR and
-fixes in a PATCH.
+version is `0.x`, and any release may change the API. Before `1.0.0`, a release with a breaking change or
+a new feature increments the MINOR version and a release with only fixes increments the PATCH version.
+`1.0.0` is the deliberate point at which the API is declared stable; from then on a breaking change
+ships only in a new MAJOR, additions in a MINOR and fixes in a PATCH.
 
 ## 9. Removing public API
 

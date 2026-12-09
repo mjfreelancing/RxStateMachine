@@ -110,9 +110,12 @@ questions become answerable as the work progresses. Then:
    column, and its `status` stays `proposed` while the PRD is not Complete. **Ask before raising each
    one.**
 3. **Harvest the rejected alternatives before the discovery document goes.** The alternatives weighed
-   and dropped are the most valuable part of the discovery transcript, and they exist nowhere else. Put
-   them in the `Considered Options` and `Pros and Cons of the Options` sections of the ADR that replaced
-   them. If there is no ADR, keep the one-line reason in the PRD's decisions table instead.
+   and dropped are the most valuable part of the discovery transcript, and they exist nowhere else. An
+   alternative was weighed only when the maintainer discussed it, chose against the recommendation or
+   changed an answer; an option merely listed beside an accepted recommendation was not rejected, and is
+   not recorded as if it were. Put them in the `Considered Options` and `Pros and Cons of the Options`
+   sections of the ADR that replaced them. If there is no ADR, keep each, with a one-line reason, in the
+   PRD's decisions table instead.
 4. **Fill in "Effect on Earlier Documents".** List every Complete PRD, accepted ADR or rule document this
    feature makes wrong, what it will say wrongly, and the amendment entry that will record the change.
    An empty table is a claim worth stating explicitly.
