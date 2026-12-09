@@ -39,9 +39,10 @@ settled in delivery and recorded in the code; this section records what was agre
 
 ## Requirements
 
-<Group by behaviour area. Number within each group using a stable prefix — `A1`, `A2`, `B1` — so any
-requirement can be referenced in review and in discussion. State behaviour a consumer can observe. Every
-requirement traces to an answer in discovery.>
+<Group by behaviour area. Letter the groups in order, `A`, `B`, `C`, …, taking the next unused letter
+for each new group, and number within each group — `A1`, `A2`, `B1` — so any requirement can be
+referenced in review and in discussion. State behaviour a consumer can observe. Every requirement traces
+to an answer in discovery.>
 
 ### A. <behaviour area>
 
@@ -54,10 +55,11 @@ requirement traces to an answer in discovery.>
 
 ## Edge Cases
 
-<Situations the requirements must hold under, each with the agreed behaviour. Numbered `E1`, `E2`, … so
-they can be referenced. Omit when the requirements already cover them.>
+<Situations the requirements must hold under, each with the agreed behaviour. Edge cases take the next
+letter after the last requirement group (here `C`, after groups `A` and `B`) and are numbered `C1`,
+`C2`, … so they can be referenced. Omit when the requirements already cover them.>
 
-- **E1.** <situation> — <agreed behaviour>.
+- **C1.** <situation> — <agreed behaviour>.
 
 ## Requirement Coverage
 
