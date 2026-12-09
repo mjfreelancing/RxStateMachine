@@ -34,7 +34,7 @@ one feature, belongs in the PRD. Ask whether the decision would constrain a feat
 yet: a record that would only restate one PRD's requirements is not an ADR. An approach tried and dropped
 without shipping belongs in the `Considered Options` of the ADR that replaced it.
 
-When the decision comes from the planning capture (`docs/planning-capture.md`), it is not yet a decision:
+When the decision comes from the design backlog (`docs/design-backlog.md`), it is not yet a decision:
 confirm it with the human, and cite the capture item as where the idea came from, not as evidence that
 it was agreed.
 

@@ -12,7 +12,7 @@
 <The human's words, unedited, or the notes gathered by interview. Keep this so later rounds can be
 checked against what was actually asked for.>
 
-**Drawn from the planning capture:** <section names and IDs from `docs/planning-capture.md` this
+**Drawn from the design backlog:** <section names and IDs from `docs/design-backlog.md` this
 discovery questions — for example "DD-06, DD-11, CORE-01…CORE-22". Candidate ideas, not answers.>
 
 ## Draft problem statement
@@ -43,7 +43,7 @@ build on them. Anything answered `unknown` moves to Open Questions.>
 ### 1. <question>
 
 - (a) <option> — recommended, because <reason>
-- (b) <option> — <where it came from, if the planning capture proposes it>
+- (b) <option> — <where it came from, if the design backlog proposes it>
 - (c) <option>
 - Other:
 

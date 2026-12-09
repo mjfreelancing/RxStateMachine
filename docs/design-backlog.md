@@ -1,15 +1,17 @@
-# Planning Capture (scratch)
+# Design Backlog
 
-> **Scratch document. Nothing here is agreed.** It preserves everything of value from the earlier
-> planning, whose original documents remain only in git history. Discovery (`prd-discovery`) draws on it for
-> questions — never for answers — and marks each item as it is settled. Delete this file when every
-> section is settled or dropped.
+> **Do not delete until every section is settled or dropped.** Nothing here is agreed. It holds every
+> planning idea not yet settled by a PRD, ADR or rule document; the original planning documents remain
+> only in git history. Discovery (`prd-discovery`) draws on it for questions — never for answers — and
+> marks each item as it is settled, so it shrinks one feature at a time. Deleting it also removes its
+> references, as [Deleting this document](#how-to-use-this-document) says.
 
 ## How to use this document
 
-- **Item IDs are the originals** (`G1`, `DD-06`, `CORE-14`, `UC-3`, …) so they can be cited in discovery documents and PRD decision tables ("Source: DD-11").
+- **Item IDs are the originals** (`G1`, `DD-06`, `CORE-14`, `UC-3`, …) so they can be cited in discovery documents. PRDs never cite them.
 - **Marking an item settled.** Append ` — **settled:** <PRD-NNNN | ADR-NNNN | standards/<file>.md | README>` to the item, or ` — **dropped:** <reason>`. When every item in a section is marked, collapse the section to one line naming where it went.
 - **"Likely home"** notes under each heading are a guess at where the material ends up. They are not decisions.
+- **Deleting this document.** Once every section is settled or dropped, delete this file and, in the same change, remove every reference to it: search the repository for `design-backlog` (at present the `prd-discovery` skill and its discovery template, the `adr` skill and the `dotnet-unit-test` skill). Reword each passage so it still reads correctly without the backlog rather than leaving a dangling instruction, then run `docs-check`.
 - **Provenance.** Sources: the original planning documents at commit `e5cb2ea` (branch `planning`), where they live as `Docs/*.md` and `Docs/features/*.md` — read one back with `git show e5cb2ea:Docs/vision.md` — and the SpecKit constitution deleted in that commit (`git show e5cb2ea^:.specify/memory/constitution.md`). The constitution's rules duplicate the engineering standards below; only its rationale paragraphs and governance notes were extra, and they are captured under [Engineering standards](#engineering-standards). The logo images in `resources/` are unchanged from that commit.
 
 ## Settlement progress
@@ -26,11 +28,11 @@
 | [Engineering standards](#engineering-standards)             | ES-1–ES-12               | `docs/standards/`; ADRs                         | partly settled  |
 | [Candidate test and style conventions](#candidate-test-and-style-conventions) | test, style | `docs/standards/`                    | mostly settled  |
 | [Roadmap](#roadmap)                                         | order, risks, done       | PRD index order; risks into PRDs                | unsettled  |
-| [Feature briefs](#feature-briefs)                           | FND, CORE, OBS, INS, ASY, TES, HIE, PER, EXP, HRD | one PRD each, discovered in turn | unsettled |
+| [Feature briefs](#feature-briefs)                           | FND, CORE, OBS, INS, ASY, TES, HIE, PER, EXP, HRD | one PRD each, discovered in turn | FND settled (PRD-0001); the rest unsettled |
 | [API sketch](#api-sketch)                                   | shapes                   | PRD Public API sections                         | unsettled  |
 | [Diagram export examples](#diagram-export-examples)         | Mermaid, D2              | Export PRD; samples                             | unsettled  |
 | [Saga exploration](#saga-exploration)                       | open question            | ADR (scope) or dropped                          | unsettled  |
-| [Observations from the capture](#observations-from-the-capture) | inconsistencies      | resolved in discovery                           | unsettled  |
+| [Observations](#observations) | inconsistencies      | resolved in discovery                           | unsettled  |
 
 ---
 
@@ -389,7 +391,7 @@ a candidate to argue, not a rule. Wording kept close to the original so the cand
 - ES-1.3 The public API exposes no `Subject<T>`, writable observer or mutable stream handle other than the documented trigger-input surface; streams read-only.
 - ES-1.4 State and transition streams are hot and replay the latest value; subscriptions are disposable and don't leak; emissions honour the Rx grammar (serialized `OnNext`, nothing after `OnCompleted`/`OnError`).
 - ES-1.5 `Fire()`-only callers get full functionality without knowing Rx.
-- ES-1.6 No dependency on any application framework (UI, DI, messaging, storage).
+- ES-1.6 No dependency on any application framework (UI, DI, messaging, storage). — open: whether the library ever takes a runtime dependency beyond System.Reactive (for example dependency-injection helpers) is decided by the PRD that needs it, which reconciles this item.
 - _Constitution rationale:_ the hybrid of a classic engine and native streams is the defining differentiator; two behaviours for one trigger, or leaked internals, would destroy the guarantees consumers rely on.
 
 **ES-2 Public API discipline and versioning**
@@ -466,7 +468,7 @@ a candidate to argue, not a rule. Wording kept close to the original so the cand
 - ES-10.2 Each use case ends up with a runnable sample; open-ended set. — **settled** differently: standards/testing.md rule 27 (each PRD decides which samples it ships)
 - ES-10.3 Simplest design that satisfies the requirement; later features don't leak partial designs into earlier public API. — **settled:** standards/csharp.md rule 40
 - ES-10.4 Non-goals not built into the core without an amendment. Saga-style usage supported; compensation, distributed coordination and long-running scheduling belong in a separate companion library.
-- ES-10.5 The README describes the product only; may link consumer-facing docs; must not link internal planning documents; code examples SHOULD come from the samples. _(Conflicts with the current wish for a developer-oriented README — see [Observations](#observations-from-the-capture).)_ — **settled** differently: standards/packaging.md rule 1 (a separate consumer-only package readme; the root README stays developer-facing) and standards/testing.md rule 27 (README examples come from samples)
+- ES-10.5 The README describes the product only; may link consumer-facing docs; must not link internal planning documents; code examples SHOULD come from the samples. _(Conflicts with the current wish for a developer-oriented README — see [Observations](#observations).)_ — **settled** differently: standards/packaging.md rule 1 (a separate consumer-only package readme; the root README stays developer-facing) and standards/testing.md rule 27 (README examples come from samples)
 
 **ES-11 Continuous integration (GitHub Actions)**
 - ES-11.1 Each workflow file starts with a plain-language comment (what, when, what it needs); every step has a readable name. — **settled:** standards/build.md rule 7
@@ -557,79 +559,10 @@ _Likely home: one PRD each, discovered when it is next to be built. Requirement 
 original wording; `MUST` here is the old planning's, not an agreed requirement. Retired IDs: `ASY-14`
 (merged into OBS-03/CORE-11) and `HIE-11` (moved to PER-09)._
 
-### 01 — Project foundations (`FND`)
+### 01 — Project foundations (`FND`) — **settled:** PRD-0001
 
-**Builds on:** nothing. Establish the project so every later feature is built and verified the same way:
-one multi-targeted NuGet package, a GitHub Actions pipeline with commented workflows, quality gates
-(formatting, analyzers, coverage, documentation completeness, public-API tracking, vulnerability
-scanning), a benchmark harness, and a samples area. No state machine behaviour — a green,
-empty-but-complete "walking skeleton".
-
-_Package and targets_
-- **FND-01** One NuGet package `RxStateMachine`, MIT, with README, license expression, repository URL and icon in metadata. — **settled:** standards/packaging.md rule 1
-- **FND-02** Targets `netstandard2.0`, `net10.0`, `net11.0`; no earlier `net*`; identical public behaviour on every target. — **settled:** ADR-0001 (`net10.0` and above)
-- **FND-03** Only runtime dependency `System.Reactive` 6.x (plus BCL and unavoidable backports). — **settled** in part: standards/packaging.md rule 2 (System.Reactive 7.x; other runtime dependencies decided per PRD)
-- **FND-04** Multi-targeting differences confined to `internal` `IsExternalInit` and `RequiredMemberAttribute` shims and narrow, commented `#if` gates. — **dropped:** ADR-0001 (no shims; narrow `#if` gates only)
-- **FND-05** Every timestamp from the injected scheduler's clock (DD-22); not `TimeProvider`, `DateTime.Now` or `DateTimeOffset.UtcNow`; `TimeProvider` not in the public API. — **settled:** standards/csharp.md
-
-_Build and quality gates_
-- **FND-06** Nullable enabled and warnings as errors in all projects. — **settled:** standards/csharp.md rules 1 and 10 (the style tier stays a non-fatal warning)
-- **FND-07** A committed `.editorconfig`, repository-wide build properties and central package version management define style, analyzer level and versions once. — **settled:** standards/packaging.md rule 6 (central package management), `.editorconfig` (standards/csharp.md) and repository-wide build properties (standards/build.md rule 11)
-- **FND-08** Formatting verified in CI; a violation fails the build. — **settled:** standards/build.md rule 1 (`dotnet format --verify-no-changes` fails the build script, locally and in CI)
-- **FND-09** Explicit public/`internal` boundary; public API tracked in a committed baseline so any change is visible in review. — **settled:** standards/packaging.md rule 3 (PublicApiAnalyzers)
-- **FND-10** Every public member has XML documentation; a missing comment is a build error. — **settled:** standards/csharp.md rule 39 (CS1591)
-- **FND-11** Version from a single source; deterministic builds with source link and symbol packages. — **settled:** standards/packaging.md rule 4 (one `Version` property)
-- **FND-12** Package validation on every pack: framework-compatibility across target assets; baseline against the previous release for stable releases, skipped when none exists (FND-E8). — validation on every pack **settled:** standards/packaging.md rule 5; the previous-release baseline **settled:** rule 5 (from the first stable release)
-- **FND-13** Dependencies scanned for vulnerabilities on every change and by a scheduled workflow (at least weekly); a failed scheduled run is the notification. — on every change **settled:** standards/build.md rule 10 (NuGet Audit as a separate, non-blocking CI check); the scheduled workflow is **dropped:** standards/release.md rule 6
-- **FND-14** A `SECURITY.md`; release notes platform-generated; no changelog file. — **settled** differently: standards/release.md rules 3–5 (a hand-maintained `CHANGELOG.md` instead of platform notes, in Keep a Changelog format, plus `SECURITY.md`; both with the foundations)
-
-_Tests, benchmarks, samples_
-- **FND-15** A unit-test project running the same suite on every target runtime; while `netstandard2.0` is a target, the suite also runs on a runtime resolving that asset (e.g. `net48`). Property-based testing and virtual-time support available. — the `net48` leg is **dropped:** ADR-0001; the rest is still open
-- **FND-16** Core-engine line coverage collected in CI with an 80% floor that fails the build, enforced once the core contains executable code (FND-E9). — **dropped:** standards/testing.md (no coverage floor; review judges coverage)
-- **FND-17** A benchmark project runnable locally for same-machine before/after comparison; no stored baseline or CI latency threshold. Zero-allocation (DD-22) enforced on every change by a deterministic test on every runtime that can measure per-thread allocation; otherwise the limitation stated. — the benchmark part is **settled:** standards/testing.md rule 26; the zero-allocation part is **deferred** to the transition-engine PRD
-- **FND-18** A samples area; every sample built and run in CI; an empty area or single placeholder passes (FND-E9). — **settled:** standards/testing.md rule 27 (the area is created with the first sample; no empty placeholder)
-
-_Continuous integration_
-- **FND-19** On every push to `main` and every PR: restore, build every target with zero warnings, all tests on every target, formatting, analyzers, build and run samples, pack, validate, scan. Red blocks a release, and merging when a PR is used. — **settled:** see ES-11.2; the scan is a separate NuGet Audit check that does not block merges (standards/build.md rule 10)
-- **FND-20** Publishing a separate, explicit, CI-only, re-runnable step, impossible from a developer machine, triggered only by a version tag, only after build and test pass. In this feature exercised against a dry run or local feed only. — **settled:** standards/release.md rule 1
-- **FND-21** Every workflow file begins with a plain-language comment; every step has a readable name. — **settled:** standards/build.md rule 7
-- **FND-22** Secrets only in the platform secret store. — **settled:** standards/release.md rule 2 (trusted publishing; no long-lived key)
-- **FND-23** Third-party actions pinned to a full commit SHA or exact version; least-privilege `permissions` on every workflow. — **settled:** standards/build.md rule 8 (GitHub-owned actions only, full-SHA pins, `contents: read`)
-- **FND-24** Superseded runs on the same PR cancelled; package restores cached without hiding failures. — **settled:** standards/build.md rule 9
-- **FND-25** A few lines noting settings that can't live in files; a ruleset on `main` requiring CI is optional. — the ruleset is **settled:** standards/build.md rule 6 (required for PR merges); the settings notes are not agreed
-
-_Branching_
-- **FND-26** Trunk-based: short-lived branches merge to `main` by PR or directly; CI on PRs and pushes to `main`; publishing only on version tags. — CI triggers **settled:** standards/build.md rule 5; every change by pull request (standards/workflow.md rule 1); tag-only publishing (standards/release.md rule 1)
-
-_Edge cases_
-- **FND-E1** First run on an empty library is green.
-- **FND-E2** Pre-release and stable tags both handled; re-publishing a version doesn't fail destructively or duplicate. — **settled:** standards/release.md rule 1 (pre-release tags use the same workflow; re-runs skip published versions)
-- **FND-E3** A fork's change builds and tests without secrets.
-- **FND-E4** A target framework unavailable on the CI machine fails with a clear message.
-- **FND-E5** A newly disclosed vulnerability fails the scheduled scan with no code change. — **dropped:** no scheduled scan (standards/release.md rule 6)
-- **FND-E6** An undocumented public member or unrecorded API change fails the build.
-- **FND-E7** `net11.0` may be served by a preview SDK; no carve-out; CI installs required SDKs explicitly and fails clearly if it can't. — **dropped:** .NET 11 is released; no preview SDK needed
-- **FND-E8** First release has no previous version; baseline validation skipped with a logged reason. — **settled:** standards/packaging.md rule 5
-- **FND-E9** With no executable core code and no samples, the coverage gate and sample run pass vacuously with a logged note. — **dropped:** no coverage gate (rule 21) and no samples area before the first sample (rule 27)
-
-_Success criteria:_ **SC-1** one documented command builds and tests every target on a fresh clone;
-**SC-2** first CI run on the empty library green on every target; **SC-3** an undocumented public member,
-unrecorded API change, formatting violation or vulnerable dependency each independently turns CI red.
-
-_Proposed tool defaults (never confirmed):_ MinVer from git tags (alt. Nerdbank.GitVersioning for a
-committed version file); Coverlet (Cobertura) + ReportGenerator, scoped to the core assembly, 80% floor (**settled:** standards/testing.md: Microsoft.CodeCoverage + ReportGenerator, library only, no floor);
-BenchmarkDotNet locally, allocation enforced by a unit test using `GC.GetAllocatedBytesForCurrentThread`;
-FsCheck; xUnit.v3; trunk-based branching.
-
-_Open questions:_ confirm the tool defaults. **Whether to keep `netstandard2.0`** (**settled:** ADR-0001, dropped) — the only route to
-.NET Framework 4.7.2+/4.8, and the only source of the shims and `#if` gates, an extra Windows CI leg for
-the `net48` run, and System.Reactive's .NET Framework compatibility closure (binding redirects for
-non-SDK consumers); keep it and plan for the cost, or target `net10.0`/`net11.0` only. _Previously
-"decided" (re-argue):_ weekly scheduled scan with failure as the notification; pre-release and stable
-both to nuget.org distinguished by MinVer suffix; preview SDK accepted with no separate gate.
-
-_Out of scope:_ any state machine behaviour; registering on a public feed before the final deliverable;
-a documentation site or user guides; mutation testing.
+Every item is settled by PRD-0001 or by the rule documents and ADR-0001 it cites. The brief as captured
+is in git history: `git show e2e6c20:docs/planning-capture.md`.
 
 ### 02 — Core transitions (`CORE`)
 
@@ -1131,7 +1064,7 @@ ergonomics the core lacks and whether the friction justifies a library. Off the 
 
 ---
 
-## Observations from the capture
+## Observations
 
 Things noticed while capturing that discovery should resolve. Not decisions.
 
@@ -1140,6 +1073,6 @@ Things noticed while capturing that discovery should resolve. Not decisions.
 3. **DD-03 / ES-12.1 roadmap ordering vs one-at-a-time discovery.** The old plan fixed a ten-feature order up front; the new process chooses the next feature when the previous one is done. The dependency notes ("Builds on") remain useful input.
 4. **Objectives and gates were never agreed.** O3 (80% coverage, 100% XML docs), O4 (zero allocation), O6 (stress-test shape), the coverage floor (FND-16), per-change allocation test (FND-17) and the `net48` test leg (FND-15) are exactly the kind of gates the maintainer wants argued rather than assumed.
 5. **`net11.0`.** Planned as a target served by a preview SDK at the time of writing (2026); check its status when Foundations is discovered. — **settled:** ADR-0001
-6. **The README badges** asserted target frameworks and Rx 6.x before either was agreed; the new README drops them until they are.
+6. **The README badges** asserted target frameworks and Rx 6.x before either was agreed; the new README drops them until they are. — **settled:** PRD-0001 (CI, NuGet and license badges only)
 7. **Lifecycle extension callbacks** (entering/entered, firing/fired, guard/action exception hooks) were listed among adopted ideas but appear in no feature brief — either an omission or covered by the observable streams. Decide when the observable surface is discovered.
-8. **Package name.** `RxStateMachine` as the NuGet ID was assumed throughout; check availability on nuget.org before it is relied on.
+8. **Package name.** `RxStateMachine` as the NuGet ID was assumed throughout; check availability on nuget.org before it is relied on. — **settled:** PRD-0001 (the ID was free on 2026-12-09)

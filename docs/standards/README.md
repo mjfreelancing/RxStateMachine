@@ -22,5 +22,14 @@ Conventions are agreed one topic at a time, when the work that needs them arrive
 
 - Agree the rule with the maintainer first.
 - One topic per file, named for the topic (for example `testing.md`, `public-api.md`).
+- Write the rule in the matching document, numbered, with its enforcement tag where the document uses
+  tags and its row in the quick-reference table where the document has one.
 - Rules a tool can decide go in `.editorconfig` (or the build settings) as well; the matching
   `.github/instructions/` file condenses only the rules review enforces, citing the rule document.
+- Keep the indexes current: the table above, and the References and "Running things" sections of
+  `AGENTS.md`. A new instruction file or skill also gets a row in the "Scoped rules and workflows"
+  table in `AGENTS.md`.
+- Run `pwsh ./.github/scripts/docs-check/docs-check.ps1` from the repository root and report the
+  result; add `-Update` after adding or retitling an ADR.
+- Packaging and release conventions are recorded here as rules; decisions about architecture and the
+  public contract follow [the ADR guide](../adr/README.md).

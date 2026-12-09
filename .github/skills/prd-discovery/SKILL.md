@@ -22,14 +22,14 @@ bump it when the number is claimed.
 - PRDs live in `docs/prd/`; the index is the Markdown table in `docs/prd/README.md`, which also carries the `Next free PRD number:` line.
 - The PRD template lives beside this skill at `references/prd.template.md`.
 - Delivery plans live beside the PRD as `TASKS-PRD-NNNN.md`, because the `prd-delivery` skill looks for them.
-- `docs/planning-capture.md`, while it exists, holds unsettled planning notes (vision, design decisions `DD-nn`, standards, feature briefs). It is a source of candidate questions, never of answers.
+- `docs/design-backlog.md`, while it exists, holds unsettled planning notes (vision, design decisions `DD-nn`, standards, feature briefs). It is a source of candidate questions, never of answers.
 
 ## Hard rules
 
 - **Never stage or commit.** Make working-tree edits only. Offer a commit message instead; the human stages and commits.
-- **One feature at a time.** Discover only the feature in hand. Do not write requirements for later features; an idea that belongs to one goes under Out of Scope with the feature it belongs to, or into `docs/planning-capture.md` while that exists.
+- **One feature at a time.** Discover only the feature in hand. Do not write requirements for later features; an idea that belongs to one goes under Out of Scope with the feature it belongs to, or into `docs/design-backlog.md` while that exists.
 - **Ask, do not assume.** Where a requirement is not stated, ask. A recommended answer is a proposal, not a decision, and the human may always supply their own. A recommendation becomes a requirement only when the human answers with it or with `your call`.
-- **No unagreed rules or gates.** A `MUST`, a quality gate, a performance target, a dependency or a convention enters the PRD only if the human agreed it in a round. Material in `docs/planning-capture.md` is input to a question, never a pre-filled answer.
+- **No unagreed rules or gates.** A `MUST`, a quality gate, a performance target, a dependency or a convention enters the PRD only if the human agreed it in a round. Material in `docs/design-backlog.md` is input to a question, never a pre-filled answer.
 - **Keep it proportionate.** Ask what changes behaviour or the public API. Do not ask a question whose every answer would produce the same PRD.
 - **Clarify one question at a time.** During clarification, ask a single question per `ask_user` call and wait. This is not a requirement round.
 - **No cap on requirement questions.** Cover the whole feature in ROUND 1 so the human reviews one complete round rather than a drip feed.
@@ -46,9 +46,9 @@ bump it when the number is claimed.
 
 1. Read `docs/prd/README.md` and take the number from the `Next free PRD number` line.
 2. Derive a short kebab-case slug from the feature, matching the existing file names.
-3. If `docs/planning-capture.md` exists, read the sections relevant to this feature. Treat what is there as candidate ideas to question, not as settled.
+3. If `docs/design-backlog.md` exists, read the sections relevant to this feature. Treat what is there as candidate ideas to question, not as settled.
 4. Create `docs/prd/PRD-NNNN-<slug>-discovery.md` from the [discovery document template](./references/discovery-document.template.md), filling in:
-   - the input exactly as the human supplied it, or the notes from the interview, and a list of the planning-capture items this discovery draws on (by section and ID);
+   - the input exactly as the human supplied it, or the notes from the interview, and a list of the design-backlog items this discovery draws on (by section and ID);
    - a draft problem statement — what is wrong today and why it matters — written for the human to correct;
    - a scope sketch listing what appears to be in scope and out of scope.
 5. Add a `docs/prd/README.md` row with status `Planning`, the current date, a link to the discovery document, and a one-line summary. Bump `Next free PRD number` and the index-update date on the last line of that file.
@@ -68,7 +68,7 @@ decisions, which belong in the rounds.
 Append `## ROUND 1 — Requirements` to the discovery document.
 
 - Place each question under a short heading, numbered continuously.
-- Offer options `(a)`, `(b)`, `(c)` with an `Other:` escape, and mark a recommended option where you have one, stating briefly why. Where the planning capture proposes an answer, say so in the option ("proposed in DD-11") so the human can see where it came from.
+- Offer options `(a)`, `(b)`, `(c)` with an `Other:` escape, and mark a recommended option where you have one, stating briefly why. Where the design backlog proposes an answer, say so in the option ("proposed in DD-11") so the human can see where it came from.
 - Give every question an `Answer:` line for inline responses.
 - Cover the feature from every angle that changes behaviour or the public API. For this library that usually means: the public surface a consumer writes against (shape, naming, generics); the behaviour and its ordering; what is an outcome and what is a failure, and how each surfaces (return value, exception, stream); threading and reentrancy; async and cancellation; observable semantics (hot or cold, replay, completion, which scheduler); time and determinism; configuration-time validation; performance or allocation expectations, if any; target frameworks and compatibility; what consumers must be able to test; samples and documentation; and what is deliberately excluded.
 - Ask about quality gates and conventions only when this feature introduces the thing they would govern, and present each as a choice, never as a given.
@@ -119,7 +119,7 @@ questions become answerable as the work progresses. Then:
 4. **Fill in "Effect on Earlier Documents".** List every Complete PRD, accepted ADR or rule document this
    feature makes wrong, what it will say wrongly, and the amendment entry that will record the change.
    An empty table is a claim worth stating explicitly.
-5. **Settle the planning capture.** In `docs/planning-capture.md`, mark each item this PRD settled,
+5. **Settle the design backlog.** In `docs/design-backlog.md`, mark each item this PRD settled,
    superseded or dropped with the PRD number, so the capture shrinks toward deletion.
 6. Rewrite the `docs/prd/README.md` row to link to the PRD, keep status `Planning`, refresh the date
    and the one-line summary.

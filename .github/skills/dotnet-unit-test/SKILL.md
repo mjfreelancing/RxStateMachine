@@ -12,7 +12,7 @@ Conventions: `.github/instructions/dotnet-tests.instructions.md` and any rule do
 **Before the conventions are settled.** If that instruction file still says no conventions are settled,
 the test framework, assertion and mocking libraries, project layout and naming have not been chosen.
 Stop and ask the human; do not pick a framework or add a package on their behalf. The candidates are
-listed in `docs/planning-capture.md`.
+listed in `docs/design-backlog.md`.
 
 ## Procedure
 

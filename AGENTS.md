@@ -34,6 +34,10 @@ The list of workflows is in `.github/skills/README.md`.
 - Stay within the requested scope; do not make unrelated changes. If scope is unclear, ask or recommend before touching anything outside the request.
 - **Ask, do not decide.** When a choice is not already settled by a PRD, ADR or rule document, put it to the user as a question with a recommendation. A recommendation is not a decision until the user accepts it.
 - **No unagreed rules.** Do not add a `MUST`, a quality gate, a dependency or a convention that the user has not agreed. Propose it instead.
+- **One topic at a time.** Put each decision as a question with two to four options, the recommended one first and marked, each with a one-line trade-off. Group closely related questions, never more than four at once.
+- **Read answers literally.** "Undecided", "defer", "I don't know" or a request to discuss means record nothing and explain first. Never fill a gap with a rule the user did not choose; when writing a rule exposes an unanswered detail, leave it out and ask.
+- **Flag conflicts.** When an answer contradicts an existing rule, say so and ask how to resolve it before writing either.
+- **Explain when asked.** When the user needs to understand something before deciding, explain it plainly, with sources, before asking again.
 - When troubleshooting, present options and ask the user to choose; do not pick one automatically.
 - Search for existing code to reuse before writing new code.
 - Before creating or moving code into shared helpers or a shared project (production or test), ask the user where it should go when the decision is not obvious.
