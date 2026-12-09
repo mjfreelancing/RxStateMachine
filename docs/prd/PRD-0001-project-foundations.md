@@ -108,7 +108,7 @@ meant to govern.
 - **I1.** `CHANGELOG.md` exists in Keep a Changelog format with an empty `Unreleased` section (release.md rule 3).
 - **I2.** `SECURITY.md` says to report vulnerabilities privately through GitHub's private vulnerability reporting, and that only the latest published version receives security fixes (release.md rule 4).
 - **I3.** Private vulnerability reporting is turned on for the repository.
-- **I4.** A ruleset on `main` requires a pull request and both build-check jobs to pass before merging, requires no approving review, does not require the audit check, and blocks direct pushes (build.md rule 6).
+- **I4.** A ruleset on `main` requires a pull request and both build-check jobs to pass before merging, requires no approving review, does not require the audit check, blocks direct pushes, and allows squash as the only merge method (build.md rule 6, workflow.md rule 1).
 - **I5.** The root `README.md` shows a CI status badge, a NuGet version badge (which shows "not found" until the first release) and the license badge, and its status says "in development" rather than "in planning".
 - **I6.** build.md gains a "Repository settings" section listing each setting that cannot live in a file (the `main` ruleset, private vulnerability reporting and, later, trusted publishing) and the rule that needs it.
 - **I7.** The documents that describe running or finding things are brought up to date; see [Effect on Earlier Documents](#effect-on-earlier-documents).
@@ -211,6 +211,7 @@ and the packaging and build conventions are recorded in rule documents, as agree
 | Supported versions in `SECURITY.md` | Latest published version only | — |
 | README badges and status | CI, NuGet and license badges; "in development". Rejected: the NuGet badge left to the first release, as it could be forgotten; no change until the first release | — |
 | Where repository settings are recorded | A section in build.md | — |
+| Merge method | Squash only, enforced by the `main` ruleset. Rejected: repository-wide merge settings, which apply to every branch; review only, which a wrong merge-button choice slips past | — |
 | How each gate is proven | The Manual Test Plan, run locally by an agent, each violation reverted | — |
 | Edge cases and acceptance criteria from the original brief | Adopted as K1–K4 and J1–J3 | — |
 

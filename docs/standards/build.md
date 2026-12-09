@@ -48,8 +48,8 @@ The workflow runs on every push to `main`, on every pull request targeting `main
 ## 6. Changes reach `main` only through a green pull request
 
 A branch ruleset on `main` requires every change to arrive through a pull request, and the CI build
-check to pass before it can merge; direct pushes to `main` are blocked ([workflow.md](workflow.md)
-rule 1). The audit check is not required (rule 10). No approving review is required, since the
+check to pass before it can merge; direct pushes to `main` are blocked, and squash is the only merge
+method it allows ([workflow.md](workflow.md) rule 1). The audit check is not required (rule 10). No approving review is required, since the
 maintainer cannot approve their own pull request. A red `main` (a failing build check) is fixed before
 other work continues. The ruleset lives in the repository settings, not in a file, and is set up when
 the workflow is created.

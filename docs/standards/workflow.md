@@ -7,12 +7,14 @@ How a change is made, recorded and reviewed. Which feature comes next and how it
 
 Work happens in small, focused changes on short-lived branches. Every change reaches `main` through a
 pull request whose CI run has passed; nothing is pushed to `main` directly ([build.md](build.md)
-rule 6).
+rule 6). Pull requests are squash-merged, so each lands on `main` as one commit; the `main` ruleset
+allows no other merge method.
 
 ## 2. Commit messages say what and why
 
 A commit holds one focused change. Its summary line is in the imperative ("Add the trigger queue"), at
-most about 72 characters. A body explains why when the summary does not.
+most about 72 characters. A body explains why when the summary does not. These rules apply to the
+squash commit a pull request becomes on `main` (rule 1); commits on a branch are not held to them.
 
 ## 3. Definition of done
 

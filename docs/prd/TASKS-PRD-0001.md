@@ -123,9 +123,9 @@ Manual Test Plan.
 - [ ] 7.1 **Checks** — green: `./build.ps1` exits 0 with every document change in place; every row of the PRD's "Effect on Earlier Documents" is accounted for
 - [ ] 7.2 **Green** — `CHANGELOG.md` (Keep a Changelog, empty `Unreleased`) and `SECURITY.md` (I1, I2)
 - [ ] 7.3 **Green** — root `README.md`: CI, NuGet and license badges; status "in development" (I5)
-- [ ] 7.4 **Green** — the standards rewrites: build.md (rules 1, 2, 3, 10 and the new "Repository settings" section), packaging.md, csharp.md, testing.md rule 23, workflow.md rule 3 (I6, I7)
+- [ ] 7.4 **Green** — the standards rewrites: build.md (rules 1, 2, 3, 10 and the new "Repository settings" section, which lists the ruleset's squash-only merge method), packaging.md, csharp.md, testing.md rule 23, workflow.md rule 3 (I6, I7)
 - [ ] 7.5 **Green** — `AGENTS.md` (layout, Running things, Quality gates), `docs/README.md` (package readme row), `.github/README.md` and the instruction files' `applyTo` globs reviewed against the real layout; the docs-check README says the build script and CI run it, rather than that there is no CI (I7)
-- [ ] 7.6 Run `./build.ps1`; hand you the exact settings for private vulnerability reporting and the `main` ruleset (I3, I4)
+- [ ] 7.6 Run `./build.ps1`; hand you the exact settings for private vulnerability reporting and the `main` ruleset, squash as its only merge method included (I3, I4)
 
 ## Completion
 
