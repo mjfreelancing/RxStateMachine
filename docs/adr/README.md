@@ -21,9 +21,8 @@ Do not raise one for a coding convention ([docs/standards/](../standards/README.
 product rule or feature-specific behaviour (a PRD holds those), or for an approach that was tried and
 dropped without shipping — record that in the "Considered Options" of the ADR that replaced it.
 
-An ADR records a decision the maintainer made or accepted. Ideas from the planning capture
-([planning-capture.md](../planning-capture.md)) are candidates until confirmed; an ADR may cite one as
-the origin of an idea, never as evidence it was agreed.
+An ADR records a decision the maintainer made or accepted. An idea is a candidate until the maintainer
+confirms it; an ADR may say where an idea came from, never as evidence it was agreed.
 
 ## How to create one
 

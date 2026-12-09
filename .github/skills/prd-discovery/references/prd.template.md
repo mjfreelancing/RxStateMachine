@@ -92,12 +92,13 @@ An exclusion without an owner is how scope quietly returns.>
 
 <The decisions reached during discovery, as a table, so a reader can see what was settled without
 reading the discovery transcript. A decision that meets the significance test becomes an ADR, and the
-`ADR` column names it; a product rule stays here with no ADR. The `Source` column names the
-planning-capture item it settles, if any.>
+`ADR` column names it; a product rule stays here with no ADR. State each decision in full: never cite
+an item ID or section of a secondary source (planning notes, discovery documents, other scratch
+material), which may be deleted.>
 
-| Decision   | Resolution   | ADR                | Source              |
-| ---------- | ------------ | ------------------ | ------------------- |
-| <decision> | <resolution> | <ADR-NNNN, or "—"> | <e.g. DD-11, or "—"> |
+| Decision   | Resolution   | ADR                |
+| ---------- | ------------ | ------------------ |
+| <decision> | <resolution> | <ADR-NNNN, or "—"> |
 
 ## Effect on Earlier Documents
 

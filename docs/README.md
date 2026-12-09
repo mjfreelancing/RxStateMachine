@@ -24,15 +24,6 @@ a reason to ask, not to invent a folder.
 
 API reference is the XML documentation in the code; there is no separate reference folder.
 
-## Scratch
-
-[planning-capture.md](planning-capture.md) holds the planning notes worth keeping
-(the original documents remain in git history), none of it agreed. Discovery draws on it and marks items off as PRDs, ADRs and
-rule documents settle them. It is deleted when nothing in it is left unsettled.
-
-[handover.md](handover.md) gives an agent starting a new session the current state of the work and how
-the maintainer wants it done. It is a snapshot, deleted once it no longer describes the work.
-
 ## How to write a document
 
 - **A requirement** → the `prd-discovery` skill produces a PRD; a later change is an amendment, not an edit.

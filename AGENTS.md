@@ -42,7 +42,7 @@ The list of workflows is in `.github/skills/README.md`.
 - Before an architectural change, read `docs/adr/README.md`. Do not contradict an accepted ADR without asking. A change that makes a new architectural decision adds a proposed ADR in the same change.
 - Never remove existing comments. If one looks out of date, ask before changing it (spelling fixes are fine).
 - Never run a git command that changes the repository or working tree (including `git mv`, `git rm`, `git add`, `git stash`, `git checkout`, `git restore`, `git reset`, `git commit` and `git push`) without the user's explicit approval. Read-only commands (`git status`, `git diff`, `git log`, `git show`, `git blame`) are fine. The user reviews changes and stages/commits themselves; make edits in the working tree only. Rename or delete files with ordinary file operations rather than their git equivalents, and ask first if a git write is genuinely needed.
-- In documentation, never describe the planning as an earlier or previous phase: say "the planning capture" for `docs/planning-capture.md`. Never name or refer to other repositories in any file.
+- In documentation, never describe the planning as an earlier or previous phase. Never name or refer to other repositories in any file.
 
 ## Code style (all languages)
 
@@ -78,9 +78,7 @@ The definition of done is in `docs/standards/workflow.md` (rule 3):
 
 ## References
 
-- docs map and where each kind of document goes: `docs/README.md`
+- The documentation map and where each kind of document goes: `docs/README.md`
 - Decisions (ADRs): `docs/adr/README.md`
 - Coding conventions: `docs/standards/` (C#: `docs/standards/csharp.md`; tool-checked rules in `.editorconfig`; tests: `docs/standards/testing.md`; build and CI: `docs/standards/build.md`; packaging: `docs/standards/packaging.md`; releases: `docs/standards/release.md`; working practice: `docs/standards/workflow.md`)
 - PRDs: `docs/prd/README.md`
-- Unsettled planning notes: `docs/planning-capture.md` (scratch; nothing in it is agreed)
-- Picking up the work in a new session: `docs/handover.md`
