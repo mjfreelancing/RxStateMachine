@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0001-project-foundations.md`
 - Status: In Progress
 - Started: 2026-12-09
-- Progress: 0/43
+- Progress: 7/43
 - Package versions: each package the PRD does not pin takes its latest stable version when its stage starts, named in the stage report. System.Reactive stays at 7.0.0 (B3).
 
 ## How "tests first" applies here
@@ -36,16 +36,31 @@ Manual Test Plan.
 - Goal: the empty library builds on both targets with every agreed build setting, and the compiler and analyzer gates fail when broken.
 - Touches: `global.json`, `Directory.Build.props`, `Directory.Packages.props`, `src/RxStateMachine/RxStateMachine.csproj`, `src/RxStateMachine/PublicAPI.Shipped.txt`, `src/RxStateMachine/PublicAPI.Unshipped.txt`, `RxStateMachine.slnx`
 - Validation: `dotnet build RxStateMachine.slnx -c Release` (green, no warnings), then the injected faults below
-- Progress: 0/7 complete
+- Progress: 7/7 complete
 - Notes: The style tier in `WarningsNotAsErrors` is the set of rules csharp.md tags `[warning]`, plus `NU1900`–`NU1905`. System.Reactive is pinned at 7.0.0, its minimum (B3). The public API analyzer is a build-time package, `PrivateAssets="all"`.
+- Versions: SDK 11.0.101 under `global.json` 11.0.100 (`latestFeature`); System.Reactive 7.0.0; Microsoft.CodeAnalysis.PublicApiAnalyzers 5.6.0 (latest stable). The public API files hold only `#nullable enable`, which the analyzer needs to track nullability; it finds them without an explicit `AdditionalFiles` entry.
+- Results (2026-12-09, each fault in a scratch `src/RxStateMachine/Fault.cs`, reverted after):
 
-- [ ] 1.1 **Checks** — green: the empty library builds for both targets, no warnings. Red, one at a time: a public type with no XML docs → `CS1591` (MT B1); a documented public type missing from the public API files → the public API analyzer's error (MT B2); an unused private parameter → `IDE0060` (MT B4); `throw ex;` in an internal method → result recorded for the CA2200 open question (MT B7)
-- [ ] 1.2 **Green** — `global.json`: SDK 11.0 line, `rollForward: latestFeature` (D3)
-- [ ] 1.3 **Green** — `Directory.Build.props`: `AnalysisLevel`, `Nullable`, `TreatWarningsAsErrors`, `WarningsNotAsErrors`, `EnforceCodeStyleInBuild`, `ImplicitUsings`, `Version` 0.1.0; no `LangVersion` (D1, B7)
-- [ ] 1.4 **Green** — `Directory.Packages.props` with central package management: System.Reactive 7.0.0 and the public API analyzer (D2)
-- [ ] 1.5 **Green** — `src/RxStateMachine/RxStateMachine.csproj`: `net10.0;net11.0`, XML documentation file, `IsAotCompatible`, `InternalsVisibleTo` `RxStateMachine.Tests`, no signing; empty `PublicAPI.*.txt` (A1, B1–B6)
-- [ ] 1.6 **Green** — `RxStateMachine.slnx` holding the library (A2)
-- [ ] 1.7 Build, inject each fault from 1.1 and revert it, record the results and the CA2200 answer in these notes
+  | Fault | Build answered | Verdict |
+  | ----- | -------------- | ------- |
+  | None: the empty library | Green on `net10.0` and `net11.0`, 0 warnings; `dotnet format --verify-no-changes` exit 0; `docs-check` OK | Proved |
+  | Documented public type, not in the public API files (MT B2) | `RS0016` for the type and its constructor, both targets | Proved |
+  | The same type recorded in `PublicAPI.Unshipped.txt` | Green, so the files are read | Proved |
+  | Recorded public type with no XML docs (MT B1) | `CS1591`, both targets | Proved |
+  | Unused parameter in an internal method (MT B4) | `IDE0060`, both targets | Proved |
+  | `throw exception;` in a catch block (MT B7) | `CA2200`, both targets | Open question answered: the build enforces it |
+  | Explicit type instead of `var`, a style-tier rule | `IDE0007` warning, build green | Style tier works |
+
+- Follow-up: the CA2200 result means csharp.md rule 38's "`throw;`, never `throw ex;`" is retagged `[error]` CA2200, as the PRD's open question says. Proposed for Stage 7 with the other csharp.md changes (7.4).
+- Not checked by a fault: B7's "the `net10.0` build rejects syntax newer than C# 14" holds by inspection (`LangVersion` is not set anywhere), not by a compiled example.
+
+- [x] 1.1 **Checks** — green: the empty library builds for both targets, no warnings. Red, one at a time: a public type with no XML docs → `CS1591` (MT B1); a documented public type missing from the public API files → the public API analyzer's error (MT B2); an unused private parameter → `IDE0060` (MT B4); `throw ex;` in an internal method → result recorded for the CA2200 open question (MT B7)
+- [x] 1.2 **Green** — `global.json`: SDK 11.0 line, `rollForward: latestFeature` (D3)
+- [x] 1.3 **Green** — `Directory.Build.props`: `AnalysisLevel`, `Nullable`, `TreatWarningsAsErrors`, `WarningsNotAsErrors`, `EnforceCodeStyleInBuild`, `ImplicitUsings`, `Version` 0.1.0; no `LangVersion` (D1, B7)
+- [x] 1.4 **Green** — `Directory.Packages.props` with central package management: System.Reactive 7.0.0 and the public API analyzer (D2)
+- [x] 1.5 **Green** — `src/RxStateMachine/RxStateMachine.csproj`: `net10.0;net11.0`, XML documentation file, `IsAotCompatible`, `InternalsVisibleTo` `RxStateMachine.Tests`, no signing; empty `PublicAPI.*.txt` (A1, B1–B6)
+- [x] 1.6 **Green** — `RxStateMachine.slnx` holding the library (A2)
+- [x] 1.7 Build, inject each fault from 1.1 and revert it, record the results and the CA2200 answer in these notes
 
 ## Stage 2 — Test project
 
@@ -53,7 +68,7 @@ Manual Test Plan.
 - Touches: `Directory.Packages.props`, `tests/RxStateMachine.Tests/RxStateMachine.Tests.csproj`, `RxStateMachine.slnx`, `.editorconfig`
 - Validation: `dotnet test RxStateMachine.slnx -c Release`
 - Progress: 0/5 complete
-- Notes: The PRD assumes a VSTest run of an xUnit v3 project with no tests exits 0. If it does not, delivery stops and asks rather than adding a placeholder test.
+- Notes: The PRD assumes a VSTest run of an xUnit v3 project with no tests exits 0. If it does not, delivery stops and asks rather than adding a placeholder test. Found in Stage 1: `.editorconfig` already holds a test-project block (`[**/*.Tests/**.cs]`) with the five rule 17 relaxations, so 2.4 checks it against the real project path rather than writing it.
 
 - [ ] 2.1 **Checks** — green: `dotnet test` exits 0 on `net10.0` and `net11.0` with no tests found. Relaxations: a scratch test class with a `Should_` method name, no XML docs, a nested public fixture class and no `ConfigureAwait` builds clean, then is deleted; an unused `using` in it still fails (`IDE0005`), so only the agreed rules are relaxed
 - [ ] 2.2 **Green** — test package versions in `Directory.Packages.props`: `xunit.v3.mtp-off`, `xunit.runner.visualstudio`, `Microsoft.NET.Test.Sdk`, Shouldly, Microsoft.Reactive.Testing (E1)
@@ -115,7 +130,7 @@ Manual Test Plan.
 ## Stage 7 — Repository files and documents
 
 - Goal: the repository files exist and every document that describes running or finding things matches what now exists.
-- Touches: `CHANGELOG.md`, `SECURITY.md`, `README.md`, `docs/standards/build.md`, `docs/standards/packaging.md`, `docs/standards/csharp.md`, `docs/standards/testing.md`, `docs/standards/workflow.md`, `AGENTS.md`, `docs/README.md`, `.github/README.md`, `.github/instructions/*.instructions.md`, `.github/scripts/docs-check/README.md`
+- Touches: `CHANGELOG.md`, `SECURITY.md`, `README.md`, `docs/standards/build.md`, `docs/standards/packaging.md`, `docs/standards/csharp.md`, `docs/standards/testing.md`, `docs/standards/workflow.md`, `AGENTS.md`, `docs/README.md`, `.github/README.md` (renamed `.github/AGENT-GUIDE.md`), `.github/instructions/*.instructions.md`, `.github/scripts/docs-check/README.md`
 - Validation: `./build.ps1` (its `docs-check` step covers the documents)
 - Progress: 0/6 complete
 - Notes: I3 and I4 are repository settings: you make them in the GitHub web interface, after the first CI run so the build check names exist to require.
@@ -123,8 +138,8 @@ Manual Test Plan.
 - [ ] 7.1 **Checks** — green: `./build.ps1` exits 0 with every document change in place; every row of the PRD's "Effect on Earlier Documents" is accounted for
 - [ ] 7.2 **Green** — `CHANGELOG.md` (Keep a Changelog, empty `Unreleased`) and `SECURITY.md` (I1, I2)
 - [ ] 7.3 **Green** — root `README.md`: CI, NuGet and license badges; status "in development" (I5)
-- [ ] 7.4 **Green** — the standards rewrites: build.md (rules 1, 2, 3, 10 and the new "Repository settings" section, which lists the ruleset's squash-only merge method), packaging.md, csharp.md, testing.md rule 23, workflow.md rule 3 (I6, I7)
-- [ ] 7.5 **Green** — `AGENTS.md` (layout, Running things, Quality gates), `docs/README.md` (package readme row), `.github/README.md` and the instruction files' `applyTo` globs reviewed against the real layout; the docs-check README says the build script and CI run it, rather than that there is no CI (I7)
+- [ ] 7.4 **Green** — the standards rewrites: build.md (rules 1, 2, 3, 10; rule 12 names the Visual Studio version the pinned SDK needs, from the SDK's `minimumMSBuildVersion`; the new "Repository settings" section, which lists the ruleset's squash-only merge method), packaging.md, csharp.md, testing.md rule 23, workflow.md rule 3 (I6, I7)
+- [ ] 7.5 **Green** — `AGENTS.md` (layout, Running things, Quality gates), `docs/README.md` (package readme row), `.github/README.md` renamed to `.github/AGENT-GUIDE.md` so GitHub shows the root `README.md` to visitors, with its references updated, then reviewed with the instruction files' `applyTo` globs against the real layout; the docs-check README says the build script and CI run it, rather than that there is no CI (I7)
 - [ ] 7.6 Run `./build.ps1`; hand you the exact settings for private vulnerability reporting and the `main` ruleset, squash as its only merge method included (I3, I4)
 
 ## Completion
