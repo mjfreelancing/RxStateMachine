@@ -83,8 +83,8 @@ collaborators, lambdas and Rx's testable observers. When a seam genuinely needs 
 
 ### 5. One test project, mirroring the library
 
-A single `RxStateMachine.Tests` project, created with the first code it tests, whose folders mirror the
-library's. A second project is added only when a different kind of test (stress tests, samples) needs its
+A single `RxStateMachine.Tests` project, created with the project foundations, before there is code to
+test, so the build script's test step runs from the first change. Its folders mirror the library's. A second project is added only when a different kind of test (stress tests, samples) needs its
 own setup.
 
 ## Naming and structure

@@ -36,8 +36,9 @@ the run ([testing.md](testing.md) rule 21).
 
 ## 4. Created with the project foundations
 
-The build script and the workflow are created by the first PRD that delivers code, together with the
-library and test projects, so every change from the first one is checked on both operating systems.
+The build script and the workflow are created with the project foundations, together with the library
+and test projects and before any library code, so every change from the first one is checked on both
+operating systems.
 
 ## 5. When CI runs
 

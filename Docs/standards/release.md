@@ -38,7 +38,7 @@ vulnerability reporting.
 
 ## 5. When each is created
 
-`CHANGELOG.md` and `SECURITY.md` are created by the first PRD that delivers code, so the changelog
+`CHANGELOG.md` and `SECURITY.md` are created with the project foundations, so the changelog
 records every change from the first one and the security policy exists before anyone can depend on the
 code. The release workflow is created, and tried as a dry run, when the first release is prepared.
 
