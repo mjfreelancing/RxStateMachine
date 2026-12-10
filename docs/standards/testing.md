@@ -62,6 +62,9 @@ messages quote the asserted expression.
   Testing Platform, and an MTP-enabled project cannot run through the VSTest target that
   `dotnet test --filter`, `--collect` and `--settings` use.
 - A v3 test project sets `<OutputType>Exe</OutputType>`, or the build fails.
+- The test project imports `Xunit` globally (`<Using Include="Xunit" />` in its project file), since
+  xUnit adds no global using and every test file needs it. Other namespaces, Shouldly included, are
+  imported in the file that uses them.
 - `IAsyncLifetime.InitializeAsync` returns `ValueTask`. Disposal comes from `IAsyncDisposable`,
   implemented explicitly: `async ValueTask IAsyncDisposable.DisposeAsync()`.
 

@@ -2,4 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/RxStateMachine/RxStateMachine.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/RxStateMachine.Tests/RxStateMachine.Tests.csproj" />
+  </Folder>
 </Solution>

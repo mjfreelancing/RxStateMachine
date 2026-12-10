@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0001-project-foundations.md`
 - Status: In Progress
 - Started: 2026-12-09
-- Progress: 7/43
+- Progress: 12/43
 - Package versions: each package the PRD does not pin takes its latest stable version when its stage starts, named in the stage report. System.Reactive stays at 7.0.0 (B3).
 
 ## How "tests first" applies here
@@ -67,14 +67,30 @@ Manual Test Plan.
 - Goal: the empty test project builds and runs on both targets, and a test run with no tests passes.
 - Touches: `Directory.Packages.props`, `tests/RxStateMachine.Tests/RxStateMachine.Tests.csproj`, `RxStateMachine.slnx`, `.editorconfig`
 - Validation: `dotnet test RxStateMachine.slnx -c Release`
-- Progress: 0/5 complete
+- Progress: 5/5 complete
 - Notes: The PRD assumes a VSTest run of an xUnit v3 project with no tests exits 0. If it does not, delivery stops and asks rather than adding a placeholder test. Found in Stage 1: `.editorconfig` already holds a test-project block (`[**/*.Tests/**.cs]`) with the five rule 17 relaxations, so 2.4 checks it against the real project path rather than writing it.
+- Versions: xunit.v3.mtp-off 4.0.4, xunit.runner.visualstudio 4.0.2, Microsoft.NET.Test.Sdk 18.13.0, Shouldly 4.3.0, Microsoft.Reactive.Testing 7.0.0 (latest stable).
+- Found in delivery:
+  - The test project generates a documentation file: without one the build stops with `EnableGenerateDocumentationFile`, because `IDE0005` is reported only when a documentation file is generated. With `CS1591` off for tests (rule 17) it requires no docs. You chose to keep the file in `obj/` only (`CopyDocumentationFileToOutputDirectory` `false`), so it is never in the test output. Considered and rejected: no documentation file, with unused usings caught only by `dotnet format` (tested: it does catch them), because the build's `EnableGenerateDocumentationFile` error can then only be silenced project-wide, which csharp.md rule 1 forbids; leaving that error a warning, which shows on every test build. No pre-commit hook: the editor, `build.ps1` before committing and CI at merge cover it. The same will hold for samples and benchmarks, which build.md rule 13 says generate no documentation file; that rule will need rewording to "generated in `obj/` only" by the PRD that creates the first of them.
+  - `IsPackable` is `false`, so packing the solution never packs the tests.
+  - `dotnet sln add` refused the test project because it also adds referenced projects; the `.slnx` was edited by hand.
+  - xUnit adds no global `using Xunit;`. You chose a global using in the test project file (`<Using Include="Xunit" />`); Shouldly stays per file. testing.md rule 2 records it (done in this stage). Checked: a scratch test with no `using Xunit;` builds and passes on both targets, and the empty project stays green.
+- Results (2026-12-09, scratch `tests/RxStateMachine.Tests/ScratchFixture.cs`, deleted after):
 
-- [ ] 2.1 **Checks** — green: `dotnet test` exits 0 on `net10.0` and `net11.0` with no tests found. Relaxations: a scratch test class with a `Should_` method name, no XML docs, a nested public fixture class and no `ConfigureAwait` builds clean, then is deleted; an unused `using` in it still fails (`IDE0005`), so only the agreed rules are relaxed
-- [ ] 2.2 **Green** — test package versions in `Directory.Packages.props`: `xunit.v3.mtp-off`, `xunit.runner.visualstudio`, `Microsoft.NET.Test.Sdk`, Shouldly, Microsoft.Reactive.Testing (E1)
-- [ ] 2.3 **Green** — `tests/RxStateMachine.Tests/RxStateMachine.Tests.csproj`: both targets, `OutputType` `Exe`, project reference to the library; added to the solution (A1, E1)
-- [ ] 2.4 **Green** — `.editorconfig` test-project block with the testing.md rule 17 relaxations and nothing else (D4)
-- [ ] 2.5 Run the tests and the checks from 2.1, delete the scratch class, record the results
+  | Check | Answered | Verdict |
+  | ----- | -------- | ------- |
+  | Empty test project | `dotnet test` exit 0 on `net10.0` and `net11.0`, "No test is available" | Assumption holds |
+  | Scratch fixture: `Should_` names, nested public class, no XML docs, `await` with no `ConfigureAwait` | Builds; 1 test passes on each target | The adapter runs tests; relaxations work |
+  | The same with the `.editorconfig` test block disabled | `CA1707` ×8, `CA2007` ×4, `CS1591` ×12 | Proved: the block is what relaxes them |
+  | Unused `using` in the scratch fixture | `IDE0005` | Proved: only the agreed rules are relaxed |
+  | `IDE1006`, `CA1034` with the block disabled | Not reported for this code; `IDE1006` does fail a lowercase method in the library, and `Should_x` names pass PascalCase anyway | Relaxations harmless; noted |
+  | Formatting | `dotnet format --verify-no-changes` exit 0 | Proved |
+
+- [x] 2.1 **Checks** — green: `dotnet test` exits 0 on `net10.0` and `net11.0` with no tests found. Relaxations: a scratch test class with a `Should_` method name, no XML docs, a nested public fixture class and no `ConfigureAwait` builds clean, then is deleted; an unused `using` in it still fails (`IDE0005`), so only the agreed rules are relaxed
+- [x] 2.2 **Green** — test package versions in `Directory.Packages.props`: `xunit.v3.mtp-off`, `xunit.runner.visualstudio`, `Microsoft.NET.Test.Sdk`, Shouldly, Microsoft.Reactive.Testing (E1)
+- [x] 2.3 **Green** — `tests/RxStateMachine.Tests/RxStateMachine.Tests.csproj`: both targets, `OutputType` `Exe`, project reference to the library; added to the solution (A1, E1)
+- [x] 2.4 **Green** — `.editorconfig` test-project block with the testing.md rule 17 relaxations and nothing else (D4)
+- [x] 2.5 Run the tests and the checks from 2.1, delete the scratch class, record the results
 
 ## Stage 3 — The package
 

@@ -13,6 +13,7 @@ rule document is not agreed: ask before adopting one.
 ## Stack
 
 - xUnit v3 via `xunit.v3.mtp-off` + `xunit.runner.visualstudio` + `Microsoft.NET.Test.Sdk`, never plain `xunit.v3`; the project sets `<OutputType>Exe</OutputType>`. `IAsyncLifetime.InitializeAsync` returns `ValueTask`; disposal is an explicit `async ValueTask IAsyncDisposable.DisposeAsync()`.
+- `Xunit` is a global using in the test project; import other namespaces, Shouldly included, in the file that uses them.
 - Shouldly for every assertion. `Microsoft.Reactive.Testing` for `TestScheduler` and testable observers.
 - No mocking library until a seam genuinely needs one; then NSubstitute. Property-based tests (FsCheck is the first option) and snapshot tests (Verify) arrive only with the feature that needs them; ask first.
 - One `RxStateMachine.Tests` project whose folders mirror the library's.

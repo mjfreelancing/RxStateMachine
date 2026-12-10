@@ -225,7 +225,7 @@ and guides change, written during delivery:
 | [build.md](../standards/build.md) | Rule 1: the script is `build.ps1` at the root, runs in `Release`, gains the `docs-check` and Pester step and the Pester 5 check. Rule 2: pinned runner image versions. Rules 3 and 10: coverage and the audit run on Ubuntu only. Rule 12: the Visual Studio version the pinned SDK needs, since an older one cannot load it. A new "Repository settings" section (I6) | (rewrite) |
 | [packaging.md](../standards/packaging.md) | The package is not strong-name signed; the package readme and icon locations | (rewrite) |
 | [csharp.md](../standards/csharp.md) | The build-settings paragraph under "Enforcement tags" gains `ImplicitUsings`, and its "Until then" sentence goes once the settings exist | (rewrite) |
-| [testing.md](../standards/testing.md) | Rule 23 names `coverage.ps1` | (rewrite) |
+| [testing.md](../standards/testing.md) | Rule 2: the test project imports `Xunit` globally. Rule 23 names `coverage.ps1` | (rewrite) |
 | [workflow.md](../standards/workflow.md) | Rule 3's "Until the build script exists" sentence goes | (rewrite) |
 | [AGENTS.md](../../AGENTS.md) | The layout paragraph, "Running things" and "Quality gates" describe the real commands | (rewrite) |
 | [docs/README.md](../README.md) | A row for the package readme | (rewrite) |
