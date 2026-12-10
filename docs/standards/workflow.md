@@ -29,9 +29,6 @@ A change is done when:
 - deferred work is recorded in the PRD's Out of Scope or deferred list, never in code
   ([csharp.md](csharp.md) rule 41).
 
-Until the build script exists, the build, the test suite and `docs-check` passing stand in for the
-first item.
-
 ## 4. Review
 
 The maintainer reviews every change against the standards. A deviation is either fixed or kept

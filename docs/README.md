@@ -14,6 +14,7 @@ a reason to ask, not to invent a folder.
 | If you are writing…                                       | It goes in                                                                                         |
 | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | What the library is and why, for a first-time reader      | the root [README.md](../README.md)                                                                  |
+| What a package consumer reads on nuget.org                | the package readme, [src/RxStateMachine/README.md](../src/RxStateMachine/README.md); every link in it absolute ([packaging.md](standards/packaging.md) rule 1) |
 | What a feature must do, and for whom                      | `docs/prd/` — see [prd/README.md](prd/README.md)                                                    |
 | A later change to a Complete PRD                          | that PRD's `## Amendments`                                                                          |
 | A significant technical decision, and why                 | `docs/adr/` — see [adr/README.md](adr/README.md)                                                    |
@@ -35,4 +36,5 @@ API reference is the XML documentation in the code; there is no separate referen
 
 `.github/scripts/docs-check/docs-check.ps1` validates ADR front matter, regenerates the ADR index, fails on
 a broken relative link, checks that instruction files cite only accepted ADRs, and rejects `PRD-`/`ADR-`
-identifiers in code. Run it from the repository root; add `-Update` to regenerate the ADR index.
+identifiers in code. The build script runs it on every build, locally and in CI. Run it on its own from
+the repository root; add `-Update` to regenerate the ADR index.

@@ -229,7 +229,7 @@ and guides change, written during delivery:
 | [workflow.md](../standards/workflow.md) | Rule 3's "Until the build script exists" sentence goes | (rewrite) |
 | [AGENTS.md](../../AGENTS.md) | The layout paragraph, "Running things" and "Quality gates" describe the real commands | (rewrite) |
 | [docs/README.md](../README.md) | A row for the package readme | (rewrite) |
-| [.github/README.md](../../.github/README.md) and the instruction files' `applyTo` globs | Reviewed against the real layout, as `.github/README.md` says. The file is renamed to `.github/AGENT-GUIDE.md`, because GitHub shows a README there to visitors in place of the root `README.md` | (rewrite) |
+| [.github/AGENT-GUIDE.md](../../.github/AGENT-GUIDE.md) (formerly `.github/README.md`) and the instruction files' `applyTo` globs | Reviewed against the real layout, as `.github/README.md` says. The file is renamed to `.github/AGENT-GUIDE.md`, because GitHub shows a README there to visitors in place of the root `README.md` | (rewrite) |
 | [README.md](../../README.md) | Badges and status (I5) | (rewrite) |
 | [docs-check README](../../.github/scripts/docs-check/README.md) | Its "no CI yet, so it is run by hand" sentence becomes: the build script and CI run it | (rewrite) |
 

@@ -1,7 +1,8 @@
 # Scripts: docs-check
 
-Validates the documentation set and regenerates the ADR index. The repository has no CI yet, so it is
-run by hand before a change is offered for review, and by the `adr` and `prd-delivery` skills.
+Validates the documentation set and regenerates the ADR index. The build script (`build.ps1`) runs it,
+then its Pester tests, on every build, locally and in CI. It can also be run on its own, and the `adr`
+and `prd-delivery` skills run it.
 
 ## What it checks
 

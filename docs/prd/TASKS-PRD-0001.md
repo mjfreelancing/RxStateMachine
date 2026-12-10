@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0001-project-foundations.md`
 - Status: In Progress
 - Started: 2026-12-09
-- Progress: 27/43
+- Progress: 33/43
 - Package versions: each package the PRD does not pin takes its latest stable version when its stage starts, named in the stage report. System.Reactive stays at 7.0.0 (B3).
 
 ## How "tests first" applies here
@@ -210,15 +210,30 @@ Manual Test Plan.
 - Goal: the repository files exist and every document that describes running or finding things matches what now exists.
 - Touches: `CHANGELOG.md`, `SECURITY.md`, `README.md`, `docs/standards/build.md`, `docs/standards/packaging.md`, `docs/standards/csharp.md`, `docs/standards/testing.md`, `docs/standards/workflow.md`, `AGENTS.md`, `docs/README.md`, `.github/README.md` (renamed `.github/AGENT-GUIDE.md`), `.github/instructions/*.instructions.md`, `.github/scripts/docs-check/README.md`
 - Validation: `./build.ps1` (its `docs-check` step covers the documents)
-- Progress: 0/6 complete
+- Progress: 6/6 complete
 - Notes: I3 and I4 are repository settings: you make them in the GitHub web interface, after the first CI run so the build check names exist to require.
+- Decisions: you chose that the `main` ruleset also restricts deletions and blocks force pushes (GitHub's defaults for a new ruleset), and requires a branch to be up to date with `main` before merging. Both are in build.md rule 14, the new "Repository settings" section; rule 6 points to it.
+- Found in delivery:
+  - The root `README.md` also had a "Repository layout" and a "Building" section that described no code; both were rewritten under I7, beyond the badges and status the PRD row names.
+  - `dotnet-tests.instructions.md` still said the coverage script is "created with the first test project"; it now names `coverage.ps1`.
+  - The PRD's own link to `.github/README.md` in "Effect on Earlier Documents" now points to `.github/AGENT-GUIDE.md`.
+  - csharp.md rule 38 is retagged `[error]` CA2200 for `throw ex;`, as the PRD's open question provided once MT B7 (Stage 1) showed the build fails. The open question itself is closed in the PRD at C.8.
+  - The pinned SDK's `minimumMSBuildVersion` is 18.11.0: build.md rule 12 names Visual Studio 2026 version 18.11 or later.
+  - ADR-0001's Confirmation says the targets are "set when the project foundations are delivered". It stays as written: an accepted ADR's body is not edited, and the PRD already records that B1 and E1 meet it.
+- Results (2026-12-11):
 
-- [ ] 7.1 **Checks** — green: `./build.ps1` exits 0 with every document change in place; every row of the PRD's "Effect on Earlier Documents" is accounted for
-- [ ] 7.2 **Green** — `CHANGELOG.md` (Keep a Changelog, empty `Unreleased`) and `SECURITY.md` (I1, I2)
-- [ ] 7.3 **Green** — root `README.md`: CI, NuGet and license badges; status "in development" (I5)
-- [ ] 7.4 **Green** — the standards rewrites: build.md (rules 1, 2, 3, 10; rule 9 says the NuGet cache key hashes `Directory.Packages.props` and `global.json`, as there are no lock files; rule 12 names the Visual Studio version the pinned SDK needs, from the SDK's `minimumMSBuildVersion`; the new "Repository settings" section, which lists the ruleset's squash-only merge method), packaging.md, csharp.md, testing.md rule 23 (names `coverage.ps1` and lists `SummaryGithub.md` among its outputs), workflow.md rule 3 (I6, I7)
-- [ ] 7.5 **Green** — `AGENTS.md` (layout, Running things, Quality gates), `docs/README.md` (package readme row), `.github/README.md` renamed to `.github/AGENT-GUIDE.md` so GitHub shows the root `README.md` to visitors, with its references updated, then reviewed with the instruction files' `applyTo` globs against the real layout; the docs-check README says the build script and CI run it, rather than that there is no CI (I7)
-- [ ] 7.6 Run `./build.ps1`; hand you the exact settings for private vulnerability reporting and the `main` ruleset, squash as its only merge method included (I3, I4)
+  | Check | Answered | Verdict |
+  | ----- | -------- | ------- |
+  | `./build.ps1` with every change in place | Every step ran; `docs-check` OK (104 links); Pester 28 passed; exit 0 | Proved |
+  | Each row of "Effect on Earlier Documents" | build.md, packaging.md, csharp.md, testing.md, workflow.md, `AGENTS.md`, `docs/README.md`, `.github/AGENT-GUIDE.md` and the globs, `README.md`, the docs-check README: each changed as its row says | Accounted for |
+  | Line endings of every changed or new file | CRLF throughout | Proved |
+
+- [x] 7.1 **Checks** — green: `./build.ps1` exits 0 with every document change in place; every row of the PRD's "Effect on Earlier Documents" is accounted for
+- [x] 7.2 **Green** — `CHANGELOG.md` (Keep a Changelog, empty `Unreleased`) and `SECURITY.md` (I1, I2)
+- [x] 7.3 **Green** — root `README.md`: CI, NuGet and license badges; status "in development" (I5)
+- [x] 7.4 **Green** — the standards rewrites: build.md (rules 1, 2, 3, 10; rule 9 says the NuGet cache key hashes `Directory.Packages.props` and `global.json`, as there are no lock files; rule 12 names the Visual Studio version the pinned SDK needs, from the SDK's `minimumMSBuildVersion`; the new "Repository settings" section, which lists the ruleset's squash-only merge method), packaging.md, csharp.md, testing.md rule 23 (names `coverage.ps1` and lists `SummaryGithub.md` among its outputs), workflow.md rule 3 (I6, I7)
+- [x] 7.5 **Green** — `AGENTS.md` (layout, Running things, Quality gates), `docs/README.md` (package readme row), `.github/README.md` renamed to `.github/AGENT-GUIDE.md` so GitHub shows the root `README.md` to visitors, with its references updated, then reviewed with the instruction files' `applyTo` globs against the real layout; the docs-check README says the build script and CI run it, rather than that there is no CI (I7)
+- [x] 7.6 Run `./build.ps1`; hand you the exact settings for private vulnerability reporting and the `main` ruleset, squash as its only merge method included (I3, I4)
 
 ## Completion
 

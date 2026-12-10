@@ -16,10 +16,10 @@ condensed form for agents. A convention not listed here is not agreed: ask befor
 | `[format]`  | Checked by `dotnet format`, never by the build.                                                          |
 | `[review]`  | No tool can decide it; the reviewer applies it.                                                          |
 
-The build settings that make the first two tiers work (`Nullable`, `TreatWarningsAsErrors`,
-`WarningsNotAsErrors`, `EnforceCodeStyleInBuild`, `GenerateDocumentationFile`, and `AnalysisLevel`
-`latest-recommended` from [build.md](build.md) rule 11) are created with the project foundations. Until
-then, `.editorconfig` surfaces the same rules in the IDE.
+The build settings that make the first two tiers work (`Nullable`, `ImplicitUsings`,
+`TreatWarningsAsErrors`, `WarningsNotAsErrors`, `EnforceCodeStyleInBuild`, `GenerateDocumentationFile`,
+and `AnalysisLevel` `latest-recommended` from [build.md](build.md) rule 11) are set in
+`Directory.Build.props` and the project files.
 
 ## Quick reference
 
@@ -62,7 +62,7 @@ then, `.editorconfig` surfaces the same rules in the IDE.
 | 35  | [Time comes from the scheduler](#35-time-comes-from-the-scheduler)                         | `[review]`                          |
 | 36  | [Argument guards](#36-argument-guards)                                                     | `[error]` CA1510–CA1513; `[review]` |
 | 37  | [Throwing](#37-throwing)                                                                   | `[review]`                          |
-| 38  | [Catching](#38-catching)                                                                   | `[review]`                          |
+| 38  | [Catching](#38-catching)                                                                   | `[review]`; `[error]` CA2200        |
 | 39  | [XML documentation](#39-xml-documentation)                                                 | `[error]` CS1591; `[review]`        |
 | 40  | [Design principles](#40-design-principles)                                                 | `[review]`                          |
 | 41  | [Comments, dead code and `TODO`](#41-comments-dead-code-and-todo)                          | `[review]`; `[error]` CS0162        |
@@ -487,7 +487,7 @@ Every timestamp and timer comes from the injected `IScheduler` (`scheduler.Now`,
 
 ### 38. Catching
 
-`[review]`
+`[error]` CA2200 for `throw ex;` · `[review]` for the rest
 
 - Catch only what you can act on. Never catch and ignore; an empty `catch` that is truly safe says why in
   a comment.
