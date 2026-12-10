@@ -1,0 +1,114 @@
+# Continuous integration: checks every change with the same build script a developer runs locally.
+#
+# When it runs: on every push to main, on every pull request targeting main, and on demand from the
+# Actions tab. A new push to a pull request cancels that pull request's run still in progress; runs on
+# main are never cancelled.
+#
+# What it does:
+#   - "Build (Ubuntu)" and "Build (Windows)" run ./build.ps1: restore, build, tests on every target
+#     framework, the formatting check, the documentation check and pack. These are the checks a pull
+#     request must pass before it can merge.
+#   - "Build (Ubuntu)" also measures coverage with ./coverage.ps1, shows the summary on the run's page
+#     and uploads the HTML report as the "coverage-report" artifact. No coverage number fails the run.
+#   - "Audit" runs ./build.ps1 -Audit, which fails when a package has a known vulnerability. It is
+#     reported beside the build but never blocks a merge.
+#
+# What it needs: read access to the repository and nothing else. It uses no secrets, so a pull request
+# from a fork runs in full, and it publishes no package. The runner images are pinned versions: when
+# GitHub retires one, the run fails until this file names a newer one.
+
+name: CI
+
+on:
+    push:
+        branches: [main]
+    pull_request:
+        branches: [main]
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+# Each pull request has one group, so a new push cancels its run in progress. Every other run gets a
+# group of its own, so a run on main is never cancelled or replaced.
+concurrency:
+    group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+    run:
+        shell: pwsh
+
+jobs:
+    build:
+        # Named by operating system, not image version, so a newer image does not rename the check.
+        name: Build (${{ matrix.os }})
+        runs-on: ${{ matrix.image }}
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - os: Ubuntu
+                      image: ubuntu-26.04
+                      coverage: true
+                    - os: Windows
+                      image: windows-2025
+                      coverage: false
+        steps:
+            - name: Check out the repository
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            # The SDK comes from global.json. The .NET 10 SDK is installed for its runtime, so the
+            # net10.0 tests run. The NuGet cache key changes whenever a package version or the SDK
+            # pin changes; a cache miss restores normally.
+            - name: Install the .NET SDK and the .NET 10 runtime
+              uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+              with:
+                  global-json-file: global.json
+                  dotnet-version: 10.0.x
+                  cache: true
+                  cache-dependency-path: |
+                      Directory.Packages.props
+                      global.json
+
+            - name: Run the build script
+              run: ./build.ps1
+
+            - name: Measure coverage
+              if: matrix.coverage
+              run: ./coverage.ps1 -NoOpen
+
+            - name: Show the coverage summary on the run's page
+              if: matrix.coverage
+              run: |
+                  Get-Content -LiteralPath CoverageReport/SummaryGithub.md |
+                      Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+
+            - name: Upload the coverage report
+              if: matrix.coverage
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: coverage-report
+                  path: |
+                      CoverageReport/
+                      !CoverageReport/TestResults/
+                  if-no-files-found: error
+
+    audit:
+        name: Audit
+        runs-on: ubuntu-26.04
+        steps:
+            - name: Check out the repository
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            - name: Install the .NET SDK
+              uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+              with:
+                  global-json-file: global.json
+                  cache: true
+                  cache-dependency-path: |
+                      Directory.Packages.props
+                      global.json
+
+            - name: Check packages for known vulnerabilities
+              run: ./build.ps1 -Audit

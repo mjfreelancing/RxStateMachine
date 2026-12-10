@@ -9,6 +9,7 @@
     (pinned in .config/dotnet-tools.json) into CoverageReport/:
       - index.html, the HTML report;
       - Summary.txt, line and branch coverage per class;
+      - SummaryGithub.md, the same summary as Markdown tables, which CI shows in the job summary;
       - Cobertura.xml, the merged results, for finding exact gaps.
 
     CoverageReport/ is ignored by git and replaced on every run. Coverage is informational: no number
@@ -72,7 +73,7 @@ try {
         'tool', 'run', 'reportgenerator',
         "-reports:${reportList}",
         "-targetdir:$($script:ReportFolder)",
-        '-reporttypes:Html;TextSummary;Cobertura'
+        '-reporttypes:Html;TextSummary;MarkdownSummaryGithub;Cobertura'
     )
 
     $index = Join-Path $script:ReportFolder 'index.html'
