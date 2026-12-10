@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0001-project-foundations.md`
 - Status: In Progress
 - Started: 2026-12-09
-- Progress: 12/43
+- Progress: 17/43
 - Package versions: each package the PRD does not pin takes its latest stable version when its stage starts, named in the stage report. System.Reactive stays at 7.0.0 (B3).
 
 ## How "tests first" applies here
@@ -97,14 +97,29 @@ Manual Test Plan.
 - Goal: packing produces the agreed `RxStateMachine` 0.1.0 package and its symbol package, validated.
 - Touches: `Directory.Build.props` or the library project file, `src/RxStateMachine/README.md`, `resources/icon.png`
 - Validation: `dotnet pack src/RxStateMachine -c Release`, then inspection of the `.nupkg`
-- Progress: 0/5 complete
+- Progress: 5/5 complete
 - Notes: The icon needs your approval before the PRD completes (C3, MT C2). `RSM-SOURCE.png` is 1408×768, so the square icon is composed from it rather than scaled.
+- Where things live: package metadata, readme and icon items, and the no-baseline message are in the library project file; `Deterministic` and `ContinuousIntegrationBuild` (when `GITHUB_ACTIONS` is `true`) are in `Directory.Build.props`, so they apply to every project. SourceLink comes from the SDK; no package was added.
+- Icon: a 128×128 crop of the central gear (source square 300 px at 553,172), 54 KB, scaled with high-quality bicubic sampling by a scratch PowerShell script using System.Drawing. Two other crops were rejected: the whole ring with its title, whose text is unreadable at 128 px, and a wider gear crop, which cut a "READY" label in half. Your review found white dashes along the bottom edge: the tops of the "REACTIVE" title, which starts at source row 476 while the first crop ended at row 479. The crop moved up 8 source rows to end at row 471; the bottom icon rows now hold no near-white pixels. Copyright stays `Malcolm Smith`, as C1 says (your choice). **Icon awaiting your approval (MT C2).**
+- Results (2026-12-10):
 
-- [ ] 3.1 **Checks** — green: the `.nupkg` carries every C1 field, the readme, the icon, the MIT expression and a System.Reactive (≥ 7.0.0) dependency for both targets; a `.snupkg` sits beside it; the pack log shows package validation ran with no baseline. Red: removing the icon file fails the pack
-- [ ] 3.2 **Green** — package metadata, deterministic build, `ContinuousIntegrationBuild` when CI is set, `.snupkg`, `EnablePackageValidation` (C1, C4, C5)
-- [ ] 3.3 **Green** — `src/RxStateMachine/README.md`: what it is, in development with no API yet, how to install, absolute links only, no quick start (C2)
-- [ ] 3.4 **Green** — `resources/icon.png`: square 128×128 PNG under 1 MB made from `RSM-SOURCE.png`; shown to you for approval (C3)
-- [ ] 3.5 Pack, inspect the package against 3.1, inject the missing-icon fault and revert it, record the results
+  | Check | Answered | Verdict |
+  | ----- | -------- | ------- |
+  | `dotnet pack src/RxStateMachine -c Release` | `RxStateMachine.0.1.0.nupkg` and `.snupkg`; "Package validation: no baseline version yet…" printed | Proved |
+  | `.nuspec` | id, version 0.1.0, authors and copyright Malcolm Smith, MIT expression, icon, readme, project URL, description, tags, repository with commit, System.Reactive 7.0.0 for `net10.0` and `net11.0` | Proved (C1) |
+  | Package files | `README.md`, `icon.png`, `lib/net10.0` and `lib/net11.0` (dll and xml) | Proved |
+  | `.snupkg` | PDBs for both targets; the PDB carries a SourceLink map to `raw.githubusercontent.com/mjfreelancing/RxStateMachine` | Proved (C4) |
+  | Detailed pack log | `RunPackageValidation` ran | Proved (C5) |
+  | `GITHUB_ACTIONS=true` build | PDB paths become `/_/`, with no machine path; without it they are machine paths | Proved (C4) |
+  | `dotnet pack RxStateMachine.slnx` | Only the library's package; the tests are not packed | Proved |
+  | Fault: `resources/icon.png` removed | `NU5019` File not found, pack fails | Proved |
+  | Formatting, `docs-check` | Exit 0, OK | Proved |
+
+- [x] 3.1 **Checks** — green: the `.nupkg` carries every C1 field, the readme, the icon, the MIT expression and a System.Reactive (≥ 7.0.0) dependency for both targets; a `.snupkg` sits beside it; the pack log shows package validation ran with no baseline. Red: removing the icon file fails the pack
+- [x] 3.2 **Green** — package metadata, deterministic build, `ContinuousIntegrationBuild` when CI is set, `.snupkg`, `EnablePackageValidation` (C1, C4, C5)
+- [x] 3.3 **Green** — `src/RxStateMachine/README.md`: what it is, in development with no API yet, how to install, absolute links only, no quick start (C2)
+- [x] 3.4 **Green** — `resources/icon.png`: square 128×128 PNG under 1 MB made from `RSM-SOURCE.png`; shown to you for approval (C3)
+- [x] 3.5 Pack, inspect the package against 3.1, inject the missing-icon fault and revert it, record the results
 
 ## Stage 4 — The build script
 
