@@ -121,7 +121,10 @@ is changed, as a change of its own.
 Sample and benchmark projects are applications, not the library, so:
 
 - `ConfigureAwait(false)` is not used: `CA2007` is off for them.
-- No XML documentation file is generated, so `CS1591` does not apply.
+- XML documentation is not required: `CS1591` is off for them. A documentation file is still
+  generated, but kept in `obj/` (`CopyDocumentationFileToOutputDirectory` is `false`), because the
+  build reports unused usings (`IDE0005`) only in a project that generates one. The test project does
+  the same.
 - Benchmark classes are public and unsealed, as BenchmarkDotNet requires.
 
 Every other C# rule applies, naming included. The `.editorconfig` section for each is added when the

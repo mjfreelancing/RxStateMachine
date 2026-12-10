@@ -222,7 +222,7 @@ and guides change, written during delivery:
 
 | Document | What changes | Amendment |
 | -------- | ------------ | --------- |
-| [build.md](../standards/build.md) | Rule 1: the script is `build.ps1` at the root, runs in `Release`, gains the `docs-check` and Pester step and the Pester 5 check. Rule 2: pinned runner image versions. Rules 3 and 10: coverage and the audit run on Ubuntu only. Rule 12: the Visual Studio version the pinned SDK needs, since an older one cannot load it. A new "Repository settings" section (I6) | (rewrite) |
+| [build.md](../standards/build.md) | Rule 1: the script is `build.ps1` at the root, runs in `Release`, gains the `docs-check` and Pester step and the Pester 5 check. Rule 2: pinned runner image versions. Rules 3 and 10: coverage and the audit run on Ubuntu only. Rule 12: the Visual Studio version the pinned SDK needs, since an older one cannot load it. Rule 13: samples and benchmarks generate their documentation file in `obj/` only, as the test project does, so unused usings are still reported. A new "Repository settings" section (I6) | (rewrite) |
 | [packaging.md](../standards/packaging.md) | The package is not strong-name signed; the package readme and icon locations | (rewrite) |
 | [csharp.md](../standards/csharp.md) | The build-settings paragraph under "Enforcement tags" gains `ImplicitUsings`, and its "Until then" sentence goes once the settings exist | (rewrite) |
 | [testing.md](../standards/testing.md) | Rule 2: the test project imports `Xunit` globally. Rule 23 names `coverage.ps1` | (rewrite) |
