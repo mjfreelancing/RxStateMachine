@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0001-project-foundations.md`
 - Status: In Progress
 - Started: 2026-12-09
-- Progress: 17/43
+- Progress: 20/43
 - Package versions: each package the PRD does not pin takes its latest stable version when its stage starts, named in the stage report. System.Reactive stays at 7.0.0 (B3).
 
 ## How "tests first" applies here
@@ -100,7 +100,7 @@ Manual Test Plan.
 - Progress: 5/5 complete
 - Notes: The icon needs your approval before the PRD completes (C3, MT C2). `RSM-SOURCE.png` is 1408×768, so the square icon is composed from it rather than scaled.
 - Where things live: package metadata, readme and icon items, and the no-baseline message are in the library project file; `Deterministic` and `ContinuousIntegrationBuild` (when `GITHUB_ACTIONS` is `true`) are in `Directory.Build.props`, so they apply to every project. SourceLink comes from the SDK; no package was added.
-- Icon: a 128×128 crop of the central gear (source square 300 px at 553,172), 54 KB, scaled with high-quality bicubic sampling by a scratch PowerShell script using System.Drawing. Two other crops were rejected: the whole ring with its title, whose text is unreadable at 128 px, and a wider gear crop, which cut a "READY" label in half. Your review found white dashes along the bottom edge: the tops of the "REACTIVE" title, which starts at source row 476 while the first crop ended at row 479. The crop moved up 8 source rows to end at row 471; the bottom icon rows now hold no near-white pixels. Copyright stays `Malcolm Smith`, as C1 says (your choice). **Icon awaiting your approval (MT C2).**
+- Icon: a 128×128 crop of the central gear (source square 300 px at 553,172), 54 KB, scaled with high-quality bicubic sampling by a scratch PowerShell script using System.Drawing. Two other crops were rejected: the whole ring with its title, whose text is unreadable at 128 px, and a wider gear crop, which cut a "READY" label in half. Your review found white dashes along the bottom edge: the tops of the "REACTIVE" title, which starts at source row 476 while the first crop ended at row 479. The crop moved up 8 source rows to end at row 471; the bottom icon rows now hold no near-white pixels. Copyright stays `Malcolm Smith`, as C1 says (your choice). **Icon approved by you on 2026-12-10 (MT C2).**
 - Results (2026-12-10):
 
   | Check | Answered | Verdict |
@@ -126,12 +126,24 @@ Manual Test Plan.
 - Goal: `build.ps1` runs every agreed step in `Release`, names the step that failed, and runs the audit on its own with `-Audit`.
 - Touches: `build.ps1`
 - Validation: `./build.ps1`; `./build.ps1 -Audit`; the injected faults below
-- Progress: 0/3 complete
+- Progress: 3/3 complete
 - Notes: The steps are restore, build, test, format check, `docs-check` with its Pester tests, pack (F1). No samples step yet.
+- How it is built: each step runs through one function that names it and, on any failure, prints `build: step '<name>' failed.` with the reason and exits 1 (F5). The Pester 5 check runs as the first step, "Check prerequisites", so a missing Pester fails before any work rather than after the pack-ready build (F6 asks only that it come before the Pester tests). `docs-check` runs as its own step and its Pester tests as the next, so each failure is named separately. `-Audit` restores with `--force` and clears `WarningsNotAsErrors` on the command line, which makes NuGet Audit's warnings errors under `TreatWarningsAsErrors` (F3).
+- Found in delivery: on Windows, a C# file saved with LF line endings fails the formatting check until it has CRLF, because `.editorconfig` sets no `end_of_line` and checkouts get the platform's endings (csharp.md rule 2). Committed files are normalised by `.gitattributes`; a new file written with LF on Windows is not, until it is converted or checked out again.
+- Results (2026-12-10; each fault reverted after):
 
-- [ ] 4.1 **Checks** — green: `./build.ps1` exits 0 after every step; `./build.ps1 -Audit` exits 0. Red, one at a time, each naming its step: a mis-indented line → the format step (MT B3); a broken relative link under `docs/` → the `docs-check` step (MT B6); Pester 5 hidden from the session → fails before the Pester step with the install message, installing nothing (F6, MT A5)
-- [ ] 4.2 **Green** — `build.ps1`: the steps of F1 in order, `Release` throughout, `-Audit` as the only option, a non-zero exit and the step name on failure, the Pester 5 check (F1–F6)
-- [ ] 4.3 Run both modes, inject each fault from 4.1 and revert it, record the results
+  | Check | Answered | Verdict |
+  | ----- | -------- | ------- |
+  | `./build.ps1` | Every step in order; tests: none found on either target; docs-check OK; Pester 28 passed; both packages created with the no-baseline message; "all steps passed", exit 0 | Proved (F1, F2, E2) |
+  | `./build.ps1 -Audit` | Only the audit restore runs; "audit passed", exit 0 | Proved (F3) |
+  | Newtonsoft.Json 12.0.1 added to the test project (MT B5) | `./build.ps1` passes with `warning NU1903`; `./build.ps1 -Audit` fails at "Audit" with `error NU1903` | Proved (F3, J3) |
+  | A mis-indented line in a scratch class (MT B3) | Fails at "Check formatting" with `WHITESPACE`, exit 1; the same file indented correctly passes | Proved (F5, J3) |
+  | A broken relative link in a scratch document under `docs/` (MT B6) | Fails at "Check documentation": "broken relative link 'missing-page.md'", exit 1 | Proved (F5, J3) |
+  | Pester 5 hidden from the session, Pester 3.4 still visible (MT A5) | Fails at "Check prerequisites" with the install command; nothing installed | Proved (F6, K6) |
+
+- [x] 4.1 **Checks** — green: `./build.ps1` exits 0 after every step; `./build.ps1 -Audit` exits 0. Red, one at a time, each naming its step: a mis-indented line → the format step (MT B3); a broken relative link under `docs/` → the `docs-check` step (MT B6); Pester 5 hidden from the session → fails before the Pester step with the install message, installing nothing (F6, MT A5)
+- [x] 4.2 **Green** — `build.ps1`: the steps of F1 in order, `Release` throughout, `-Audit` as the only option, a non-zero exit and the step name on failure, the Pester 5 check (F1–F6)
+- [x] 4.3 Run both modes, inject each fault from 4.1 and revert it, record the results
 
 ## Stage 5 — Coverage
 
