@@ -264,6 +264,8 @@ which tests started red and which started green.
 - **Entry point:** one PowerShell script runs the suite with coverage on every target framework, merges
   the results and writes the report to a git-ignored `CoverageReport/` folder; `-NoOpen` skips opening the
   report, for agents and headless shells. A VS Code task runs the same script.
+- **Configuration:** the coverage run uses `Release`, as the build script does, so it measures the code
+  that ships.
 - **Scope:** only the `RxStateMachine` assembly is measured, never tests, samples or benchmarks;
   compiler-generated code is excluded. `[ExcludeFromCodeCoverage]` is allowed only with a `Justification`,
   for code that cannot be reached by design.

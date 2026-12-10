@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0001-project-foundations.md`
 - Status: In Progress
 - Started: 2026-12-09
-- Progress: 20/43
+- Progress: 23/43
 - Package versions: each package the PRD does not pin takes its latest stable version when its stage starts, named in the stage report. System.Reactive stays at 7.0.0 (B3).
 
 ## How "tests first" applies here
@@ -148,14 +148,28 @@ Manual Test Plan.
 ## Stage 5 — Coverage
 
 - Goal: one command produces a coverage report for the `RxStateMachine` assembly only, from a script and from a VS Code task.
-- Touches: `coverage.ps1`, `RxStateMachine.runsettings` (name settled in the stage), `.config/dotnet-tools.json`, `.vscode/tasks.json`, `.gitignore`
+- Touches: `coverage.ps1`, `coverage.runsettings`, `.config/dotnet-tools.json`, `.vscode/tasks.json`, `.gitignore`
 - Validation: `./coverage.ps1 -NoOpen`
-- Progress: 0/3 complete
+- Progress: 3/3 complete
 - Notes: The PRD assumes the collector writes an empty report for an assembly with no executed code. If it does not, delivery stops and asks.
+- Decisions: you named the settings file `coverage.runsettings`. ReportGenerator 5.6.3 (latest stable). The script runs the tests in `Release`, like the build script; you chose that, and testing.md rule 23 records it (done in this stage). Raw results go to `CoverageReport/TestResults/`, so one ignored folder holds everything and each run starts clean.
+- Found in delivery:
+  - `dotnet new tool-manifest` on this SDK writes `dotnet-tools.json` at the root; it was moved to `.config/` as G2 says, and the SDK still finds the tool there. Its missing final newline was added.
+  - VSTest merges the coverage of both target runs into one Cobertura attachment, so ReportGenerator receives one file. Shown with a scratch method whose body differs by target (`#if NET11_0_OR_GREATER`): both target-only lines are reported covered.
+  - Not exercised: opening the report (without `-NoOpen`) and the VS Code task, which would open a browser here. Both run the same script; the task is checked by inspection.
+- Results (2026-12-10; scratch class and test deleted after):
 
-- [ ] 5.1 **Checks** — green: `CoverageReport/` holds `Summary.txt` and an HTML report listing only `RxStateMachine`; `git status` shows the folder ignored; nothing opens with `-NoOpen` (MT A3)
-- [ ] 5.2 **Green** — the `.runsettings` file, ReportGenerator pinned in the tool manifest, `coverage.ps1`, the VS Code task, `CoverageReport/` in `.gitignore` (G1, G2)
-- [ ] 5.3 Run the script and record the results
+  | Check | Answered | Verdict |
+  | ----- | -------- | ------- |
+  | `./coverage.ps1 -NoOpen`, empty test project | Exit 0; `CoverageReport/` holds `index.html`, `Summary.txt` and `Cobertura.xml`; summary shows 0 assemblies; nothing opened | Assumption holds (G1) |
+  | A scratch internal class with two methods, one exercised by a scratch test | `Summary.txt`: 1 assembly, `RxStateMachine` only, 50% line and method coverage; no test assembly in `Cobertura.xml` | Proved (G2 scope) |
+  | A scratch method with a different line per target | Both lines covered, 100% | Proved: both targets merged (G1) |
+  | `git check-ignore CoverageReport/index.html` | Matched by `.gitignore` | Proved (G1) |
+  | Formatting, `docs-check` | Exit 0, OK | Proved |
+
+- [x] 5.1 **Checks** — green: `CoverageReport/` holds `Summary.txt` and an HTML report listing only `RxStateMachine`; `git status` shows the folder ignored; nothing opens with `-NoOpen` (MT A3)
+- [x] 5.2 **Green** — the `.runsettings` file, ReportGenerator pinned in the tool manifest, `coverage.ps1`, the VS Code task, `CoverageReport/` in `.gitignore` (G1, G2)
+- [x] 5.3 Run the script and record the results
 
 ## Stage 6 — The CI workflow
 
