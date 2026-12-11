@@ -25,10 +25,10 @@ Status legend:
 
 | ID | Feature | Status | Priority | Last Updated | Document | Summary |
 | -- | ------- | ------ | -------- | ------------ | -------- | ------- |
-| PRD-0001 | Project foundations | In Progress | High | 2026-12-09 | [PRD-0001](PRD-0001-project-foundations.md) | An empty but complete library: projects, build and coverage scripts, CI, packaging and repository files, all green |
+| PRD-0001 | Project foundations | Complete | High | 2026-12-11 | [PRD-0001](PRD-0001-project-foundations.md) | The library and test projects with no API yet, the build and coverage scripts, the CI workflow on Ubuntu and Windows, the `RxStateMachine` package setup, `CHANGELOG.md`, `SECURITY.md` and the `main` ruleset: every agreed gate checked by tools from the first change |
 
 ## Notes
 
 - Keep one row per feature; detail belongs in the feature's own document and the Summary column carries one line.
 - Next free PRD number: PRD-0002. ADRs are numbered separately, from the highest number in `docs/adr/`.
-- Current date of this index update: 2026-12-09.
+- Current date of this index update: 2026-12-11.

@@ -109,8 +109,8 @@ becomes next, rather than specified up front.
 | [docs/standards/](docs/standards/README.md)             | Agreed coding and engineering conventions                                              |
 | [docs/README.md](docs/README.md)                        | Map of the documentation and where each kind of document goes                          |
 
-The capabilities expected to be covered, in no committed order: project foundations (build, packaging,
-CI), core transitions, the observable surface and trigger input, introspection, async and error
+Project foundations (build, packaging, CI) are in place. The capabilities still to come, in no committed
+order: core transitions, the observable surface and trigger input, introspection, async and error
 policies, timers and external state storage, hierarchical states, snapshot persistence, diagram export
 (Mermaid and D2), and an opt-in thread-safe queued mode.
 
