@@ -26,9 +26,10 @@ Status legend:
 | ID | Feature | Status | Priority | Last Updated | Document | Summary |
 | -- | ------- | ------ | -------- | ------------ | -------- | ------- |
 | PRD-0001 | Project foundations | Complete | High | 2026-12-11 | [PRD-0001](PRD-0001-project-foundations.md) | The library and test projects with no API yet, the build and coverage scripts, the CI workflow on Ubuntu and Windows, the `RxStateMachine` package setup, `CHANGELOG.md`, `SECURITY.md` and the `main` ruleset: every agreed gate checked by tools from the first change |
+| PRD-0002 | Core transitions | Planning | High | 2026-12-11 | [Discovery](PRD-0002-core-transitions-discovery.md) | The synchronous transition engine: a generic machine configured fluently with guards, actions, internal and reentrant transitions and typed payloads, driven by `Fire`, which reports what happened |
 
 ## Notes
 
 - Keep one row per feature; detail belongs in the feature's own document and the Summary column carries one line.
-- Next free PRD number: PRD-0002. ADRs are numbered separately, from the highest number in `docs/adr/`.
+- Next free PRD number: PRD-0003. ADRs are numbered separately, from the highest number in `docs/adr/`.
 - Current date of this index update: 2026-12-11.
