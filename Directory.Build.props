@@ -1,0 +1,35 @@
+<Project>
+
+  <!--
+    Build settings shared by every project. The rules they enforce are in docs/standards/csharp.md
+    (rule 1) and docs/standards/build.md (rules 10 and 11). No project sets its own analysis level.
+  -->
+
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <!-- The style tier: the rules csharp.md tags [warning] are reported but never fail the build. -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);IDE0003;IDE0007;IDE0011;IDE0019;IDE0020;IDE0021;IDE0022;IDE0023;IDE0024;IDE0025;IDE0026;IDE0027</WarningsNotAsErrors>
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);IDE0038;IDE0040;IDE0041;IDE0044;IDE0047;IDE0048;IDE0049;IDE0053;IDE0061;IDE0065;IDE0066;IDE0078</WarningsNotAsErrors>
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);IDE0083;IDE0130;IDE0161;IDE0330</WarningsNotAsErrors>
+    <!-- NuGet Audit: reported by an ordinary build, made errors only by the build script's audit mode. -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1900;NU1901;NU1902;NU1903;NU1904;NU1905</WarningsNotAsErrors>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <!--
+      Traceable builds (docs/standards/packaging.md rule 4). Builds are deterministic by default; on GitHub
+      Actions, paths in the binaries and symbols do not depend on the machine. SourceLink is built into the SDK.
+    -->
+    <Deterministic>true</Deterministic>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+
+</Project>

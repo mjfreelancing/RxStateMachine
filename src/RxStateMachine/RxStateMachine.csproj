@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <PropertyGroup Label="Package">
+    <PackageId>RxStateMachine</PackageId>
+    <Description>A generic, type-safe, observable-first state machine library for .NET, built on System.Reactive.</Description>
+    <Authors>Malcolm Smith</Authors>
+    <Copyright>Malcolm Smith</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageTags>state-machine;fsm;reactive;rx;observable</PackageTags>
+    <PackageProjectUrl>https://github.com/mjfreelancing/RxStateMachine</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/mjfreelancing/RxStateMachine</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>icon.png</PackageIcon>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <EnablePackageValidation>true</EnablePackageValidation>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="" />
+    <None Include="..\..\resources\icon.png" Pack="true" PackagePath="" Visible="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Reactive" />
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="RxStateMachine.Tests" />
+  </ItemGroup>
+
+  <!--
+    Package validation compares each pack with the last stable release once one exists
+    (docs/standards/packaging.md rule 5). Until then there is no baseline, and the pack says so.
+  -->
+  <Target Name="ReportMissingPackageValidationBaseline" BeforeTargets="Pack" Condition="'$(PackageValidationBaselineVersion)' == ''">
+    <Message Importance="high" Text="Package validation: no baseline version yet, so this pack is not compared with a previous release." />
+  </Target>
+
+</Project>

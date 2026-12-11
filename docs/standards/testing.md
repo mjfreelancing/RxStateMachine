@@ -62,6 +62,9 @@ messages quote the asserted expression.
   Testing Platform, and an MTP-enabled project cannot run through the VSTest target that
   `dotnet test --filter`, `--collect` and `--settings` use.
 - A v3 test project sets `<OutputType>Exe</OutputType>`, or the build fails.
+- The test project imports `Xunit` globally (`<Using Include="Xunit" />` in its project file), since
+  xUnit adds no global using and every test file needs it. Other namespaces, Shouldly included, are
+  imported in the file that uses them.
 - `IAsyncLifetime.InitializeAsync` returns `ValueTask`. Disposal comes from `IAsyncDisposable`,
   implemented explicitly: `async ValueTask IAsyncDisposable.DisposeAsync()`.
 
@@ -256,17 +259,18 @@ which tests started red and which started green.
   `dotnet test --collect "Code Coverage;Format=cobertura"`. It is the engine behind the IDE's "Run with
   coverage", so the IDE and command-line numbers agree. No Coverlet.
 - **Report:** ReportGenerator, pinned as a local tool in `.config/dotnet-tools.json` (`dotnet tool
-  restore`, no global install). It writes `Summary.txt` (line and branch coverage per class), an HTML
+  restore`, no global install). It writes `Summary.txt` (line and branch coverage per class), the same
+  summary as Markdown tables in `SummaryGithub.md` (shown by CI, [build.md](build.md) rule 3), an HTML
   report and the merged Cobertura file used to find exact gaps.
-- **Entry point:** one PowerShell script runs the suite with coverage on every target framework, merges
-  the results and writes the report to a git-ignored `CoverageReport/` folder; `-NoOpen` skips opening the
-  report, for agents and headless shells. A VS Code task runs the same script.
+- **Entry point:** `coverage.ps1` at the repository root runs the suite with coverage on every target
+  framework, merges the results and writes the report to a git-ignored `CoverageReport/` folder;
+  `-NoOpen` skips opening the report, for agents and headless shells. The **Coverage** task in
+  `.vscode/tasks.json` runs the same script.
+- **Configuration:** the coverage run uses `Release`, as the build script does, so it measures the code
+  that ships.
 - **Scope:** only the `RxStateMachine` assembly is measured, never tests, samples or benchmarks;
-  compiler-generated code is excluded. `[ExcludeFromCodeCoverage]` is allowed only with a `Justification`,
-  for code that cannot be reached by design.
-
-The script, the VS Code task, the tool manifest and the `.runsettings` file are created with the first
-test project.
+  compiler-generated code is excluded, by `coverage.runsettings`. `[ExcludeFromCodeCoverage]` is allowed
+  only with a `Justification`, for code that cannot be reached by design.
 
 ### 24. A flaky test is fixed, never worked around
 

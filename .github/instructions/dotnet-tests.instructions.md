@@ -13,6 +13,7 @@ rule document is not agreed: ask before adopting one.
 ## Stack
 
 - xUnit v3 via `xunit.v3.mtp-off` + `xunit.runner.visualstudio` + `Microsoft.NET.Test.Sdk`, never plain `xunit.v3`; the project sets `<OutputType>Exe</OutputType>`. `IAsyncLifetime.InitializeAsync` returns `ValueTask`; disposal is an explicit `async ValueTask IAsyncDisposable.DisposeAsync()`.
+- `Xunit` is a global using in the test project; import other namespaces, Shouldly included, in the file that uses them.
 - Shouldly for every assertion. `Microsoft.Reactive.Testing` for `TestScheduler` and testable observers.
 - No mocking library until a seam genuinely needs one; then NSubstitute. Property-based tests (FsCheck is the first option) and snapshot tests (Verify) arrive only with the feature that needs them; ask first.
 - One `RxStateMachine.Tests` project whose folders mirror the library's.
@@ -33,7 +34,7 @@ rule document is not agreed: ask before adopting one.
 - Fixture member order follows production order: nested test classes first; then shared constants and fields, constructor and disposal (kept together); private helpers last.
 - Extend a shared helper on the third repetition; a little duplication that keeps a test readable is fine.
 - Shouldly: `ignoreOrder: true` when collection order isn't the behaviour; assert throws through a lambda and `ShouldThrow<T>()`; assert the count before `ShouldAllBe`.
-- No coverage floor; read coverage for the code you touched and cover every behaviour and decision branch, error paths included. Coverage is Microsoft.CodeCoverage plus ReportGenerator through the repository's coverage script (created with the first test project); never add Coverlet. Mutation testing is not used. `[ExcludeFromCodeCoverage]` only with a `Justification`, for code unreachable by design.
+- No coverage floor; read coverage for the code you touched and cover every behaviour and decision branch, error paths included. Coverage is Microsoft.CodeCoverage plus ReportGenerator through `coverage.ps1` at the repository root; never add Coverlet. Mutation testing is not used. `[ExcludeFromCodeCoverage]` only with a `Justification`, for code unreachable by design.
 - Tests come first: a test for new or changed behaviour is run before the code and fails for the expected reason; a bug fix starts with a test that fails for the reason the bug exists; a test filling a coverage gap starts green. Say which tests started red and which green.
 - A flaky test is a bug: fix it before other work. Never retry, skip or delete it to get a green run.
 - A feature that makes a concurrency guarantee ships with a stress test on real threads (the only exception to determinism): seeded, seed written to the output, a failure is a bug. Its shape comes from the feature's PRD; ask if it doesn't say.

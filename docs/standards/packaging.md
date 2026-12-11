@@ -17,8 +17,9 @@ The library ships as one NuGet package, `RxStateMachine`, licensed MIT. Its meta
 The package readme is a separate file from the root `README.md`, written for consumers only: what the
 library is, how to install it, a quick start, and links. Every link in it is absolute, because
 relative links do not resolve on nuget.org. The root `README.md` stays the page for visitors to the
-repository, including how the project is planned and built. The package readme is created with the
-project foundations; its code examples follow [testing.md](testing.md) rule 27.
+repository, including how the project is planned and built. The package readme is
+`src/RxStateMachine/README.md`; its code examples follow [testing.md](testing.md) rule 27. The package
+icon is `resources/icon.png`.
 
 ## 2. Runtime dependencies
 
@@ -40,7 +41,7 @@ The version is a single `Version` property in the repository-wide build properti
 the change that prepares a release. Builds are deterministic, and CI builds set
 `ContinuousIntegrationBuild` so paths in the package do not depend on the machine. SourceLink (built
 into the SDK for GitHub) links the binaries to the commit they came from, and a `.snupkg` symbol
-package is produced with each pack.
+package is produced with each pack. The assembly is not strong-name signed.
 
 ## 5. Every pack is validated
 

@@ -7,7 +7,9 @@
 
 # RxStateMachine
 
-![Status](https://img.shields.io/badge/status-in%20planning-yellow)
+[![CI](https://github.com/mjfreelancing/RxStateMachine/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mjfreelancing/RxStateMachine/actions/workflows/ci.yml)
+[![NuGet](https://img.shields.io/nuget/v/RxStateMachine)](https://www.nuget.org/packages/RxStateMachine)
+![Status](https://img.shields.io/badge/status-in%20development-yellow)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
 > **Define your state machines in a few lines of type-safe C#; subscribe to state and transitions
@@ -21,9 +23,10 @@ and later, built on System.Reactive (Rx.NET).
 </tr>
 </table>
 
-> **Status: in planning.** There is no code yet. Requirements are being worked out one feature at a
-> time (see [How the project is planned](#how-the-project-is-planned)), so everything below describes
-> intent, not a shipped API. This README is updated as each feature is agreed and delivered.
+> **Status: in development.** The project builds, tests and packs, but the library has no API yet.
+> Requirements are being worked out one feature at a time (see
+> [How the project is planned](#how-the-project-is-planned)), so everything below describes intent, not
+> a shipped API. This README is updated as each feature is agreed and delivered.
 
 ## What it is
 
@@ -106,29 +109,39 @@ becomes next, rather than specified up front.
 | [docs/standards/](docs/standards/README.md)             | Agreed coding and engineering conventions                                              |
 | [docs/README.md](docs/README.md)                        | Map of the documentation and where each kind of document goes                          |
 
-The capabilities expected to be covered, in no committed order: project foundations (build, packaging,
-CI), core transitions, the observable surface and trigger input, introspection, async and error
+Project foundations (build, packaging, CI) are in place. The capabilities still to come, in no committed
+order: core transitions, the observable surface and trigger input, introspection, async and error
 policies, timers and external state storage, hierarchical states, snapshot persistence, diagram export
 (Mermaid and D2), and an opt-in thread-safe queued mode.
 
 ## Repository layout
 
 ```
-.github/      Agent instructions, skills and the docs-check script
+.config/      Local .NET tools (ReportGenerator, for coverage reports)
+.github/      The CI workflow, agent instructions, skills and the docs-check script
+.vscode/      The VS Code task that runs coverage
 docs/         PRDs, ADRs, standards and the documentation map
-resources/    Logo and artwork
+resources/    Logo, artwork and the package icon
+src/          The RxStateMachine library and its package readme
+tests/        The unit tests
 ```
 
-Source, test, sample and benchmark folders arrive with the first feature that delivers code.
+Sample and benchmark folders arrive with the first feature that needs them.
 
 ## Building
 
-Nothing to build yet. Build, test and packaging commands will be documented here once the project
-foundations are delivered. Until then, the documentation can be checked with:
+You need the .NET SDK version pinned in [global.json](global.json), the .NET 10 runtime, PowerShell 7
+and [Pester](https://pester.dev/) 5. From the repository root:
 
 ```powershell
-pwsh ./.github/scripts/docs-check/docs-check.ps1
+./build.ps1          # restore, build, test every target, check formatting and documentation, pack
+./build.ps1 -Audit   # check every package for known vulnerabilities
+./coverage.ps1       # write a coverage report to CoverageReport/ and open it
 ```
+
+`build.ps1` is the same check CI runs on every pull request. In VS Code, the **Coverage** task runs
+`coverage.ps1`. Visual Studio needs a version that can load the pinned SDK
+([build.md](docs/standards/build.md) rule 12).
 
 ## License
 

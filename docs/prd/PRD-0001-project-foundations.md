@@ -1,8 +1,8 @@
 # Project Foundations PRD
 
-**Status:** In Progress
+**Status:** Complete
 **Priority:** High
-**Last Updated:** 2026-12-09
+**Last Updated:** 2026-12-11
 <!-- **Amended:** <yyyy-mm-dd> — <count> amendments, see [Amendments](#amendments). Uncomment only once the document is Complete and a later change has overtaken it. -->
 **Feature ID:** 0001
 **Discovery:** complete
@@ -131,26 +131,29 @@ meant to govern.
 ## Requirement Coverage
 
 The feature delivers no library behaviour, so it is proven by running the scripts and CI, and by the
-gate checks of the Manual Test Plan. Filled in as delivery proceeds.
+gate checks of the Manual Test Plan.
 
-| Requirement     | Verified by                                       |
-| --------------- | ------------------------------------------------- |
-| A1, A2, B1–B7, D1–D4, E1 | Inspection of the delivered files; MT A1 |
-| C1–C5           | MT C1 (package inspection); C3 also MT C2         |
-| E2, F1, F2, F5  | MT A1                                             |
-| F3              | MT A2, MT B5                                      |
-| F4              | Inspection of `build.ps1`                         |
-| F6, K6          | MT A5                                             |
-| G1, G2          | MT A3                                             |
-| H1–H7           | MT A4; inspection of the workflow                 |
-| I1–I3, I5–I7    | Inspection; MT C3                                 |
-| I4              | MT C4                                             |
-| J1, K1          | MT A1                                             |
-| J2              | MT A4                                             |
-| J3, K4          | MT B1–B6                                          |
-| K2              | Inspection: the workflow references no secret     |
-| K3              | MT A6                                             |
-| K5              | MT A7                                             |
+| Requirement | Met by | Verified by |
+| ----------- | ------ | ----------- |
+| A1, A2 | `src/RxStateMachine/`, `tests/RxStateMachine.Tests/`, `RxStateMachine.slnx` | Inspection; MT A1 |
+| B1–B7 | `src/RxStateMachine/RxStateMachine.csproj`, the empty `PublicAPI.*.txt`, `Directory.Build.props` | Inspection; MT A1, B1, B2 |
+| C1, C2, C4, C5 | The package properties in the library project and `Directory.Build.props`; `src/RxStateMachine/README.md` | MT C1 |
+| C3 | `resources/icon.png` | MT C2 |
+| D1–D4 | `Directory.Build.props`, `Directory.Packages.props`, `global.json`, the `.editorconfig` test-project block | Inspection; MT A1, B4 |
+| E1, E2 | `tests/RxStateMachine.Tests/RxStateMachine.Tests.csproj` | MT A1 |
+| F1–F6 | `build.ps1` | MT A1, A2, A5, B3, B5, B6; F4 by inspection |
+| G1, G2 | `coverage.ps1`, `coverage.runsettings`, `.config/dotnet-tools.json`, `.vscode/tasks.json`, `.gitignore` | MT A3 |
+| H1–H7 | `.github/workflows/ci.yml` | MT A4; inspection of the workflow |
+| I1, I2 | `CHANGELOG.md`, `SECURITY.md` | Inspection |
+| I3, I4 | Repository settings, listed in build.md rule 14 | MT C3, C4 |
+| I5–I7 | `README.md`; build.md rule 14; the documents in [Effect on Earlier Documents](#effect-on-earlier-documents) | Inspection; `docs-check` |
+| J1, K1 | `build.ps1` | MT A1 |
+| J2 | `.github/workflows/ci.yml` | MT A4 |
+| J3, K4 | The build settings, the public API analyzer, the formatting and `docs-check` steps, the audit mode | MT B1–B6 |
+| K2 | `.github/workflows/ci.yml` references no secret | Inspection |
+| K3 | The test step | MT A6 |
+| K5 | `WarningsNotAsErrors` with `NU1900`–`NU1905`; the audit mode | MT A7 |
+| K6 | The prerequisite check in `build.ps1` | MT A5 |
 
 ## Out of Scope
 
@@ -222,14 +225,14 @@ and guides change, written during delivery:
 
 | Document | What changes | Amendment |
 | -------- | ------------ | --------- |
-| [build.md](../standards/build.md) | Rule 1: the script is `build.ps1` at the root, runs in `Release`, gains the `docs-check` and Pester step and the Pester 5 check. Rule 2: pinned runner image versions. Rules 3 and 10: coverage and the audit run on Ubuntu only. A new "Repository settings" section (I6) | (rewrite) |
+| [build.md](../standards/build.md) | Rule 1: the script is `build.ps1` at the root, runs in `Release`, gains the `docs-check` and Pester step and the Pester 5 check. Rule 2: pinned runner image versions. Rules 3 and 10: coverage and the audit run on Ubuntu only. Rule 9: the NuGet cache key hashes `Directory.Packages.props` and `global.json`, as there are no lock files. Rule 12: the Visual Studio version the pinned SDK needs, since an older one cannot load it. Rule 13: samples and benchmarks generate their documentation file in `obj/` only, as the test project does, so unused usings are still reported. A new "Repository settings" section (I6) | (rewrite) |
 | [packaging.md](../standards/packaging.md) | The package is not strong-name signed; the package readme and icon locations | (rewrite) |
 | [csharp.md](../standards/csharp.md) | The build-settings paragraph under "Enforcement tags" gains `ImplicitUsings`, and its "Until then" sentence goes once the settings exist | (rewrite) |
-| [testing.md](../standards/testing.md) | Rule 23 names `coverage.ps1` | (rewrite) |
+| [testing.md](../standards/testing.md) | Rule 2: the test project imports `Xunit` globally. Rule 23 says coverage runs in `Release` and names `coverage.ps1` | (rewrite) |
 | [workflow.md](../standards/workflow.md) | Rule 3's "Until the build script exists" sentence goes | (rewrite) |
 | [AGENTS.md](../../AGENTS.md) | The layout paragraph, "Running things" and "Quality gates" describe the real commands | (rewrite) |
 | [docs/README.md](../README.md) | A row for the package readme | (rewrite) |
-| [.github/README.md](../../.github/README.md) and the instruction files' `applyTo` globs | Reviewed against the real layout, as `.github/README.md` says | (rewrite) |
+| [.github/AGENT-GUIDE.md](../../.github/AGENT-GUIDE.md) (formerly `.github/README.md`) and the instruction files' `applyTo` globs | Reviewed against the real layout, as `.github/README.md` says. The file is renamed to `.github/AGENT-GUIDE.md`, because GitHub shows a README there to visitors in place of the root `README.md` | (rewrite) |
 | [README.md](../../README.md) | Badges and status (I5) | (rewrite) |
 | [docs-check README](../../.github/scripts/docs-check/README.md) | Its "no CI yet, so it is run by hand" sentence becomes: the build script and CI run it | (rewrite) |
 
@@ -239,6 +242,8 @@ and guides change, written during delivery:
   tagged `[review]`, but analyzer CA2200 reports `throw ex;` and is believed to be on as a warning by
   default, which `TreatWarningsAsErrors` makes an error. Closed in delivery by MT B7: if the build fails,
   that part of rule 38 is retagged `[error]` CA2200.
+  **Answered:** yes. `throw exception;` in a catch block fails the build with `CA2200` on both targets
+  (MT B7), and csharp.md rule 38 is retagged `[error]` CA2200 for `throw ex;`.
 
 ## Manual Test Plan
 
@@ -303,11 +308,15 @@ web interface (C3, C4) and the icon approval (C2) are the maintainer's.
 
 ### Results
 
+Run on 2026-12-11 against `645b076`, the head of pull request #2, in a fresh clone of the delivery
+branch, on Windows with the .NET 11.0.101 SDK and Pester 5.9.1. Each violation was reverted before the
+next, and the clone was deleted after.
+
 | ID    | Scenario                          | Result | Notes |
 | ----- | --------------------------------- | ------ | ----- |
-| A1–A7 | Green runs and environment checks |        |       |
-| B1–B7 | Each gate fails on its own        |        |       |
-| C1–C4 | Package and repository            |        |       |
+| A1–A7 | Green runs and environment checks | Pass   | A1: every step, exit 0. A2: audit passed. A3: report with 0 assemblies, folder ignored. A4: CI run 48667111397 green on all three jobs, the coverage table on the run's page, the Windows coverage steps skipped, the `coverage-report` artifact attached (maintainer). A5: fails at "Check prerequisites" with the install command. A6: the test step fails naming `Microsoft.NETCore.App` 10.0.0, run directly with `dotnet test --no-build` against an install holding only the .NET 11 runtime. A7: the build passes with `NU1900` and `NU1905` as warnings; `-Audit` fails on both |
+| B1–B7 | Each gate fails on its own        | Pass   | B1 `CS1591`, B2 `RS0016`, B4 `IDE0060`, B7 `CA2200`, each at "Build"; B3 at "Check formatting"; B5 passes with `NU1903` as a warning and `-Audit` fails; B6 at "Check documentation" |
+| C1–C4 | Package and repository            | Pass   | C1: the `.nupkg` from the final build carries every C1 field, the readme, the icon, the MIT expression and System.Reactive 7.0.0 for both targets, with a `.snupkg` holding both PDBs. C2: icon approved 2026-12-10. C3: "Report a vulnerability" offered (maintainer). C4: the ruleset matches build.md rule 14 (maintainer); the direct-push test was not run, by the maintainer's choice |
 
 ## Amendments
 
@@ -319,15 +328,33 @@ None.
 
 ## Verification Evidence
 
-<Filled in by the delivery skill at close-out, from the stage plan. This is the part of the plan that
-cannot be reconstructed once it is deleted.>
+Each fault was injected on 2026-12-11 against the finished change (`645b076`), one at a time, in a
+fresh clone, and `build.ps1` was run; each was reverted and the clone checked clean before the next.
+The same faults were first proven while each stage was delivered.
 
 ### Deliberately broken, one at a time
 
-| Fault introduced | What the suite answered | Verdict  |
-| ---------------- | ----------------------- | -------- |
-| <fault>          | <failure observed>      | <proved> |
+| Fault introduced | What the suite answered | Verdict |
+| ---------------- | ----------------------- | ------- |
+| A public type with no XML documentation, recorded in the public API files | Fails at "Build" with `CS1591` | Proved (B1, K4) |
+| A documented public type missing from the public API files | Fails at "Build" with `RS0016` | Proved (B2, K4) |
+| A mis-indented line in a class that otherwise builds | Fails at "Check formatting" (`WHITESPACE`) | Proved (B3) |
+| An unused parameter in an internal method | Fails at "Build" with `IDE0060` | Proved (B4) |
+| `throw exception;` in a catch block | Fails at "Build" with `CA2200` | Proved (B7) |
+| Newtonsoft.Json 12.0.1, which has a known advisory, in the test project | `build.ps1` passes with `NU1903` as a warning; `build.ps1 -Audit` fails at "Audit" with `NU1903` | Proved (B5, F3) |
+| A broken relative link in a document under `docs/` | Fails at "Check documentation" | Proved (B6) |
+| Pester 5 hidden from the session, Pester 3.4 still visible | Fails at "Check prerequisites" with the install command; nothing installed | Proved (A5, F6, K6) |
+| The vulnerability source unreachable (a temporary `NuGet.config`) | `build.ps1` passes with `NU1900` and `NU1905` as warnings; `-Audit` fails on both | Proved (A7, K5) |
+| The .NET 10 runtime missing | The test step fails naming `Microsoft.NETCore.App` 10.0.0 | Proved (A6, K3) |
+| `resources/icon.png` removed | Fails at "Pack" with `NU5019` | Proved (C3) |
+| The test-project block of `.editorconfig` disabled, with a scratch test using `Should_` names, no XML docs and no `ConfigureAwait` | `CA1707`, `CA2007` and `CS1591` reported; with the block in place they are not, and an unused `using` still fails with `IDE0005` | Proved while delivering, not repeated (D4) |
 
 ### What the evidence cannot show
 
-- <limit>
+- The faults were run on Windows only. CI runs the same script on Ubuntu, but no fault was injected there; the first CI run shows only the green path on both systems.
+- The missing-runtime check (A6) ran the build script's test command directly, `dotnet test --no-build`, against a trimmed install, because that install lacked the targeting packs a full `build.ps1` run needs. It shows the test step's answer, not the whole script's.
+- A pull request from a fork (K2) was not opened. That it needs no secret is shown by inspection of the workflow only.
+- A direct push to `main` was not attempted; the ruleset is shown by the maintainer's review of its settings (C4).
+- The library has no code, so the test and coverage steps prove only that they run: the coverage report lists 0 assemblies and no test is found.
+- The `.editorconfig` test-project relaxations were proven while delivering and not repeated against the finished change.
+- The `/_/` source paths of a CI build (`ContinuousIntegrationBuild`) and the SourceLink map in the symbols were proven while delivering, with `GITHUB_ACTIONS` set locally; they were not inspected in a package built by CI, which uploads none.

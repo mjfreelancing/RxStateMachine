@@ -4,10 +4,12 @@ Instructions for any coding agent working in this repository (GitHub Copilot in 
 others). RxStateMachine is a generic, type-safe, observable-first state machine library for .NET, built
 on System.Reactive. The product overview is in the root `README.md`.
 
-Layout: there is no source code yet. Requirements live in `docs/prd/`, decisions in `docs/adr/`, binding
-conventions in `docs/standards/`, and the map of every document in `docs/README.md`. Scoped rules live in
-`.github/instructions/` and multi-step workflows in `.github/skills/`. The source layout, build and test
-commands are settled by the first PRD that delivers code; until then, `Running things` below says so.
+Layout: the library is in `src/RxStateMachine/` (with its package readme) and its tests in
+`tests/RxStateMachine.Tests/`, both in `RxStateMachine.slnx`; repository-wide build settings are in
+`Directory.Build.props`, `Directory.Packages.props` and `global.json`. The library has no public API yet.
+Requirements live in `docs/prd/`, decisions in `docs/adr/`, binding conventions in `docs/standards/`, and
+the map of every document in `docs/README.md`. Scoped rules live in `.github/instructions/`, multi-step
+workflows in `.github/skills/` and the CI workflow in `.github/workflows/ci.yml`.
 
 ## Scoped rules and workflows
 
@@ -61,8 +63,10 @@ The list of workflows is in `.github/skills/README.md`.
 
 | Task                        | Command                                                                     |
 | --------------------------- | --------------------------------------------------------------------------- |
-| Build, test, pack           | A build script, created with the project foundations (`docs/standards/build.md`). Not available yet. |
-| Coverage                    | A script and VS Code task, created with the first test project (`docs/standards/testing.md`, rule 23). Not available yet. |
+| Build, test, pack           | `pwsh ./build.ps1` from the repository root: restore, build, tests on every target, formatting, `docs-check` and its Pester tests, pack; all in `Release` (`docs/standards/build.md`, rule 1) |
+| Audit packages              | `pwsh ./build.ps1 -Audit` (`docs/standards/build.md`, rule 10)               |
+| Tests only                  | `dotnet test RxStateMachine.slnx`; scoping is in the `run-tests` skill        |
+| Coverage                    | `pwsh ./coverage.ps1 -NoOpen`; the report is in `CoverageReport/` (`Summary.txt` first). The VS Code **Coverage** task runs the same script (`docs/standards/testing.md`, rule 23) |
 | Check the documentation     | `pwsh ./.github/scripts/docs-check/docs-check.ps1` from the repository root |
 | Regenerate the ADR index    | `pwsh ./.github/scripts/docs-check/docs-check.ps1 -Update`                  |
 
@@ -73,8 +77,7 @@ the user has agreed introduces it, with a citation.
 
 The definition of done is in `docs/standards/workflow.md` (rule 3):
 
-- The build script passes: build, tests on every target, formatting, samples and pack. Until the script
-  exists: the solution builds without warnings and the test suite passes.
+- `pwsh ./build.ps1` passes: build, tests on every target, formatting, `docs-check`, samples and pack.
 - Public API files and XML documentation are updated for any public change.
 - `CHANGELOG.md` is updated.
 - `docs-check` passes.

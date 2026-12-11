@@ -9,7 +9,8 @@ Instructions for GitHub Copilot in this repository.
 | `AGENTS.md` (repository root)            | Always                                       | Working agreement, cross-language style, commands, gates |
 | `.github/instructions/*.instructions.md` | When a file matching `applyTo` is in context | Language rules (table below)                             |
 | `.github/skills/<name>/SKILL.md`         | On demand, or via `/<name>`                  | Workflows (PRDs, ADRs, tests, coverage, docs)            |
-| `.github/scripts/`                       | Run manually, or by a skill                  | `docs-check` documentation validator                     |
+| `.github/scripts/`                       | By the build script and CI, by hand, or by a skill | `docs-check` documentation validator               |
+| `.github/workflows/ci.yml`               | By GitHub Actions                            | The CI workflow, which runs the build script             |
 
 ## Scoped instructions
 
@@ -19,7 +20,11 @@ Instructions for GitHub Copilot in this repository.
 | `dotnet-tests.instructions.md`  | `**/*Tests*/**/*.cs`   |
 
 Both condense the review-only rules of `docs/standards/csharp.md` and `docs/standards/testing.md`. The
-globs are revisited once the source layout exists.
+globs match the layout: `**/*.cs` covers the library in `src/` and the tests, and `**/*Tests*/**/*.cs`
+covers the test project in `tests/RxStateMachine.Tests/`, which therefore gets both files.
+
+This guide is named `AGENT-GUIDE.md` rather than `README.md` because GitHub shows a `README.md` in
+`.github/` to visitors in place of the root `README.md`.
 
 `AGENTS.md` is read by Copilot and by other agents such as Claude Code. Those other agents do not apply
 the `applyTo` globs or discover `.github/skills/`, so `AGENTS.md` tells every agent which file to read

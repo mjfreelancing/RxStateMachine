@@ -427,3 +427,6 @@ FodyWeavers.xsd
 *.msix
 *.msm
 *.msp
+
+# Coverage report written by coverage.ps1 (docs/standards/testing.md rule 23)
+CoverageReport/
