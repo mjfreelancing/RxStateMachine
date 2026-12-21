@@ -1,1 +1,24 @@
 #nullable enable
+RxStateMachine.StateConfiguration<TState, TTrigger>
+RxStateMachine.StateConfiguration<TState, TTrigger>.Permit(TTrigger trigger, TState destinationState) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateMachine<TState, TTrigger>
+RxStateMachine.StateMachine<TState, TTrigger>.Configure(TState state) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateMachine<TState, TTrigger>.Fire(TTrigger trigger) -> RxStateMachine.Transition<TState, TTrigger>!
+RxStateMachine.StateMachine<TState, TTrigger>.State.get -> TState
+RxStateMachine.StateMachine<TState, TTrigger>.StateMachine(TState initialState) -> void
+RxStateMachine.Transition<TState, TTrigger>
+RxStateMachine.Transition<TState, TTrigger>.<Clone>$() -> RxStateMachine.Transition<TState, TTrigger>!
+RxStateMachine.Transition<TState, TTrigger>.Destination.get -> TState
+RxStateMachine.Transition<TState, TTrigger>.Equals(RxStateMachine.Transition<TState, TTrigger>? other) -> bool
+RxStateMachine.Transition<TState, TTrigger>.FailedGuards.get -> System.Collections.Generic.IReadOnlyList<string!>!
+RxStateMachine.Transition<TState, TTrigger>.Kind.get -> RxStateMachine.TransitionKind
+RxStateMachine.Transition<TState, TTrigger>.Payload.get -> object?
+RxStateMachine.Transition<TState, TTrigger>.Source.get -> TState
+RxStateMachine.Transition<TState, TTrigger>.Trigger.get -> TTrigger
+RxStateMachine.TransitionKind
+RxStateMachine.TransitionKind.Transitioned = 0 -> RxStateMachine.TransitionKind
+override RxStateMachine.Transition<TState, TTrigger>.Equals(object? obj) -> bool
+override RxStateMachine.Transition<TState, TTrigger>.GetHashCode() -> int
+override RxStateMachine.Transition<TState, TTrigger>.ToString() -> string!
+static RxStateMachine.Transition<TState, TTrigger>.operator !=(RxStateMachine.Transition<TState, TTrigger>? left, RxStateMachine.Transition<TState, TTrigger>? right) -> bool
+static RxStateMachine.Transition<TState, TTrigger>.operator ==(RxStateMachine.Transition<TState, TTrigger>? left, RxStateMachine.Transition<TState, TTrigger>? right) -> bool

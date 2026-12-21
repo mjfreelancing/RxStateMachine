@@ -300,6 +300,17 @@ public IStateConfiguration<TState, TTrigger> PermitIf(TTrigger trigger, TState d
     string guardDescription)
 ```
 
+A configuration chain with more than one registration puts `Configure(state)` on its own line and each
+registration on its own line below it, indented once. A single registration that fits stays on one line.
+
+```csharp
+machine.Configure(LightState.Off)
+    .Permit(LightTrigger.SwitchOn, LightState.On)
+    .Permit(LightTrigger.Break, LightState.Broken);
+
+machine.Configure(LightState.On).Permit(LightTrigger.SwitchOff, LightState.Off);
+```
+
 ### 23. Boolean operators at the end of the line
 
 `[review]` · `dotnet_style_operator_placement_when_wrapping = end_of_line`

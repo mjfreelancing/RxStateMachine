@@ -23,6 +23,7 @@ the rule document is not agreed: ask before adopting one.
 - Assign a data-carrying object to a named variable before passing it; `new Uri(text)`-style conversions are exempt.
 - New extension members go in a C# 14 `extension` block; one form per class; the class is `<ExtendedType>Extensions`.
 - Lines within 140 characters. Parameters start on the method's line and wrap only past 140, after a comma, several per line; never one per line or at the opening parenthesis.
+- A configuration chain with more than one registration puts `Configure(state)` on its own line and each registration on its own line below it, indented once; a single registration that fits stays on one line.
 - In a wrapped condition, `&&` / `||` end the line.
 - Member order: nested types, constants, static readonly fields, readonly dependency fields, other fields, properties, constructors, then methods public → protected → internal → private.
 - Chain constructor overloads to one main constructor; declare backing fields in parameter order.

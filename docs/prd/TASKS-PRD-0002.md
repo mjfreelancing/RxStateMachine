@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0002-core-transitions.md`
 - Status: In Progress
 - Started: 2026-12-21
-- Progress: 0/52
+- Progress: 4/52
 
 ## Settled for delivery
 
@@ -25,6 +25,13 @@ Choices the PRD left open, agreed before the plan was written:
 - **Concurrent firing (H5).** Tested deterministically: an action blocks on a signal while a second
   thread fires. No stress test: H5 detects misuse and makes no concurrency guarantee, so
   [testing.md](../standards/testing.md) rule 25 does not apply.
+- **Configuration errors (I2).** `ArgumentException` when the argument itself is wrong (a permit to its
+  own source); `InvalidOperationException` when the call conflicts with earlier configuration (a
+  duplicate registration, a payload type declared again with a different type).
+- **Nulls in tests (L9).** A test that passes `null` where the API forbids it wraps the call in a scoped
+  `#pragma warning disable/restore CS8625` with a brief comment saying why.
+- **`Transition`.** A sealed record with get-only properties and an internal constructor: consumers read
+  results but cannot construct them.
 
 Every stage also updates `PublicAPI.Unshipped.txt`, the XML documentation of what it adds, and the
 `[Unreleased]` section of `CHANGELOG.md`. Library types live in the root `RxStateMachine` namespace,
@@ -54,13 +61,16 @@ one per file, in `src/RxStateMachine/`; tests mirror them in `tests/RxStateMachi
   `TransitionKind.cs`, internal registration types), `PublicAPI.Unshipped.txt`, `CHANGELOG.md`;
   `tests/RxStateMachine.Tests/StateMachineFixture.cs`, `StateConfigurationFixture.cs`.
 - Validation: `dotnet test RxStateMachine.slnx --filter "FullyQualifiedName~StateMachineFixture|FullyQualifiedName~StateConfigurationFixture"`
-- Progress: 0/4 complete
+- Progress: 4/4 complete
 - Notes: `TransitionKind` gains only `Transitioned` here; each later stage adds the members it needs.
+  A2's "creating runs no entry action" can only be tested once entry actions exist, so it moved to 3.1.
+  All 26 tests started red (25 on the stubs' `NotImplementedException`, the null initial-state check on
+  the wrong exception) and are green on both targets.
 
-- [ ] 1.1 **Tests (red)** — construction (initial state, no side effects, null state), `State`, `Configure` (null, configuring a state twice adds to it), `Fire` on a permit (source, destination, trigger, kind, null payload, empty failed guards), equality with enum, string, integer, record and class states, an unconfigured state and an unregistered trigger (message names the state and trigger and says how to permit it), configuration errors at the call that made them, configuration after the first `Fire`
-- [ ] 1.2 **Green** — the public types and members above, with their XML documentation (equality and mutation warnings on the type, per A4), and the internal registration store
-- [ ] 1.3 Public API file and `CHANGELOG.md` updated
-- [ ] 1.4 Run the targeted tests and format the changed files
+- [x] 1.1 **Tests (red)** — construction (initial state, no side effects, null state), `State`, `Configure` (null, configuring a state twice adds to it), `Fire` on a permit (source, destination, trigger, kind, null payload, empty failed guards), equality with enum, string, integer, record and class states, an unconfigured state and an unregistered trigger (message names the state and trigger and says how to permit it), configuration errors at the call that made them, configuration after the first `Fire`
+- [x] 1.2 **Green** — the public types and members above, with their XML documentation (equality and mutation warnings on the type, per A4), and the internal registration store
+- [x] 1.3 Public API file and `CHANGELOG.md` updated
+- [x] 1.4 Run the targeted tests and format the changed files
 
 ## Stage 2 — Guards, descriptions, blocked results and the fallback
 
@@ -89,7 +99,7 @@ one per file, in `src/RxStateMachine/`; tests mirror them in `tests/RxStateMachi
 - Validation: as Stage 1.
 - Progress: 0/4 complete
 
-- [ ] 3.1 **Tests (red)** — `OnEntry`, `OnExit`, `OnEntryFrom`, each with and without the `Transition` argument (which carries an empty failed-guard list); the transition action on `Permit` and `PermitIf`; the full order (exit, transition action, commit, entry, trigger-specific entry), several of one kind in registration order; an exit or transition action that throws leaves the source and skips the rest; an entry action that throws keeps the destination and skips the rest; nothing that ran is undone; null actions
+- [ ] 3.1 **Tests (red)** — creating a machine runs no entry action of its initial state; `OnEntry`, `OnExit`, `OnEntryFrom`, each with and without the `Transition` argument (which carries an empty failed-guard list); the transition action on `Permit` and `PermitIf`; the full order (exit, transition action, commit, entry, trigger-specific entry), several of one kind in registration order; an exit or transition action that throws leaves the source and skips the rest; an entry action that throws keeps the destination and skips the rest; nothing that ran is undone; null actions
 - [ ] 3.2 **Green** — the action overloads and the ordered firing pipeline around the commit
 - [ ] 3.3 Public API file and `CHANGELOG.md` updated
 - [ ] 3.4 Run the targeted tests and format the changed files

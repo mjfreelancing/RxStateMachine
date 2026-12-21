@@ -24,6 +24,7 @@ rule document is not agreed: ask before adopting one.
 - Test methods: `Should_` plus sentence-style underscores, stating the outcome and scenario; never a PRD, ADR, requirement ID or stage. Keep `[Fact]` / `[Theory]`.
 - Order tests as the implementation's logic: guard clauses first, then branches in the order they appear.
 - Separate arrange, act and assert with blank lines; never label them. A comment says why the test exists.
+- A blank line separates an assertion from any non-assertion line. Single-line assertions may sit together; a multi-line assertion gets a blank line on each side where it has a neighbour.
 - One behaviour per test; no conditionals; the same behaviour over many inputs is a `[Theory]`, never a loop.
 - Pass `TestContext.Current.CancellationToken` to every awaited call that accepts a token.
 - Deterministic and parallel-safe: timed behaviour on a `TestScheduler`; no `Thread.Sleep`/`Task.Delay` to wait; no shared mutable or static state; no real network or file system; seeded randomness.
@@ -34,6 +35,7 @@ rule document is not agreed: ask before adopting one.
 - Fixture member order follows production order: nested test classes first; then shared constants and fields, constructor and disposal (kept together); private helpers last.
 - Extend a shared helper on the third repetition; a little duplication that keeps a test readable is fine.
 - Shouldly: `ignoreOrder: true` when collection order isn't the behaviour; assert throws through a lambda and `ShouldThrow<T>()`; assert the count before `ShouldAllBe`.
+- Assert a deterministic exception message whole with `ShouldBe`, never in `ShouldContain` fragments; keep the BCL's suffix (` (Parameter 'name')`). Fragments only for a message with a part the test does not control, and say which part.
 - No coverage floor; read coverage for the code you touched and cover every behaviour and decision branch, error paths included. Coverage is Microsoft.CodeCoverage plus ReportGenerator through `coverage.ps1` at the repository root; never add Coverlet. Mutation testing is not used. `[ExcludeFromCodeCoverage]` only with a `Justification`, for code unreachable by design.
 - Tests come first: a test for new or changed behaviour is run before the code and fails for the expected reason; a bug fix starts with a test that fails for the reason the bug exists; a test filling a coverage gap starts green. Say which tests started red and which green.
 - A flaky test is a bug: fix it before other work. Never retry, skip or delete it to get a green run.

@@ -42,6 +42,7 @@ path must be allocation-free and how that is tested. How CI shows coverage is in
 | 25  | [A concurrency guarantee ships with a stress test](#25-a-concurrency-guarantee-ships-with-a-stress-test) | `[review]` |
 | 26  | [Benchmarks compare before and after, locally](#26-benchmarks-compare-before-and-after-locally) | `[review]`   |
 | 27  | [Samples run as smoke checks, never as the only test](#27-samples-run-as-smoke-checks-never-as-the-only-test) | build; `[review]` |
+| 28  | [Assert the whole exception message](#28-assert-the-whole-exception-message)          | `[review]`                   |
 
 ## Stack and layout
 
@@ -140,6 +141,10 @@ the order they appear.
 The three phases are separated by blank lines and never labelled with `// Arrange`, `// Act`,
 `// Assert`. A comment in a test explains why the test exists. A test that needs the labels to be
 readable is too long: extract a helper or split it.
+
+A blank line separates an assertion from any line that is not an assertion, wherever it appears in the
+test. Consecutive single-line assertions may sit together; an assertion that spans lines is separated
+from its neighbours by a blank line.
 
 ### 10. One behaviour per test; theories for input sets
 
@@ -319,3 +324,23 @@ there is no rule that every use case gets one.
 Once the API exists, every code example in a README (the repository's or the package's) is taken from
 a sample, so a README never shows code that does not compile and run. Until then, examples are marked
 as illustrative.
+
+## Assertions
+
+### 28. Assert the whole exception message
+
+When an exception's message is deterministic, the test asserts the whole message with `ShouldBe`, never
+fragments of it with `ShouldContain`:
+
+```csharp
+exception.Message.ShouldBe(
+    "State 'Off' cannot be configured: configuration closed when the first trigger was fired. " +
+    "Configure every state before firing.");
+```
+
+A message the BCL completes keeps its suffix, such as ` (Parameter 'destinationState')` on an
+`ArgumentException`. Only a message with a part the test does not control is asserted in fragments, and
+the test says which part that is.
+
+**Why.** The test shows the reader exactly what a consumer will see, and it fails when any part of the
+message changes, not only the words it happened to pick out.

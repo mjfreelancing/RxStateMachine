@@ -1,0 +1,262 @@
+using Shouldly;
+
+namespace RxStateMachine.Tests;
+
+public class StateMachineFixture
+{
+    public class Constructor : StateMachineFixture
+    {
+        [Fact]
+        public void Should_Throw_When_Initial_State_Is_Null()
+        {
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var create = () => new StateMachine<string, string>(null);
+#pragma warning restore CS8625
+
+            create.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("initialState");
+        }
+
+        [Theory]
+        [InlineData(LightState.Off)]
+        [InlineData(LightState.On)]
+        [InlineData(LightState.Broken)]
+        public void Should_Start_In_The_Initial_State(LightState initialState)
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(initialState);
+
+            machine.State.ShouldBe(initialState);
+        }
+    }
+
+    public class Configure : StateMachineFixture
+    {
+        [Fact]
+        public void Should_Throw_When_State_Is_Null()
+        {
+            var machine = new StateMachine<string, string>("off");
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var configure = () => machine.Configure(null);
+#pragma warning restore CS8625
+
+            configure.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("state");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Configuration_Is_Closed()
+        {
+            var machine = CreateSwitchableLight();
+            machine.Fire(LightTrigger.SwitchOn);
+
+            var configure = () => machine.Configure(LightState.Broken);
+
+            configure.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+                "State 'Broken' cannot be configured: configuration closed when the first trigger was fired. " +
+                "Configure every state before firing.");
+        }
+
+        [Fact]
+        public void Should_Add_To_The_Existing_Configuration_When_A_State_Is_Configured_Again()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On);
+
+            // Configures the same state a second time, not as one chain: the second call is the behaviour under test.
+            machine.Configure(LightState.Off).Permit(LightTrigger.Break, LightState.Broken);
+
+            var transition = machine.Fire(LightTrigger.Break);
+
+            transition.Destination.ShouldBe(LightState.Broken);
+        }
+
+        [Fact]
+        public void Should_Keep_Earlier_Registrations_When_A_State_Is_Configured_Again()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On);
+
+            // Configures the same state a second time, not as one chain: the second call is the behaviour under test.
+            machine.Configure(LightState.Off).Permit(LightTrigger.Break, LightState.Broken);
+
+            var transition = machine.Fire(LightTrigger.SwitchOn);
+
+            transition.Destination.ShouldBe(LightState.On);
+        }
+    }
+
+    public class Fire : StateMachineFixture
+    {
+        [Fact]
+        public void Should_Throw_When_Trigger_Is_Null()
+        {
+            var machine = new StateMachine<string, string>("off");
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var fire = () => machine.Fire(null);
+#pragma warning restore CS8625
+
+            fire.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("trigger");
+        }
+
+        [Fact]
+        public void Should_Throw_When_The_State_Has_No_Configuration()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Broken);
+
+            var fire = () => machine.Fire(LightTrigger.SwitchOn);
+
+            fire.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+                "Trigger 'SwitchOn' is not handled in state 'Broken': the state has no registration for it. " +
+                "Permit it with Configure(Broken).Permit(SwitchOn, destination), or another registration for the trigger.");
+        }
+
+        [Fact]
+        public void Should_Throw_When_The_Trigger_Is_Not_Registered_In_The_State()
+        {
+            var machine = CreateSwitchableLight();
+
+            var fire = () => machine.Fire(LightTrigger.SwitchOff);
+
+            fire.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+                "Trigger 'SwitchOff' is not handled in state 'Off': the state has no registration for it. " +
+                "Permit it with Configure(Off).Permit(SwitchOff, destination), or another registration for the trigger.");
+        }
+
+        [Fact]
+        public void Should_Leave_The_State_Unchanged_When_The_Trigger_Is_Unhandled()
+        {
+            var machine = CreateSwitchableLight();
+
+            Should.Throw<InvalidOperationException>(() => machine.Fire(LightTrigger.SwitchOff));
+
+            machine.State.ShouldBe(LightState.Off);
+        }
+
+        [Fact]
+        public void Should_Move_To_The_Destination_When_The_Trigger_Is_Permitted()
+        {
+            var machine = CreateSwitchableLight();
+
+            machine.Fire(LightTrigger.SwitchOn);
+
+            machine.State.ShouldBe(LightState.On);
+        }
+
+        [Fact]
+        public void Should_Describe_The_Transition_When_The_Trigger_Is_Permitted()
+        {
+            var machine = CreateSwitchableLight();
+
+            var transition = machine.Fire(LightTrigger.SwitchOn);
+
+            transition.Source.ShouldBe(LightState.Off);
+            transition.Destination.ShouldBe(LightState.On);
+            transition.Trigger.ShouldBe(LightTrigger.SwitchOn);
+            transition.Kind.ShouldBe(TransitionKind.Transitioned);
+            transition.Payload.ShouldBeNull();
+            transition.FailedGuards.ShouldBeEmpty();
+        }
+
+        [Fact]
+        public void Should_Move_To_A_State_That_Has_No_Configuration()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).Permit(LightTrigger.Break, LightState.Broken);
+
+            machine.Fire(LightTrigger.Break);
+
+            machine.State.ShouldBe(LightState.Broken);
+        }
+
+        [Fact]
+        public void Should_Fire_Again_From_The_New_State()
+        {
+            var machine = CreateSwitchableLight();
+            machine.Fire(LightTrigger.SwitchOn);
+
+            var transition = machine.Fire(LightTrigger.SwitchOff);
+
+            transition.Source.ShouldBe(LightState.On);
+            machine.State.ShouldBe(LightState.Off);
+        }
+    }
+
+    public class Equality : StateMachineFixture
+    {
+        private sealed record Step(string Name);
+
+        private sealed class Room
+        {
+        }
+
+        [Fact]
+        public void Should_Transition_Between_String_States_On_String_Triggers()
+        {
+            var machine = new StateMachine<string, string>("off");
+            machine.Configure("off").Permit("switch on", "on");
+
+            machine.Fire("switch on");
+
+            machine.State.ShouldBe("on");
+        }
+
+        [Fact]
+        public void Should_Transition_Between_Integer_States_On_Integer_Triggers()
+        {
+            var machine = new StateMachine<int, int>(1);
+            machine.Configure(1).Permit(10, 2);
+
+            machine.Fire(10);
+
+            machine.State.ShouldBe(2);
+        }
+
+        [Fact]
+        public void Should_Treat_Equal_Records_As_The_Same_State()
+        {
+            var machine = new StateMachine<Step, string>(new Step("details"));
+            machine.Configure(new Step("details")).Permit("next", new Step("payment"));
+
+            var transition = machine.Fire("next");
+
+            transition.Destination.ShouldBe(new Step("payment"));
+        }
+
+        [Fact]
+        public void Should_Treat_Distinct_Class_Instances_As_Different_States()
+        {
+            var hall = new Room();
+            var kitchen = new Room();
+            var machine = new StateMachine<Room, string>(hall);
+            machine.Configure(new Room()).Permit("walk", kitchen);
+
+            var fire = () => machine.Fire("walk");
+
+            fire.ShouldThrow<InvalidOperationException>();
+        }
+
+        [Fact]
+        public void Should_Find_A_Class_State_By_Its_Instance()
+        {
+            var hall = new Room();
+            var kitchen = new Room();
+            var machine = new StateMachine<Room, string>(hall);
+            machine.Configure(hall).Permit("walk", kitchen);
+
+            machine.Fire("walk");
+
+            machine.State.ShouldBeSameAs(kitchen);
+        }
+    }
+
+    private static StateMachine<LightState, LightTrigger> CreateSwitchableLight()
+    {
+        var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+        machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On);
+        machine.Configure(LightState.On).Permit(LightTrigger.SwitchOff, LightState.Off);
+        return machine;
+    }
+}
