@@ -22,13 +22,13 @@
 | [Observable model](#observable-model)                       | streams, input modes     | ADR (hybrid architecture); PRDs; explanation    | unsettled  |
 | [Design rationale](#design-rationale)                       | hybrid vs `Scan`, ideas  | ADR (hybrid architecture); explanation          | unsettled  |
 | [Use cases](#use-cases)                                     | UC-1–UC-10               | PRD sample requirements; samples                | unsettled  |
-| [Glossary](#glossary)                                       | terms                    | PRD Terms sections                              | unsettled  |
+| [Glossary](#glossary)                                       | terms                    | PRD Terms sections                              | partly settled  |
 | [References](#references)                                   | links                    | README or explanation                           | unsettled  |
-| [Design decisions](#design-decisions)                       | DD-01–DD-22              | ADRs and PRD requirements                       | unsettled  |
+| [Design decisions](#design-decisions)                       | DD-01–DD-22              | ADRs and PRD requirements                       | partly settled  |
 | [Engineering standards](#engineering-standards)             | ES-1–ES-12               | `docs/standards/`; ADRs                         | partly settled  |
 | [Candidate test and style conventions](#candidate-test-and-style-conventions) | test, style | `docs/standards/`                    | mostly settled  |
 | [Roadmap](#roadmap)                                         | order, risks, done       | PRD index order; risks into PRDs                | unsettled  |
-| [Feature briefs](#feature-briefs)                           | FND, CORE, OBS, INS, ASY, TES, HIE, PER, EXP, HRD | one PRD each, discovered in turn | FND settled (PRD-0001); the rest unsettled |
+| [Feature briefs](#feature-briefs)                           | FND, CORE, OBS, INS, ASY, TES, HIE, PER, EXP, HRD | one PRD each, discovered in turn | FND settled (PRD-0001); CORE settled (PRD-0002); the rest unsettled |
 | [API sketch](#api-sketch)                                   | shapes                   | PRD Public API sections                         | unsettled  |
 | [Diagram export examples](#diagram-export-examples)         | Mermaid, D2              | Export PRD; samples                             | unsettled  |
 | [Saga exploration](#saga-exploration)                       | open question            | ADR (scope) or dropped                          | unsettled  |
@@ -314,18 +314,18 @@ machine.Configure(ConnectionState.Retrying)
 _Likely home: the Terms section of the PRD that first uses each term._
 
 - **State machine (FSM):** a finite set of states, one current state, and guarded transitions between them caused by triggers.
-- **Trigger:** the input that may cause a transition (an _event_ in some libraries).
-- **Guard:** a predicate that must be true for a transition to be permitted.
+- **Trigger:** the input that may cause a transition (an _event_ in some libraries). — **settled:** PRD-0002 Terms
+- **Guard:** a predicate that must be true for a transition to be permitted. — **settled:** PRD-0002 Terms
 - **Observable (`IObservable<T>`):** a push-based, lazily composed stream of values.
 - **Hot vs cold:** a hot observable pushes regardless of subscribers and typically replays/loses values; a cold one produces a fresh sequence per subscriber.
 - **Hybrid:** a machine that is both a classic imperative FSM core and a native observable producer plus observable-input consumer.
-- **Reentry:** a transition that exits and re-enters the same state, re-running exit/entry actions.
-- **Internal transition:** a side-effect transition that does not change state and runs no exit/entry actions.
-- **Payload:** typed data carried by a trigger, available to guards and actions.
-- **Blocked vs fault:** _blocked_ — no guard permitted the trigger (an expected outcome); _fault_ — consumer code (guard, action) threw.
-- **Unhandled:** the current state has no registration for the trigger — distinct from blocked (DD-11).
-- **Otherwise:** an optional destination used when none of a trigger's guards pass (DD-06).
-- **Dynamic destination:** a destination chosen by a function at firing time.
+- **Reentry:** a transition that exits and re-enters the same state, re-running exit/entry actions. — **settled:** PRD-0002 Terms
+- **Internal transition:** a side-effect transition that does not change state and runs no exit/entry actions. — **settled:** PRD-0002 Terms
+- **Payload:** typed data carried by a trigger, available to guards and actions. — **settled:** PRD-0002 Terms
+- **Blocked vs fault:** _blocked_ — no guard permitted the trigger (an expected outcome); _fault_ — consumer code (guard, action) threw. — **settled:** PRD-0002 Terms
+- **Unhandled:** the current state has no registration for the trigger — distinct from blocked (DD-11). — **settled:** PRD-0002 Terms
+- **Otherwise:** an optional destination used when none of a trigger's guards pass (DD-06). — **settled:** PRD-0002 Terms ("fallback")
+- **Dynamic destination:** a destination chosen by a function at firing time. — **settled:** PRD-0002 (dynamic permit)
 - **Activation / deactivation:** consumer-invoked hooks for the state already occupied, without a transition; introduced with snapshot restore (DD-10).
 - **Error policy:** `Throw` or `Observe` (DD-13).
 - **Firing mode:** _immediate_ (single-threaded, reentrancy-protected) or _queued_ (safe for concurrent callers) (DD-04).
@@ -355,17 +355,17 @@ requirements in the PRD that owns the behaviour. Names such as `Transition` or `
 settled API._
 
 - **DD-01 Examples obey the rules they illustrate.** Samples use async entry actions for async side effects (never fire-and-forget), and timeouts are tied to a real state and cancelled when it is left.
-- **DD-02 Trigger input types.** Payload-free triggers can be pushed from any observable of triggers. Payload-carrying triggers use a documented wrapper pairing trigger and payload. Both paths feed the same engine and behave identically to `Fire`/`FireAsync`.
+- **DD-02 Trigger input types.** Payload-free triggers can be pushed from any observable of triggers. Payload-carrying triggers use a documented wrapper pairing trigger and payload. Both paths feed the same engine and behave identically to `Fire`/`FireAsync`. — **partly settled:** ADR-0006 (a payload-carrying trigger is declared once and fired through a typed descriptor, not a per-firing wrapper); observable input is still open
 - **DD-03 Phasing.** No milestones. Delivery order is the order of the feature briefs; a feature may rely only on earlier features. The only milestone is the final deliverable. _(Process — superseded in spirit by one-feature-at-a-time discovery; re-argue.)_
 - **DD-04 Firing modes.** **ADR?** Two modes only. _Immediate_ (default): single-threaded, reentrancy-protected. _Queued_: explicit opt-in, safe for concurrent `Fire` from many threads, triggers processed one at a time in arrival order, never enabled implicitly. No separate worker-thread "active" mode.
 - **DD-05 Single source of requirements.** A behaviour appearing in several places is defined once, in the owning brief or the DD list. _(Process; the PRD/ADR structure now does this.)_
-- **DD-06 Guards and `otherwise`.** Guards on one trigger are evaluated one at a time in registration order; the first that passes decides the destination. An optional `otherwise` destination applies when none pass. None pass and no `otherwise` → the trigger is _blocked_ (an outcome, not a fault). A guard that throws is a _fault_.
-- **DD-07 Atomicity.** **ADR?** A guard throws → nothing changes. An exit or transition action throws before the new position is committed → position unchanged. A later action throws → the new position stays. In every case the error policy handles the failure and all streams stay consistent with the actual position.
-- **DD-08 Order of operations and emission timing.** **ADR?** Guards first, before any action, each evaluation reported on the guard-result stream. If permitted: (1) exit actions; (2) transition action; (3) new position committed, state and transition notifications emitted; (4) general entry actions; (5) trigger-specific entry actions; (6) transition-completed notification.
-- **DD-09 Firing from inside an action.** In immediate mode a trigger fired from inside an action is queued behind the current firing and runs when it completes; its call returns a transition of kind `Queued`.
-- **DD-10 Disposal and lifecycle.** Disposing completes all streams, releases subscriptions and timers, and makes later `Fire` throw `ObjectDisposedException`; idempotent. No start/stop lifecycle: usable from construction; the only lifecycle operations are disposing an input subscription (stops that input only) and disposing the machine. Activation/deactivation hooks arrive with snapshot persistence (restore is the one moment the machine occupies a state without a transition), with hierarchy semantics defined there. Disposal does not run deactivation hooks.
-- **DD-11 What `Fire` returns, and how failures surface.** **ADR?** `Fire`/`FireAsync` return the resulting transition. Under default `Throw` an unhandled trigger throws; under `Observe`, `Fire` returns a transition whose kind says what happened. The set of kinds is closed, decided at specification; at least: occurred, reentrant, internal, unhandled, blocked, queued. _Unhandled_ = no registration; _blocked_ = registration exists, no guard permitted, no `otherwise`. Blocked is reported on the guard-result stream and in the returned transition, and throws only if the policy says so. A payload of the wrong type is a caller mistake, rejected with an exception naming expected and supplied types, under either policy.
-- **DD-12 What a transition and a state change carry.** Transition: source, destination, trigger, payload (if any), kind, when it occurred. State change: previous, current, when, whether reentry or internal. Times from the injected scheduler/clock (DD-22). Whether a duration is included: open.
+- **DD-06 Guards and `otherwise`.** Guards on one trigger are evaluated one at a time in registration order; the first that passes decides the destination. An optional `otherwise` destination applies when none pass. None pass and no `otherwise` → the trigger is _blocked_ (an outcome, not a fault). A guard that throws is a _fault_. — **settled:** PRD-0002 (the `otherwise` destination is an explicit fallback registration)
+- **DD-07 Atomicity.** **ADR?** A guard throws → nothing changes. An exit or transition action throws before the new position is committed → position unchanged. A later action throws → the new position stays. In every case the error policy handles the failure and all streams stay consistent with the actual position. — **settled:** ADR-0003
+- **DD-08 Order of operations and emission timing.** **ADR?** Guards first, before any action, each evaluation reported on the guard-result stream. If permitted: (1) exit actions; (2) transition action; (3) new position committed, state and transition notifications emitted; (4) general entry actions; (5) trigger-specific entry actions; (6) transition-completed notification. — **settled** for the order of operations: ADR-0003; the guard-result stream and notification timing are still open
+- **DD-09 Firing from inside an action.** In immediate mode a trigger fired from inside an action is queued behind the current firing and runs when it completes; its call returns a transition of kind `Queued`. — **settled:** ADR-0005
+- **DD-10 Disposal and lifecycle.** Disposing completes all streams, releases subscriptions and timers, and makes later `Fire` throw `ObjectDisposedException`; idempotent. No start/stop lifecycle: usable from construction; the only lifecycle operations are disposing an input subscription (stops that input only) and disposing the machine. Activation/deactivation hooks arrive with snapshot persistence (restore is the one moment the machine occupies a state without a transition), with hierarchy semantics defined there. Disposal does not run deactivation hooks. — **partly settled:** PRD-0002 (no start/stop lifecycle; creating a machine runs nothing; not disposable until something needs disposing); disposal and activation are still open
+- **DD-11 What `Fire` returns, and how failures surface.** **ADR?** `Fire`/`FireAsync` return the resulting transition. Under default `Throw` an unhandled trigger throws; under `Observe`, `Fire` returns a transition whose kind says what happened. The set of kinds is closed, decided at specification; at least: occurred, reentrant, internal, unhandled, blocked, queued. _Unhandled_ = no registration; _blocked_ = registration exists, no guard permitted, no `otherwise`. Blocked is reported on the guard-result stream and in the returned transition, and throws only if the policy says so. A payload of the wrong type is a caller mistake, rejected with an exception naming expected and supplied types, under either policy. — **partly settled:** ADR-0004 and PRD-0002 (kinds `Transitioned`, `Reentered`, `Internal`, `Blocked`, `Queued`; an unhandled trigger throws `InvalidOperationException`; a payload mismatch throws `ArgumentException`); `Observe`, `Unhandled` and `FireAsync` are still open
+- **DD-12 What a transition and a state change carry.** Transition: source, destination, trigger, payload (if any), kind, when it occurred. State change: previous, current, when, whether reentry or internal. Times from the injected scheduler/clock (DD-22). Whether a duration is included: open. — **partly settled:** PRD-0002 (a transition carries source, destination, trigger, kind, payload and failed guards, and no time yet); the state change, the time and a duration are still open
 - **DD-13 Error policies.** **ADR?** `Throw` (default): failure reaches the caller. `Observe`: failure published as a rich error (trigger, state, exception, policy). Failures from observable-input triggers have no caller and are always published on the errors stream. Configuration errors throw at configuration time and never appear on the errors stream. A handled failure never terminates the errors stream.
 - **DD-14 State authority with external storage.** **ADR?** With external storage the consumer's store is the single owner of current state; the machine keeps no copy. State is read before each decision and written as part of a transition; if the write fails, the transition is not published.
 - **DD-15 When permitted triggers re-emit.** On every state change, and whenever guard-dependent availability is re-evaluated after an internal or reentrant transition. The on-demand query always evaluates current guards. The stream re-emits on machine events only, not on changes to data a guard reads; a consumer whose guards depend on such data must re-query (or drive a re-emission) — documented, not solved in the core.
@@ -406,8 +406,8 @@ a candidate to argue, not a rule. Wording kept close to the original so the cand
 
 **ES-3 Type safety and fail-fast configuration**
 - ES-3.1 Nullable reference types enabled everywhere; `notnull` on public generics where appropriate; nullable warnings are errors. — **settled:** standards/csharp.md
-- ES-3.2 Invalid configuration fails fast at configuration time, naming the state and trigger and how to fix it.
-- ES-3.3 Every blocked transition is explainable ("why was this blocked?").
+- ES-3.2 Invalid configuration fails fast at configuration time, naming the state and trigger and how to fix it. — **settled:** PRD-0002
+- ES-3.3 Every blocked transition is explainable ("why was this blocked?"). — **settled:** PRD-0002 (a blocked result lists its failed guards)
 - _Constitution rationale:_ mistakes surface at compile time or startup, never as production incidents.
 
 **ES-4 Async, concurrency and determinism**
@@ -433,10 +433,10 @@ a candidate to argue, not a rule. Wording kept close to the original so the cand
 - _Constitution rationale:_ a state machine engine is a correctness product; reentrancy, concurrency and hierarchy bugs are cheap to prevent and expensive to diagnose downstream.
 
 **ES-6 Performance**
-- ES-6.1 A simple synchronous transition with no actions completes in microseconds and does not allocate in the steady state; unavoidable allocation justified by benchmark evidence. — **deferred:** whether any path must be allocation-free is left to the transition-engine PRD
+- ES-6.1 A simple synchronous transition with no actions completes in microseconds and does not allocate in the steady state; unavoidable allocation justified by benchmark evidence. — **dropped:** PRD-0002 (no allocation requirement; allocated bytes are recorded in an allocation history for reference)
 - ES-6.2 Configuration is one-time work, not repeated per transition; exposing the observable surface allocates nothing per subscription beyond what the subscription needs.
 - ES-6.3 A BenchmarkDotNet project, runnable locally. Latency judged by a before/after comparison on the same machine, not a stored baseline or CI threshold. A hot-path feature (one touching the transition engine, guard evaluation or the observable surface) records that comparison (others state "no hot-path impact"); an unexplained regression is justified or reworked before merge. — **settled:** standards/testing.md rule 26 (project arrives with the first hot-path PRD; local before/after, no baseline or CI threshold); "no hot-path impact" statements and the regression rule are not agreed
-- ES-6.4 Zero-allocation enforced on every change by a deterministic test on every target runtime whose BCL exposes per-thread allocation measurement; otherwise the limitation is stated. Optimisations that reduce clarity justified by benchmarks. — **deferred:** to the transition-engine PRD
+- ES-6.4 Zero-allocation enforced on every change by a deterministic test on every target runtime whose BCL exposes per-thread allocation measurement; otherwise the limitation is stated. Optimisations that reduce clarity justified by benchmarks. — **dropped:** PRD-0002 (no allocation test)
 - _Constitution rationale:_ the machine is embedded in UI handlers, message pumps and processing loops, where avoidable allocation and per-transition setup show up as throughput loss and GC pressure.
 
 **ES-7 Code quality and maintainability**
@@ -564,69 +564,10 @@ original wording; `MUST` here is the old planning's, not an agreed requirement. 
 Every item is settled by PRD-0001 or by the rule documents and ADR-0001 it cites. The brief as captured
 is in git history: `git show e2e6c20:docs/planning-capture.md`.
 
-### 02 — Core transitions (`CORE`)
+### 02 — Core transitions (`CORE`) — **settled:** PRD-0002
 
-**Builds on:** 01. The synchronous heart: a generic, type-safe machine whose states and triggers can be
-any .NET type, configured fluently — states, permitted triggers, optional guards with descriptions,
-entry/exit/transition actions, internal and reentrant transitions, typed payloads — driven by `Fire`,
-which returns the resulting transition. Configuration mistakes fail fast. Synchronous only; immediate
-firing mode only.
-
-_Definition_
-- **CORE-01** Generic over a state type and a trigger type, each any .NET type (enum, record, string, integer, class), with non-null constraints where appropriate.
-- **CORE-02** Created with an initial state; a missing initial state is a configuration error.
-- **CORE-03** A fluent API configures each state independently.
-
-_Transitions_
-- **CORE-04** A state can permit a trigger, moving to a specified destination.
-- **CORE-05** A permit can carry a guard and an optional human-readable description.
-- **CORE-06** Multiple guarded permits for one trigger evaluated one at a time in registration order; first passing guard decides; optional `otherwise` (DD-06).
-- **CORE-07** A destination selectable dynamically at firing time.
-- **CORE-08** An internal transition runs its action without leaving the state or running exit/entry actions.
-- **CORE-09** A reentrant transition runs exit then entry actions for the same state.
-
-_Actions_
-- **CORE-10** Entry actions, exit actions, and trigger-specific entry actions.
-- **CORE-11** Transition-level actions and transition-completed callbacks.
-- **CORE-12** Whether the initial state's entry actions run on creation decided explicitly, documented, identical however constructed. No start/stop lifecycle or activation hooks here (activation arrives with snapshot restore, DD-10).
-- **CORE-13** Actions and notifications run in DD-08 order.
-
-_Payloads and results_
-- **CORE-14** A trigger can carry a typed payload available to guards and actions without casting; wrong type rejected with an exception naming expected and supplied types (DD-11).
-- **CORE-15** `Fire` returns the resulting transition (source, destination, trigger, payload, kind, time) per DD-11/DD-12.
-
-_Validation and semantics_
-- **CORE-16** Configuration errors — unknown destination, duplicate registration for the same state and trigger, a guard without a destination, missing initial state — fail fast naming state and trigger.
-- **CORE-17** Configuration closed after the first trigger is fired.
-- **CORE-18** An unhandled trigger under default `Throw` throws a message naming current state and trigger.
-- **CORE-19** A trigger fired from inside an action is queued behind the current firing (DD-09).
-- **CORE-20** A guard or action failure leaves the machine consistent (DD-07).
-- **CORE-21** Immediate mode single-threaded and reentrancy-protected.
-- **CORE-22** No static mutable state; no dependence on ambient time or culture.
-
-_Edge cases_
-- **CORE-E1** A terminal state accepts no trigger without error handling.
-- **CORE-E2** Unhandled (no registration) distinct from blocked by guards.
-- **CORE-E3** A guard that always fails vs a guard that throws (blocked vs fault).
-- **CORE-E4** Two permits for the same trigger with identical guards are a duplicate registration.
-- **CORE-E5** A dynamic destination returning an unconfigured state fails clearly at firing time.
-- **CORE-E6** Null triggers, states and payloads rejected or defined explicitly.
-- **CORE-E7** State types with custom equality behave consistently; mutable state objects documented as unsafe.
-- **CORE-E8** A permit whose destination is its own source: reentry or error, stated explicitly.
-- **CORE-E9** Exit, entry and guard code that fires a trigger.
-- **CORE-E10** An action throwing after commit keeps the new position (DD-07).
-- **CORE-E11** Firing from a subscriber callback while a transition is in progress.
-- **CORE-E12** Very long trigger chains started from actions don't overflow the stack.
-
-_Use cases:_ UC-1, UC-5, UC-7, UC-10. _DDs:_ DD-06–DD-12.
-
-_Open questions:_ permit to the same state — reentry or configuration error? The final closed set of
-transition kinds (DD-11). Shape of the payload-carrying trigger wrapper (DD-02). Whether the initial
-state's entry actions run on construction (proposed: no — construction has no side effects; a consumer
-fires an explicit trigger, or activates once snapshot persistence provides activation).
-
-_Out of scope:_ async (05), observable streams and input (03), introspection (04), hierarchy (07),
-timers (06), queued mode (10).
+Every item is settled by PRD-0002 and ADR-0002 to ADR-0006, or deferred by PRD-0002 to the later
+feature it names. The brief as captured is in git history: `git show 15d3c69:docs/design-backlog.md`.
 
 ### 03 — Observable surface and trigger input (`OBS`)
 
@@ -1074,5 +1015,5 @@ Things noticed while capturing that discovery should resolve. Not decisions.
 4. **Objectives and gates were never agreed.** O3 (80% coverage, 100% XML docs), O4 (zero allocation), O6 (stress-test shape), the coverage floor (FND-16), per-change allocation test (FND-17) and the `net48` test leg (FND-15) are exactly the kind of gates the maintainer wants argued rather than assumed.
 5. **`net11.0`.** Planned as a target served by a preview SDK at the time of writing (2026); check its status when Foundations is discovered. — **settled:** ADR-0001
 6. **The README badges** asserted target frameworks and Rx 6.x before either was agreed; the new README drops them until they are. — **settled:** PRD-0001 (CI, NuGet and license badges only)
-7. **Lifecycle extension callbacks** (entering/entered, firing/fired, guard/action exception hooks) were listed among adopted ideas but appear in no feature brief — either an omission or covered by the observable streams. Decide when the observable surface is discovered.
+7. **Lifecycle extension callbacks** (entering/entered, firing/fired, guard/action exception hooks) were listed among adopted ideas but appear in no feature brief — either an omission or covered by the observable streams. Decide when the observable surface is discovered. — **partly settled:** PRD-0002 defers machine-level transition callbacks to the observable surface, as streams; the other hooks are still open
 8. **Package name.** `RxStateMachine` as the NuGet ID was assumed throughout; check availability on nuget.org before it is relied on. — **settled:** PRD-0001 (the ID was free on 2026-12-09)

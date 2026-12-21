@@ -91,6 +91,21 @@ _Generated from the ADR front matter by `.github/scripts/docs-check/docs-check.p
 
 ## By area
 
+### Core
+
+| ADR                                                                        | Title                                                                                   | Status   |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | -------- |
+| [ADR-0003](ADR-0003-transitions-run-in-a-fixed-order-around-the-commit.md) | Transitions run in a fixed order around the commit, and a fault keeps the state reached | proposed |
+| [ADR-0004](ADR-0004-blocked-is-a-result-unhandled-and-faults-throw.md)     | A blocked trigger is a result; an unhandled trigger and a fault throw                   | proposed |
+| [ADR-0005](ADR-0005-triggers-run-to-completion.md)                         | Triggers run to completion, one at a time                                               | proposed |
+
+### API
+
+| ADR                                                              | Title                                                                               | Status   |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------- | -------- |
+| [ADR-0002](ADR-0002-a-machine-is-configured-on-itself.md)        | A machine is configured on itself and its configuration closes at the first trigger | proposed |
+| [ADR-0006](ADR-0006-a-triggers-payload-type-is-declared-once.md) | A trigger's payload type is declared once                                           | proposed |
+
 ### Build
 
 | ADR                                                         | Title                                 | Status   |
@@ -99,12 +114,22 @@ _Generated from the ADR front matter by `.github/scripts/docs-check/docs-check.p
 
 ## By status
 
+### Proposed (5)
+
+- [ADR-0002](ADR-0002-a-machine-is-configured-on-itself.md) — A machine is configured on itself and its configuration closes at the first trigger
+- [ADR-0003](ADR-0003-transitions-run-in-a-fixed-order-around-the-commit.md) — Transitions run in a fixed order around the commit, and a fault keeps the state reached
+- [ADR-0004](ADR-0004-blocked-is-a-result-unhandled-and-faults-throw.md) — A blocked trigger is a result; an unhandled trigger and a fault throw
+- [ADR-0005](ADR-0005-triggers-run-to-completion.md) — Triggers run to completion, one at a time
+- [ADR-0006](ADR-0006-a-triggers-payload-type-is-declared-once.md) — A trigger's payload type is declared once
+
 ### Accepted (1)
 
 - [ADR-0001](ADR-0001-the-library-targets-net10-and-above.md) — The library targets net10.0 and above
 
 ## By PRD
 
-No ADR names a related PRD yet.
+| PRD      | ADRs                                                                                                                                                                                                                                                                                                                                |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PRD-0002 | [ADR-0002](ADR-0002-a-machine-is-configured-on-itself.md), [ADR-0003](ADR-0003-transitions-run-in-a-fixed-order-around-the-commit.md), [ADR-0004](ADR-0004-blocked-is-a-result-unhandled-and-faults-throw.md), [ADR-0005](ADR-0005-triggers-run-to-completion.md), [ADR-0006](ADR-0006-a-triggers-payload-type-is-declared-once.md) |
 
 <!-- END GENERATED INDEX -->
