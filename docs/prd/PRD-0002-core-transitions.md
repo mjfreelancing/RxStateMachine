@@ -1,6 +1,6 @@
 # Core Transitions PRD
 
-**Status:** Planned
+**Status:** In Progress
 **Priority:** High
 **Last Updated:** 2026-12-21
 <!-- **Amended:** <yyyy-mm-dd> — <count> amendments, see [Amendments](#amendments). Uncomment only once the document is Complete and a later change has overtaken it. -->

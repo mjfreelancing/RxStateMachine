@@ -26,7 +26,7 @@ Status legend:
 | ID | Feature | Status | Priority | Last Updated | Document | Summary |
 | -- | ------- | ------ | -------- | ------------ | -------- | ------- |
 | PRD-0001 | Project foundations | Complete | High | 2026-12-11 | [PRD-0001](PRD-0001-project-foundations.md) | The library and test projects with no API yet, the build and coverage scripts, the CI workflow on Ubuntu and Windows, the `RxStateMachine` package setup, `CHANGELOG.md`, `SECURITY.md` and the `main` ruleset: every agreed gate checked by tools from the first change |
-| PRD-0002 | Core transitions | Planned | High | 2026-12-21 | [PRD-0002](PRD-0002-core-transitions.md) | The synchronous transition engine and first public API: `StateMachine<TState, TTrigger>` configured per state with guarded, dynamic, internal and reentrant transitions, actions and typed payloads, driven by `Fire`, which returns a `Transition`; with benchmarks and an allocation history, three samples and an explanation page |
+| PRD-0002 | Core transitions | In Progress | High | 2026-12-21 | [PRD-0002](PRD-0002-core-transitions.md) | The synchronous transition engine and first public API: `StateMachine<TState, TTrigger>` configured per state with guarded, dynamic, internal and reentrant transitions, actions and typed payloads, driven by `Fire`, which returns a `Transition`; with benchmarks and an allocation history, three samples and an explanation page |
 
 ## Notes
 
