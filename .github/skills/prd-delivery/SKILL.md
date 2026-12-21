@@ -55,7 +55,10 @@ skill.
 4. Do the start-of-work bookkeeping: set the PRD `Status` to `In Progress`, update `Last Updated`, and update the matching `docs/prd/README.md` row (`Status`, `Last Updated`) plus the index-update date.
 5. Add a **Try-it checkpoints** table near the top of the plan: which stage first produces something the human can exercise by hand (a sample, a scratch console app, a test they can step through), and what they can try after each later stage. A human should never have to guess when something is ready to try.
 6. Present the plan and **stop.** Wait for the plan to be approved. If the human changes it, edit the TASKS file in place; do not create another.
-7. **Once approved, the plan reaches `main` first.** Offer a commit message for the approved plan and the start-of-work bookkeeping. The human commits them and merges them into `main` through a pull request, as every change to `main` is ([workflow.md](../../../docs/standards/workflow.md) rule 1), then starts the delivery branch from `main`. Do not begin Stage 1 until the human confirms the plan is in `main`.
+7. **Once approved, the plan reaches `main` first.** Offer a commit message for the approved plan and the start-of-work bookkeeping. The human commits them and merges them into `main` through a pull request, as every change to `main` is ([workflow.md](../../../docs/standards/workflow.md) rule 1), then starts the delivery branch from `main`. Do not begin Stage 1 until the human confirms the plan is in `main`. In the same reply:
+   - tell the human that now is the time to open the pull request, and why: the plan is deleted when the PRD closes, so merging it now is what keeps the approved plan in `main`'s history;
+   - offer the pull request's title and description. The pull request is squash-merged, so the title is the commit summary and the description its body, both following [workflow.md](../../../docs/standards/workflow.md) rule 2. The description covers everything on the branch that `main` lacks, such as the PRD and its ADRs when they are not yet in `main`;
+   - say that after the squash merge the delivery branch is a new branch from `main`, not the planning branch reused, because the planning branch's history no longer matches `main`.
 
 ### 2. Implement one stage
 
@@ -103,4 +106,4 @@ After final approval:
 5. **Flip the ADRs this PRD raised to `accepted`.** Every ADR named in the PRD's decisions table, and any raised during delivery, moves from `proposed` to `accepted`; one whose work was abandoned moves to `rejected` instead. Run `docs-check` with `-Update` and then without, because the status change alters the index.
 6. **Offer the README update.** If the delivered feature changes what the root `README.md` can truthfully say (status, capabilities, the quick look, how to build), propose the change.
 7. Delete `docs/prd/TASKS-PRD-NNNN.md`. It is already in `main`'s history from planning, so state in the summary that its removal is staged with the rest of the close.
-8. Summarize the whole delivery, offer a final commit message and the squash commit message for the delivery pull request (it follows [workflow.md](../../../docs/standards/workflow.md) rule 2), and **stop** for final review.
+8. Summarize the whole delivery, offer a final commit message and the delivery pull request's title and description, which become its squash commit's summary and body (they follow [workflow.md](../../../docs/standards/workflow.md) rule 2), tell the human the pull request can be opened once they have reviewed the close, and **stop** for final review.
