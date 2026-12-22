@@ -10,9 +10,15 @@ internal sealed class TriggerRegistration<TState, TTrigger>
     where TTrigger : notnull
 {
     /// <summary>
-    /// Gets the state the machine moves to.
+    /// Gets the function that receives the source and returns the state the machine moves to.
     /// </summary>
-    public TState Destination { get; }
+    public Func<TState, TState> SelectDestination { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether the registration handles the trigger without leaving the state, so no
+    /// exit or entry action runs.
+    /// </summary>
+    public bool IsInternal { get; }
 
     /// <summary>
     /// Gets the guard the registration must pass to apply, or <see langword="null" /> when it is unguarded.
@@ -20,20 +26,23 @@ internal sealed class TriggerRegistration<TState, TTrigger>
     public TransitionGuard? Guard { get; }
 
     /// <summary>
-    /// Gets the action run between the source's exit actions and the commit, or <see langword="null" /> when
-    /// there is none.
+    /// Gets the action run between the source's exit actions and the commit, or for an internal registration the
+    /// action run in place of a transition; <see langword="null" /> when there is none.
     /// </summary>
     public Action<Transition<TState, TTrigger>>? TransitionAction { get; }
 
     /// <summary>
-    /// Creates a registration that moves the machine to a fixed state.
+    /// Creates a registration.
     /// </summary>
-    /// <param name="destination">The state the machine moves to.</param>
+    /// <param name="selectDestination">The function that receives the source and returns the destination.</param>
+    /// <param name="isInternal">Whether the registration handles the trigger without leaving the state.</param>
     /// <param name="guard">The guard the registration must pass, or <see langword="null" /> for none.</param>
-    /// <param name="transitionAction">The transition action, or <see langword="null" /> for none.</param>
-    public TriggerRegistration(TState destination, TransitionGuard? guard, Action<Transition<TState, TTrigger>>? transitionAction)
+    /// <param name="transitionAction">The action, or <see langword="null" /> for none.</param>
+    public TriggerRegistration(Func<TState, TState> selectDestination, bool isInternal, TransitionGuard? guard,
+        Action<Transition<TState, TTrigger>>? transitionAction)
     {
-        Destination = destination;
+        SelectDestination = selectDestination;
+        IsInternal = isInternal;
         Guard = guard;
         TransitionAction = transitionAction;
     }

@@ -34,5 +34,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   entry actions and then its entry actions for that trigger, each kind in registration order. An action
   that throws propagates unchanged and skips the rest: before the commit the state is unchanged, after it
   the machine stays in the destination. Creating a machine runs no entry action.
+- `PermitReentry` and `PermitReentryIf`, which leave a state and enter it again: the exit and entry actions
+  run, and the result's kind is `TransitionKind.Reentered`.
+- `InternalTransition` and `InternalTransitionIf`, which handle a trigger without leaving the state: only
+  the registration's own action runs, if it has one, and the result's kind is `TransitionKind.Internal`.
+  With no action, the trigger is accepted and ignored.
+- `PermitDynamic` and `PermitDynamicIf`, which move the machine to the state a function selects when the
+  trigger is fired. The function is called after the guards and before any action; when it selects the
+  current state, the machine re-enters it. An exception it throws propagates and leaves the state
+  unchanged.
+- Guarded registrations of every kind share one guard list per trigger, evaluated in registration order.
 
 [Unreleased]: https://github.com/mjfreelancing/RxStateMachine/commits/main/

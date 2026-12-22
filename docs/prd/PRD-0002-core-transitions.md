@@ -91,7 +91,7 @@ recorded in the public API files and XML documentation.
 
 - **D1.** A state can have entry actions, exit actions and trigger-specific entry actions (`OnEntryFrom`). Each action has an overload with no arguments and one receiving the `Transition` in progress (source, destination, trigger and kind; an empty failed-guard list). Actions registered for a typed trigger descriptor receive the payload typed.
 - **D2.** A permit (fixed or dynamic) may carry one optional transition action.
-- **D3.** Guards are evaluated before any action runs. When a trigger is permitted, the machine runs, in order: (1) the source's exit actions; (2) the transition action; (3) the commit; (4) the destination's general entry actions; (5) its trigger-specific entry actions for this trigger. Several actions of one kind run in registration order.
+- **D3.** Guards are evaluated before any action runs. A dynamic-destination function is then called once, only for the registration that applied, before any action, so every action receives the selected destination. When a trigger is permitted, the machine runs, in order: (1) the source's exit actions; (2) the transition action; (3) the commit; (4) the destination's general entry actions; (5) its trigger-specific entry actions for this trigger. Several actions of one kind run in registration order.
 
 ### E. Payloads
 
@@ -114,6 +114,7 @@ recorded in the public API files and XML documentation.
 - **G1.** An unhandled trigger throws `InvalidOperationException` whose message names the current state and the trigger and says how to permit it. There is no setting that changes this.
 - **G2.** An exception thrown by a guard, an action or a dynamic-destination function propagates out of `Fire` unchanged: not wrapped, with its type and stack trace intact.
 - **G3.** When a guard, an exit action, the transition action or a dynamic-destination function throws, the state is unchanged. When an entry action throws, the new state stays. In both cases the remaining actions of that firing are skipped, and actions that already ran are not undone.
+- **G4.** A dynamic-destination function that returns `null` throws `InvalidOperationException` before any action runs, naming the trigger and the state; the state is unchanged.
 
 ### H. Reentrancy and threading
 

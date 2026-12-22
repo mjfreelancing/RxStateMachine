@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0002-core-transitions.md`
 - Status: In Progress
 - Started: 2026-12-21
-- Progress: 12/52
+- Progress: 16/52
 
 ## Settled for delivery
 
@@ -39,6 +39,18 @@ Choices the PRD left open, agreed before the plan was written:
   optional parameter, so each family of guarded overloads is wrapped in one scoped
   `#pragma warning disable/restore RS0026` with a comment saying why: the overloads differ by a required
   parameter and the only optional one is filled by the compiler, so calls stay unambiguous.
+- **Guarded forms (B2).** `PermitReentryIf`, `InternalTransitionIf` and `PermitDynamicIf`, beside
+  `PermitIf`.
+- **Internal transition action (C1).** `InternalTransition` and `InternalTransitionIf` each have three
+  forms: no action (the trigger is accepted and ignored), an `Action`, and an
+  `Action<Transition<TState, TTrigger>>`.
+- **A dynamic destination equal to the source.** Treated as reentry: exit and entry actions run, the entry
+  actions for the trigger included, and the result's kind is `Reentered`.
+- **When a dynamic destination is selected (D3).** Once, after the guards and only for the registration
+  that applied, before the exit actions, so every action receives the selected destination; recorded in
+  ADR-0003.
+- **A dynamic destination of `null` (G4).** Throws `InvalidOperationException` before any action and leaves
+  the state unchanged.
 
 Every stage also updates `PublicAPI.Unshipped.txt`, the XML documentation of what it adds, and the
 `[Unreleased]` section of `CHANGELOG.md`. Library types live in the root `RxStateMachine` namespace,
@@ -126,15 +138,24 @@ one per file, in `src/RxStateMachine/`; tests mirror them in `tests/RxStateMachi
 
 - Goal: the remaining registration kinds, each guardable and taking part in the one ordered guard list.
 - Requirements: B2 (all registrations), B6 (without payload), C1 (without payload), C2, D2 (dynamic
-  permits), F2 (`Reentered`, `Internal`), F3 (`Internal`), G3 (dynamic-destination functions), L4, L5.
+  permits), D3 (selecting a dynamic destination), F2 (`Reentered`, `Internal`), F3 (`Internal`), G3
+  (dynamic-destination functions), G4, L4, L5.
 - Touches: `StateConfiguration.cs`, `StateMachine.cs`, `TransitionKind.cs`; the same fixtures.
 - Validation: as Stage 1.
-- Progress: 0/4 complete
+- Progress: 4/4 complete
+- Notes: a registration now holds a function from the source to the destination and an internal flag, so
+  fixed, reentry and dynamic registrations share one firing path; a destination equal to the source gives
+  `Reentered`. The dynamic-destination function is called after the guards and before the exit actions,
+  so every action receives the selected state. The 66 new tests started red (34 on
+  `NotImplementedException`, 32 on the wrong exception). After review, the selection point and a `null`
+  destination (G4) were settled: two tests pinning the selection point started green, and two for a `null`
+  destination started red on the dictionary's `ArgumentNullException`. All 172 tests are green on both
+  targets, with 100% line and branch coverage of the library.
 
-- [ ] 4.1 **Tests (red)** — `PermitReentry` runs exit then entry, trigger-specific entry included, kind `Reentered`; `InternalTransition` runs its action without exit or entry, kind `Internal`, destination equals source; one with no action accepts the trigger and changes nothing; `PermitDynamic` reaches the function's state, including an unconfigured one; a throwing dynamic-destination function leaves the source; guarded forms of all three; a guarded reentry beside a guarded permit, first passing guard wins; configuration errors and null arguments for each
-- [ ] 4.2 **Green** — `PermitReentry`, `InternalTransition`, `PermitDynamic` and their guarded forms, using the guard evaluation from Stage 2
-- [ ] 4.3 Public API file and `CHANGELOG.md` updated
-- [ ] 4.4 Run the targeted tests and format the changed files
+- [x] 4.1 **Tests (red)** — `PermitReentry` runs exit then entry, trigger-specific entry included, kind `Reentered`; `InternalTransition` runs its action without exit or entry, kind `Internal`, destination equals source; one with no action accepts the trigger and changes nothing; `PermitDynamic` reaches the function's state, including an unconfigured one; a throwing dynamic-destination function leaves the source; guarded forms of all three; a guarded reentry beside a guarded permit, first passing guard wins; configuration errors and null arguments for each
+- [x] 4.2 **Green** — `PermitReentry`, `InternalTransition`, `PermitDynamic` and their guarded forms, using the guard evaluation from Stage 2
+- [x] 4.3 Public API file and `CHANGELOG.md` updated
+- [x] 4.4 Run the targeted tests and format the changed files
 
 ## Stage 5 — Payloads
 
@@ -161,7 +182,9 @@ one per file, in `src/RxStateMachine/`; tests mirror them in `tests/RxStateMachi
 - Validation: as Stage 1.
 - Progress: 0/4 complete
 - Notes: H5 is tested with an action that blocks on a signal while a second thread fires; no stress test.
-  The type's XML documentation states that the machine is not thread-safe.
+  The type's XML documentation states that the machine is not thread-safe. Open: what a `Fire` from inside
+  a dynamic-destination function does; it runs before any action, as a guard does. Decide at the start of
+  this stage.
 
 - [ ] 6.1 **Tests (red)** — a trigger fired from an entry, exit or transition action returns `Queued` with destination equal to source, and runs after the last entry action, before the outermost `Fire` returns, in firing order; a chain of many thousands of triggers fired from entry actions completes; a queued trigger that is unhandled or faults throws from the outermost `Fire`, with the state settled and the rest of the queue discarded; firing from a guard throws `InvalidOperationException`; an overlapping `Fire` from another thread throws `InvalidOperationException`, and non-overlapping calls from different threads are allowed
 - [ ] 6.2 **Green** — the queue and the processing loop, the in-guard check and the overlapping-call check

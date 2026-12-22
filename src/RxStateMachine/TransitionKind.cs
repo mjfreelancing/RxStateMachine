@@ -12,6 +12,18 @@ public enum TransitionKind
     Transitioned,
 
     /// <summary>
+    /// The machine left its state and entered it again: the state's exit actions and then its entry actions
+    /// ran. The destination equals the source.
+    /// </summary>
+    Reentered,
+
+    /// <summary>
+    /// The machine handled the trigger without leaving its state: only the internal transition's action, if it
+    /// has one, ran; no exit or entry action did. The destination equals the source.
+    /// </summary>
+    Internal,
+
+    /// <summary>
     /// The current state has registrations for the trigger, none of their guards passed and there is no
     /// fallback. Nothing ran and the state is unchanged; <see cref="Transition{TState, TTrigger}.FailedGuards" />
     /// lists every guard that did not pass. A blocked trigger is an expected outcome, so it is returned, not

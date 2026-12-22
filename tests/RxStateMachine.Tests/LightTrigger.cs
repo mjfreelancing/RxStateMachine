@@ -4,5 +4,8 @@ internal enum LightTrigger
 {
     SwitchOn,
     SwitchOff,
-    Break
+    Break,
+    Flicker,
+    Reset,
+    Toggle
 }

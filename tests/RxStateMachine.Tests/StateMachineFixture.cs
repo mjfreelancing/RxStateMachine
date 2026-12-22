@@ -769,6 +769,469 @@ public class StateMachineFixture
         }
     }
 
+    public class Reentry : StateMachineFixture
+    {
+        [Fact]
+        public void Should_Return_A_Reentered_Result()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.On);
+            machine.Configure(LightState.On).PermitReentry(LightTrigger.Reset);
+
+            var transition = machine.Fire(LightTrigger.Reset);
+
+            transition.Source.ShouldBe(LightState.On);
+            transition.Destination.ShouldBe(LightState.On);
+            transition.Trigger.ShouldBe(LightTrigger.Reset);
+            transition.Kind.ShouldBe(TransitionKind.Reentered);
+            transition.FailedGuards.ShouldBeEmpty();
+            machine.State.ShouldBe(LightState.On);
+        }
+
+        [Fact]
+        public void Should_Run_The_Exit_Actions_Then_The_Entry_Actions()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.On);
+
+            machine.Configure(LightState.On)
+                .OnExit(() => log.Add("exit"))
+                .OnEntry(() => log.Add("entry"))
+                .OnEntryFrom(LightTrigger.Reset, () => log.Add("entry from Reset"))
+                .OnEntryFrom(LightTrigger.SwitchOn, () => log.Add("entry from SwitchOn"))
+                .PermitReentry(LightTrigger.Reset);
+
+            machine.Fire(LightTrigger.Reset);
+
+            log.ShouldBe(["exit", "entry", "entry from Reset"]);
+        }
+
+        [Fact]
+        public void Should_Reenter_When_The_Guard_Passes()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.On);
+            machine.Configure(LightState.On).PermitReentryIf(LightTrigger.Reset, () => true, "the light can be reset");
+
+            var transition = machine.Fire(LightTrigger.Reset);
+
+            transition.Kind.ShouldBe(TransitionKind.Reentered);
+        }
+
+        [Fact]
+        public void Should_Return_A_Blocked_Result_When_The_Guard_Fails()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.On);
+
+            machine.Configure(LightState.On)
+                .OnExit(() => log.Add("exit"))
+                .PermitReentryIf(LightTrigger.Reset, () => false, "the light can be reset");
+
+            var transition = machine.Fire(LightTrigger.Reset);
+
+            transition.Kind.ShouldBe(TransitionKind.Blocked);
+            transition.FailedGuards.ShouldBe(["the light can be reset"]);
+            log.ShouldBeEmpty();
+        }
+
+        [Fact]
+        public void Should_Reenter_When_A_Guarded_Reentry_Passes_Before_A_Guarded_Permit()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.On);
+
+            machine.Configure(LightState.On)
+                .PermitReentryIf(LightTrigger.Reset, () => true, "the light can be reset")
+                .PermitIf(LightTrigger.Reset, LightState.Off, () => true, "the light can be switched off");
+
+            var transition = machine.Fire(LightTrigger.Reset);
+
+            transition.Kind.ShouldBe(TransitionKind.Reentered);
+        }
+
+        [Fact]
+        public void Should_Move_When_A_Guarded_Permit_Passes_Before_A_Guarded_Reentry()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.On);
+
+            machine.Configure(LightState.On)
+                .PermitReentryIf(LightTrigger.Reset, () => false, "the light can be reset")
+                .PermitIf(LightTrigger.Reset, LightState.Off, () => true, "the light can be switched off");
+
+            var transition = machine.Fire(LightTrigger.Reset);
+
+            transition.Kind.ShouldBe(TransitionKind.Transitioned);
+            transition.Destination.ShouldBe(LightState.Off);
+        }
+    }
+
+    public class InternalTransitions : StateMachineFixture
+    {
+        [Fact]
+        public void Should_Return_An_Internal_Result()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.On);
+            machine.Configure(LightState.On).InternalTransition(LightTrigger.Flicker, () => { });
+
+            var transition = machine.Fire(LightTrigger.Flicker);
+
+            transition.Source.ShouldBe(LightState.On);
+            transition.Destination.ShouldBe(LightState.On);
+            transition.Trigger.ShouldBe(LightTrigger.Flicker);
+            transition.Kind.ShouldBe(TransitionKind.Internal);
+            transition.FailedGuards.ShouldBeEmpty();
+            machine.State.ShouldBe(LightState.On);
+        }
+
+        [Fact]
+        public void Should_Run_The_Internal_Action_Without_Exit_Or_Entry_Actions()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.On);
+
+            machine.Configure(LightState.On)
+                .OnExit(() => log.Add("exit"))
+                .OnEntry(() => log.Add("entry"))
+                .OnEntryFrom(LightTrigger.Flicker, () => log.Add("entry from Flicker"))
+                .InternalTransition(LightTrigger.Flicker, () => log.Add("flicker"));
+
+            machine.Fire(LightTrigger.Flicker);
+
+            log.ShouldBe(["flicker"]);
+        }
+
+        [Fact]
+        public void Should_Pass_The_Transition_In_Progress_To_The_Internal_Action()
+        {
+            var received = new List<Transition<LightState, LightTrigger>>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.On);
+            machine.Configure(LightState.On).InternalTransition(LightTrigger.Flicker, received.Add);
+
+            var transition = machine.Fire(LightTrigger.Flicker);
+
+            received.ShouldBe([transition]);
+        }
+
+        [Fact]
+        public void Should_Accept_The_Trigger_And_Change_Nothing_When_There_Is_No_Action()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.On);
+
+            machine.Configure(LightState.On)
+                .OnExit(() => log.Add("exit"))
+                .OnEntry(() => log.Add("entry"))
+                .InternalTransition(LightTrigger.Flicker);
+
+            var transition = machine.Fire(LightTrigger.Flicker);
+
+            transition.Kind.ShouldBe(TransitionKind.Internal);
+            machine.State.ShouldBe(LightState.On);
+            log.ShouldBeEmpty();
+        }
+
+        [Fact]
+        public void Should_Run_The_Internal_Action_When_The_Guard_Passes()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.On);
+
+            machine.Configure(LightState.On)
+                .InternalTransitionIf(LightTrigger.Flicker, () => true, () => log.Add("flicker"), "the bulb is loose");
+
+            var transition = machine.Fire(LightTrigger.Flicker);
+
+            transition.Kind.ShouldBe(TransitionKind.Internal);
+            log.ShouldBe(["flicker"]);
+        }
+
+        [Fact]
+        public void Should_Pass_The_Transition_In_Progress_To_The_Internal_Action_Of_A_Guarded_Registration()
+        {
+            var received = new List<Transition<LightState, LightTrigger>>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.On);
+            machine.Configure(LightState.On).InternalTransitionIf(LightTrigger.Flicker, () => true, received.Add, "the bulb is loose");
+
+            var transition = machine.Fire(LightTrigger.Flicker);
+
+            received.ShouldBe([transition]);
+        }
+
+        [Fact]
+        public void Should_Accept_The_Trigger_When_A_Guarded_Registration_Without_An_Action_Passes()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.On);
+            machine.Configure(LightState.On).InternalTransitionIf(LightTrigger.Flicker, () => true, "the bulb is loose");
+
+            var transition = machine.Fire(LightTrigger.Flicker);
+
+            transition.Kind.ShouldBe(TransitionKind.Internal);
+        }
+
+        [Fact]
+        public void Should_Return_A_Blocked_Result_When_The_Guard_Fails()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.On);
+
+            machine.Configure(LightState.On)
+                .InternalTransitionIf(LightTrigger.Flicker, () => false, () => log.Add("flicker"), "the bulb is loose");
+
+            var transition = machine.Fire(LightTrigger.Flicker);
+
+            transition.Kind.ShouldBe(TransitionKind.Blocked);
+            transition.FailedGuards.ShouldBe(["the bulb is loose"]);
+            log.ShouldBeEmpty();
+        }
+
+        [Fact]
+        public void Should_Propagate_An_Internal_Action_Exception_And_Leave_The_State_Unchanged()
+        {
+            var failure = new InvalidOperationException("The bulb is loose.");
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.On);
+            machine.Configure(LightState.On).InternalTransition(LightTrigger.Flicker, () => throw failure);
+
+            var fire = () => machine.Fire(LightTrigger.Flicker);
+
+            fire.ShouldThrow<InvalidOperationException>().ShouldBeSameAs(failure);
+            machine.State.ShouldBe(LightState.On);
+        }
+    }
+
+    public class DynamicDestinations : StateMachineFixture
+    {
+        [Fact]
+        public void Should_Move_To_The_State_The_Function_Selects()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).PermitDynamic(LightTrigger.Toggle, () => LightState.On);
+
+            var transition = machine.Fire(LightTrigger.Toggle);
+
+            transition.Kind.ShouldBe(TransitionKind.Transitioned);
+            transition.Destination.ShouldBe(LightState.On);
+            machine.State.ShouldBe(LightState.On);
+        }
+
+        [Fact]
+        public void Should_Select_The_Destination_When_The_Trigger_Is_Fired()
+        {
+            var selected = LightState.On;
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).PermitDynamic(LightTrigger.Toggle, () => selected);
+            selected = LightState.Broken;
+
+            var transition = machine.Fire(LightTrigger.Toggle);
+
+            transition.Destination.ShouldBe(LightState.Broken);
+        }
+
+        [Fact]
+        public void Should_Move_To_A_Selected_State_That_Has_No_Configuration()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).PermitDynamic(LightTrigger.Toggle, () => LightState.Broken);
+
+            machine.Fire(LightTrigger.Toggle);
+
+            machine.State.ShouldBe(LightState.Broken);
+        }
+
+        [Fact]
+        public void Should_Pass_The_Selected_Destination_To_Every_Action()
+        {
+            var received = new List<Transition<LightState, LightTrigger>>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .OnExit(received.Add)
+                .PermitDynamic(LightTrigger.Toggle, () => LightState.On, received.Add);
+
+            machine.Configure(LightState.On).OnEntry(received.Add);
+
+            machine.Fire(LightTrigger.Toggle);
+
+            received.Count.ShouldBe(3);
+            received.ShouldAllBe(item => item.Destination == LightState.On);
+        }
+
+        [Fact]
+        public void Should_Run_The_Transition_Action()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).PermitDynamic(LightTrigger.Toggle, () => LightState.On, () => log.Add("toggling"));
+
+            machine.Fire(LightTrigger.Toggle);
+
+            log.ShouldBe(["toggling"]);
+        }
+
+        [Fact]
+        public void Should_Reenter_When_The_Function_Selects_The_Current_State()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.On);
+
+            machine.Configure(LightState.On)
+                .OnExit(() => log.Add("exit"))
+                .OnEntry(() => log.Add("entry"))
+                .OnEntryFrom(LightTrigger.Toggle, () => log.Add("entry from Toggle"))
+                .PermitDynamic(LightTrigger.Toggle, () => LightState.On, () => log.Add("transition action"));
+
+            var transition = machine.Fire(LightTrigger.Toggle);
+
+            transition.Kind.ShouldBe(TransitionKind.Reentered);
+            transition.Destination.ShouldBe(LightState.On);
+            log.ShouldBe(["exit", "transition action", "entry", "entry from Toggle"]);
+        }
+
+        [Fact]
+        public void Should_Propagate_A_Function_Exception_Unchanged()
+        {
+            var failure = new InvalidOperationException("The light sensor is offline.");
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).PermitDynamic(LightTrigger.Toggle, () => throw failure);
+
+            var fire = () => machine.Fire(LightTrigger.Toggle);
+
+            fire.ShouldThrow<InvalidOperationException>().ShouldBeSameAs(failure);
+        }
+
+        [Fact]
+        public void Should_Leave_The_State_Unchanged_And_Run_No_Action_When_The_Function_Throws()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .OnExit(() => log.Add("exit"))
+                .PermitDynamic(LightTrigger.Toggle, () => throw new TimeoutException(), () => log.Add("transition action"));
+
+            Should.Throw<TimeoutException>(() => machine.Fire(LightTrigger.Toggle));
+
+            machine.State.ShouldBe(LightState.Off);
+            log.ShouldBeEmpty();
+        }
+
+        [Fact]
+        public void Should_Move_When_The_Guard_Passes()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).PermitDynamicIf(LightTrigger.Toggle, () => LightState.On, () => true, "the light has power");
+
+            var transition = machine.Fire(LightTrigger.Toggle);
+
+            transition.Destination.ShouldBe(LightState.On);
+        }
+
+        [Fact]
+        public void Should_Run_The_Transition_Action_Of_A_Guarded_Registration()
+        {
+            var log = new List<string>();
+            var received = new List<Transition<LightState, LightTrigger>>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitDynamicIf(LightTrigger.Toggle, () => LightState.On, () => true, () => log.Add("toggling"), "the light has power");
+
+            machine.Configure(LightState.On)
+                .PermitDynamicIf(LightTrigger.Toggle, () => LightState.Off, () => true, received.Add, "the light has power");
+
+            machine.Fire(LightTrigger.Toggle);
+            var transition = machine.Fire(LightTrigger.Toggle);
+
+            log.ShouldBe(["toggling"]);
+            received.ShouldBe([transition]);
+        }
+
+        [Fact]
+        public void Should_Not_Call_The_Function_When_The_Guard_Fails()
+        {
+            var calls = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitDynamicIf(LightTrigger.Toggle, () => SelectOn(calls), () => false, "the light has power");
+
+            var transition = machine.Fire(LightTrigger.Toggle);
+
+            transition.Kind.ShouldBe(TransitionKind.Blocked);
+            calls.ShouldBeEmpty();
+        }
+
+        [Fact]
+        public void Should_Select_The_Destination_Before_The_Exit_Actions()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .OnExit(() => log.Add("exit"))
+                .PermitDynamic(LightTrigger.Toggle, () => SelectOn(log), () => log.Add("transition action"));
+
+            machine.Configure(LightState.On).OnEntry(() => log.Add("entry"));
+
+            machine.Fire(LightTrigger.Toggle);
+
+            log.ShouldBe(["select", "exit", "transition action", "entry"]);
+        }
+
+        [Fact]
+        public void Should_Call_The_Function_Once_Per_Firing()
+        {
+            var calls = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .OnExit(_ => { })
+                .PermitDynamic(LightTrigger.Toggle, () => SelectOn(calls), _ => { });
+
+            machine.Configure(LightState.On).OnEntry(_ => { });
+
+            machine.Fire(LightTrigger.Toggle);
+
+            calls.ShouldBe(["select"]);
+        }
+
+        [Fact]
+        public void Should_Throw_When_The_Function_Returns_Null()
+        {
+            var machine = new StateMachine<string, string>("off");
+
+            // Returns null deliberately: the null check is the behaviour under test.
+            machine.Configure("off").PermitDynamic("flip", () => null!);
+
+            var fire = () => machine.Fire("flip");
+
+            fire.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+                "Trigger 'flip' cannot leave state 'off': its destination function returned null. " +
+                "Return a state from the function, or guard the registration with PermitDynamicIf so the trigger is blocked " +
+                "when there is no destination.");
+        }
+
+        [Fact]
+        public void Should_Leave_The_State_Unchanged_And_Run_No_Action_When_The_Function_Returns_Null()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<string, string>("off");
+
+            // Returns null deliberately: the null check is the behaviour under test.
+            machine.Configure("off")
+                .OnExit(() => log.Add("exit"))
+                .PermitDynamic("flip", () => null!, () => log.Add("transition action"));
+
+            Should.Throw<InvalidOperationException>(() => machine.Fire("flip"));
+
+            machine.State.ShouldBe("off");
+            log.ShouldBeEmpty();
+        }
+
+        private static LightState SelectOn(List<string> calls)
+        {
+            calls.Add("select");
+            return LightState.On;
+        }
+    }
+
     public class Equality : StateMachineFixture
     {
         private sealed record Step(string Name);

@@ -80,18 +80,28 @@ public sealed class StateMachine<TState, TTrigger>
     /// When the trigger is permitted, the machine runs, in order: the source's exit actions; the transition
     /// action; the commit, when <see cref="State" /> becomes the destination; the destination's entry actions;
     /// and its entry actions for this trigger. Every action receives the same transition this method returns.
+    /// When the destination is the source, the machine re-enters it: the same actions run, and the result's
+    /// kind is <see cref="TransitionKind.Reentered" />. A destination chosen by a function is selected once,
+    /// after the guards and before any action, so every action receives it.
     /// </para>
     /// <para>
-    /// An exception thrown by a guard or an action propagates unchanged, and the rest of the firing is skipped.
-    /// Nothing that already ran is undone. When a guard, an exit action or the transition action throws, the
-    /// state is unchanged; when an entry action throws, the machine stays in the destination.
+    /// An internal transition runs only its own action, if it has one, and leaves the state unchanged; the
+    /// result's kind is <see cref="TransitionKind.Internal" />.
+    /// </para>
+    /// <para>
+    /// An exception thrown by a guard, a destination function or an action propagates unchanged, and the rest
+    /// of the firing is skipped. Nothing that already ran is undone. When a guard, a destination function, an
+    /// exit action or the transition action throws, the state is unchanged; when an entry action throws, the
+    /// machine stays in the destination. A destination function that returns <see langword="null" /> is
+    /// treated as a fault: it throws before any action, and the state is unchanged.
     /// </para>
     /// </remarks>
     /// <param name="trigger">The trigger to fire.</param>
     /// <returns>The transition the trigger caused, or the blocked result.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="trigger" /> is <see langword="null" />.</exception>
     /// <exception cref="InvalidOperationException">
-    /// The current state has no registration for the trigger. The state is unchanged.
+    /// The current state has no registration for the trigger, or a destination function returned
+    /// <see langword="null" />. The state is unchanged.
     /// </exception>
     public Transition<TState, TTrigger> Fire(TTrigger trigger)
     {
@@ -116,8 +126,27 @@ public sealed class StateMachine<TState, TTrigger>
             return new Transition<TState, TTrigger>(source, source, trigger, TransitionKind.Blocked, null, failedGuards);
         }
 
-        var destination = registration.Destination;
-        var transition = new Transition<TState, TTrigger>(source, destination, trigger, TransitionKind.Transitioned, null, failedGuards);
+        if (registration.IsInternal)
+        {
+            var internalTransition = new Transition<TState, TTrigger>(source, source, trigger, TransitionKind.Internal, null, failedGuards);
+
+            registration.TransitionAction?.Invoke(internalTransition);
+
+            return internalTransition;
+        }
+
+        var destination = registration.SelectDestination.Invoke(source);
+
+        if (destination is null)
+        {
+            throw new InvalidOperationException(
+                $"Trigger '{trigger}' cannot leave state '{source}': its destination function returned null. " +
+                "Return a state from the function, or guard the registration with PermitDynamicIf so the trigger is blocked " +
+                "when there is no destination.");
+        }
+
+        var kind = EqualityComparer<TState>.Default.Equals(destination, source) ? TransitionKind.Reentered : TransitionKind.Transitioned;
+        var transition = new Transition<TState, TTrigger>(source, destination, trigger, kind, null, failedGuards);
 
         sourceConfiguration.RunExitActions(transition);
         registration.TransitionAction?.Invoke(transition);
