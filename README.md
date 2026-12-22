@@ -131,7 +131,8 @@ Sample and benchmark folders arrive with the first feature that needs them.
 ## Building
 
 You need the .NET SDK version pinned in [global.json](global.json), the .NET 10 runtime, PowerShell 7
-and [Pester](https://pester.dev/) 5. From the repository root:
+and [Pester](https://pester.dev/) 5 (not 6: [build.md](docs/standards/build.md) rule 1 says why). From the
+repository root:
 
 ```powershell
 ./build.ps1          # restore, build, test every target, check formatting and documentation, pack
