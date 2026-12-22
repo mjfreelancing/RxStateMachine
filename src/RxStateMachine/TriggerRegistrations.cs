@@ -4,17 +4,19 @@ namespace RxStateMachine;
 /// Every registration of one state for one trigger, and the one place that decides which of them applies.
 /// </summary>
 /// <typeparam name="TState">The type of the machine's states.</typeparam>
-internal sealed class TriggerRegistrations<TState>
+/// <typeparam name="TTrigger">The type of the machine's triggers.</typeparam>
+internal sealed class TriggerRegistrations<TState, TTrigger>
     where TState : notnull
+    where TTrigger : notnull
 {
-    private readonly List<TriggerRegistration<TState>> _registrations = [];
+    private readonly List<TriggerRegistration<TState, TTrigger>> _registrations = [];
     private readonly List<string> _guardDescriptions = [];
 
     /// <summary>
     /// Gets the registration that applies when no guarded registration passes, or <see langword="null" />
     /// when there is none.
     /// </summary>
-    public TriggerRegistration<TState>? Fallback { get; private set; }
+    public TriggerRegistration<TState, TTrigger>? Fallback { get; private set; }
 
     /// <summary>
     /// Gets whether one of the registrations has no guard.
@@ -25,7 +27,7 @@ internal sealed class TriggerRegistrations<TState>
     /// Adds a registration after those already added; guards are evaluated in this order.
     /// </summary>
     /// <param name="registration">The registration to add.</param>
-    public void Add(TriggerRegistration<TState> registration)
+    public void Add(TriggerRegistration<TState, TTrigger> registration)
     {
         _registrations.Add(registration);
 
@@ -39,7 +41,7 @@ internal sealed class TriggerRegistrations<TState>
     /// Sets the registration that applies when no guarded registration passes.
     /// </summary>
     /// <param name="fallback">The fallback registration.</param>
-    public void SetFallback(TriggerRegistration<TState> fallback)
+    public void SetFallback(TriggerRegistration<TState, TTrigger> fallback)
     {
         Fallback = fallback;
     }
@@ -54,11 +56,11 @@ internal sealed class TriggerRegistrations<TState>
     /// otherwise empty.
     /// </param>
     /// <returns>The registration that applies, or <see langword="null" /> when the trigger is blocked.</returns>
-    public TriggerRegistration<TState>? FindApplicableRegistrationOrDefault(out IReadOnlyList<string> failedGuards)
+    public TriggerRegistration<TState, TTrigger>? FindApplicableRegistrationOrDefault(out IReadOnlyList<string> failedGuards)
     {
         foreach (var registration in _registrations)
         {
-            if (registration.Guard is null || registration.Guard.Condition())
+            if (registration.Guard is null || registration.Guard.Condition.Invoke())
             {
                 failedGuards = [];
                 return registration;

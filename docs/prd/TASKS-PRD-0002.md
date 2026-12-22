@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0002-core-transitions.md`
 - Status: In Progress
 - Started: 2026-12-21
-- Progress: 8/52
+- Progress: 12/52
 
 ## Settled for delivery
 
@@ -32,6 +32,13 @@ Choices the PRD left open, agreed before the plan was written:
   `#pragma warning disable/restore CS8625` with a brief comment saying why.
 - **`Transition`.** A sealed record with get-only properties and an internal constructor: consumers read
   results but cannot construct them.
+- **Transition actions (D2).** `Permit`, `PermitIf` and `PermitOtherwise` each accept one, and
+  `PermitDynamic` in Stage 4; like entry and exit actions, each has an overload taking an `Action` and one
+  taking an `Action<Transition<TState, TTrigger>>`.
+- **RS0026 on guarded overloads.** `[CallerArgumentExpression]` needs the guard description to be an
+  optional parameter, so each family of guarded overloads is wrapped in one scoped
+  `#pragma warning disable/restore RS0026` with a comment saying why: the overloads differ by a required
+  parameter and the only optional one is filled by the compiler, so calls stay unambiguous.
 
 Every stage also updates `PublicAPI.Unshipped.txt`, the XML documentation of what it adds, and the
 `[Unreleased]` section of `CHANGELOG.md`. Library types live in the root `RxStateMachine` namespace,
@@ -102,12 +109,18 @@ one per file, in `src/RxStateMachine/`; tests mirror them in `tests/RxStateMachi
 - Requirements: D1, D2 (fixed permits), D3, G2 (actions), G3 (actions).
 - Touches: `StateConfiguration.cs`, `StateMachine.cs`, internal action types; the same fixtures.
 - Validation: as Stage 1.
-- Progress: 0/4 complete
+- Progress: 4/4 complete
+- Notes: every action receives the same `Transition` instance that `Fire` returns, so a firing still
+  allocates one result. The internal registration types gained the trigger type parameter to hold the
+  transition action. The 36 new tests started red (20 on `NotImplementedException`, 16 on the wrong
+  exception). Two more tests, for the `Action<Transition>` overloads of `PermitIf` and `PermitOtherwise`,
+  were added after the implementation because coverage showed those paths unexercised; they started green.
+  All 102 tests are green on both targets, with 100% line and branch coverage of the library.
 
-- [ ] 3.1 **Tests (red)** — creating a machine runs no entry action of its initial state; `OnEntry`, `OnExit`, `OnEntryFrom`, each with and without the `Transition` argument (which carries an empty failed-guard list); the transition action on `Permit` and `PermitIf`; the full order (exit, transition action, commit, entry, trigger-specific entry), several of one kind in registration order; an exit or transition action that throws leaves the source and skips the rest; an entry action that throws keeps the destination and skips the rest; nothing that ran is undone; null actions
-- [ ] 3.2 **Green** — the action overloads and the ordered firing pipeline around the commit
-- [ ] 3.3 Public API file and `CHANGELOG.md` updated
-- [ ] 3.4 Run the targeted tests and format the changed files
+- [x] 3.1 **Tests (red)** — creating a machine runs no entry action of its initial state; `OnEntry`, `OnExit`, `OnEntryFrom`, each with and without the `Transition` argument (which carries an empty failed-guard list); the transition action on `Permit` and `PermitIf`; the full order (exit, transition action, commit, entry, trigger-specific entry), several of one kind in registration order; an exit or transition action that throws leaves the source and skips the rest; an entry action that throws keeps the destination and skips the rest; nothing that ran is undone; null actions
+- [x] 3.2 **Green** — the action overloads and the ordered firing pipeline around the commit
+- [x] 3.3 Public API file and `CHANGELOG.md` updated
+- [x] 3.4 Run the targeted tests and format the changed files
 
 ## Stage 4 — Reentry, internal transitions and dynamic destinations
 

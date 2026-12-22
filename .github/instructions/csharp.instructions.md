@@ -19,6 +19,8 @@ the rule document is not agreed: ask before adopting one.
 - `const` only for values that can never change; otherwise `static readonly`.
 - Never use the null-forgiving `!`; restructure or guard. Use `required`, never `= null!`. Annotate `Try…` `out` parameters with `[NotNullWhen(true)]`, throw helpers with `[DoesNotReturn]`, and use `nameof` in attributes. Public state/trigger type parameters take `notnull`.
 - `var` unless the explicit type changes the meaning: a bare numeric literal, an interface or base type, or a nullable-oblivious source.
+- A check through `?.` is a property pattern (`existing is { HasUnguardedRegistration: true }`, `existing is { Fallback: not null }`), never `?.… == true` or `?.… is not null`.
+- Call a delegate with `.Invoke(...)` (`exitAction.Invoke(transition)`, `guard.Invoke()`), never as if it were a method.
 - No nested ternaries; use a switch expression (on a tuple when the conditions differ). Never add a `_` arm to a switch over an enum.
 - Assign a data-carrying object to a named variable before passing it; `new Uri(text)`-style conversions are exempt.
 - New extension members go in a C# 14 `extension` block; one form per class; the class is `<ExtendedType>Extensions`.

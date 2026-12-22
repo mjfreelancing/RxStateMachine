@@ -33,6 +33,33 @@ public class StateConfigurationFixture
         }
 
         [Fact]
+        public void Should_Throw_When_Transition_Action_Is_Null()
+        {
+            var configuration = new StateMachine<LightState, LightTrigger>(LightState.Off).Configure(LightState.Off);
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var permit = () => configuration.Permit(LightTrigger.SwitchOn, LightState.On, default(Action));
+#pragma warning restore CS8625
+
+            permit.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("transitionAction");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Transition_Action_Receiving_The_Transition_Is_Null()
+        {
+            var configuration = new StateMachine<LightState, LightTrigger>(LightState.Off).Configure(LightState.Off);
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var permit = () => configuration.Permit(LightTrigger.SwitchOn, LightState.On,
+                default(Action<Transition<LightState, LightTrigger>>));
+#pragma warning restore CS8625
+
+            permit.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("transitionAction");
+        }
+
+        [Fact]
         public void Should_Throw_When_Configuration_Is_Closed()
         {
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
@@ -168,6 +195,33 @@ public class StateConfigurationFixture
         }
 
         [Fact]
+        public void Should_Throw_When_Transition_Action_Is_Null()
+        {
+            var configuration = new StateMachine<LightState, LightTrigger>(LightState.Off).Configure(LightState.Off);
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var permit = () => configuration.PermitIf(LightTrigger.SwitchOn, LightState.On, () => true, default(Action));
+#pragma warning restore CS8625
+
+            permit.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("transitionAction");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Transition_Action_Receiving_The_Transition_Is_Null()
+        {
+            var configuration = new StateMachine<LightState, LightTrigger>(LightState.Off).Configure(LightState.Off);
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var permit = () => configuration.PermitIf(LightTrigger.SwitchOn, LightState.On, () => true,
+                default(Action<Transition<LightState, LightTrigger>>));
+#pragma warning restore CS8625
+
+            permit.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("transitionAction");
+        }
+
+        [Fact]
         public void Should_Throw_When_Guard_Description_Is_Null()
         {
             var configuration = new StateMachine<LightState, LightTrigger>(LightState.Off).Configure(LightState.Off);
@@ -271,6 +325,33 @@ public class StateConfigurationFixture
         }
 
         [Fact]
+        public void Should_Throw_When_Transition_Action_Is_Null()
+        {
+            var configuration = new StateMachine<LightState, LightTrigger>(LightState.Off).Configure(LightState.Off);
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var permit = () => configuration.PermitOtherwise(LightTrigger.SwitchOn, LightState.On, default(Action));
+#pragma warning restore CS8625
+
+            permit.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("transitionAction");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Transition_Action_Receiving_The_Transition_Is_Null()
+        {
+            var configuration = new StateMachine<LightState, LightTrigger>(LightState.Off).Configure(LightState.Off);
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var permit = () => configuration.PermitOtherwise(LightTrigger.SwitchOn, LightState.On,
+                default(Action<Transition<LightState, LightTrigger>>));
+#pragma warning restore CS8625
+
+            permit.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("transitionAction");
+        }
+
+        [Fact]
         public void Should_Throw_When_Configuration_Is_Closed()
         {
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
@@ -330,6 +411,178 @@ public class StateConfigurationFixture
             var configuration = new StateMachine<LightState, LightTrigger>(LightState.Off).Configure(LightState.Off);
 
             var returned = configuration.PermitOtherwise(LightTrigger.SwitchOn, LightState.On);
+
+            returned.ShouldBeSameAs(configuration);
+        }
+    }
+
+    public class OnEntry : StateConfigurationFixture
+    {
+        [Fact]
+        public void Should_Throw_When_Entry_Action_Is_Null()
+        {
+            var configuration = new StateMachine<LightState, LightTrigger>(LightState.Off).Configure(LightState.On);
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var onEntry = () => configuration.OnEntry(default(Action));
+#pragma warning restore CS8625
+
+            onEntry.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("entryAction");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Entry_Action_Receiving_The_Transition_Is_Null()
+        {
+            var configuration = new StateMachine<LightState, LightTrigger>(LightState.Off).Configure(LightState.On);
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var onEntry = () => configuration.OnEntry(default(Action<Transition<LightState, LightTrigger>>));
+#pragma warning restore CS8625
+
+            onEntry.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("entryAction");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Configuration_Is_Closed()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            var configuration = machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On);
+            machine.Fire(LightTrigger.SwitchOn);
+
+            var onEntry = () => configuration.OnEntry(() => { });
+
+            onEntry.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+                "State 'Off' cannot be configured: configuration closed when the first trigger was fired. " +
+                "Configure every state before firing.");
+        }
+
+        [Fact]
+        public void Should_Return_The_Same_Configuration()
+        {
+            var configuration = new StateMachine<LightState, LightTrigger>(LightState.Off).Configure(LightState.On);
+
+            var returned = configuration.OnEntry(() => { });
+
+            returned.ShouldBeSameAs(configuration);
+        }
+    }
+
+    public class OnEntryFrom : StateConfigurationFixture
+    {
+        [Fact]
+        public void Should_Throw_When_Trigger_Is_Null()
+        {
+            var configuration = new StateMachine<string, string>("off").Configure("on");
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var onEntryFrom = () => configuration.OnEntryFrom(null, () => { });
+#pragma warning restore CS8625
+
+            onEntryFrom.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("trigger");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Entry_Action_Is_Null()
+        {
+            var configuration = new StateMachine<LightState, LightTrigger>(LightState.Off).Configure(LightState.On);
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var onEntryFrom = () => configuration.OnEntryFrom(LightTrigger.SwitchOn, default(Action));
+#pragma warning restore CS8625
+
+            onEntryFrom.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("entryAction");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Entry_Action_Receiving_The_Transition_Is_Null()
+        {
+            var configuration = new StateMachine<LightState, LightTrigger>(LightState.Off).Configure(LightState.On);
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var onEntryFrom = () => configuration.OnEntryFrom(LightTrigger.SwitchOn, default(Action<Transition<LightState, LightTrigger>>));
+#pragma warning restore CS8625
+
+            onEntryFrom.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("entryAction");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Configuration_Is_Closed()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            var configuration = machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On);
+            machine.Fire(LightTrigger.SwitchOn);
+
+            var onEntryFrom = () => configuration.OnEntryFrom(LightTrigger.SwitchOff, () => { });
+
+            onEntryFrom.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+                "State 'Off' cannot be configured: configuration closed when the first trigger was fired. " +
+                "Configure every state before firing.");
+        }
+
+        [Fact]
+        public void Should_Return_The_Same_Configuration()
+        {
+            var configuration = new StateMachine<LightState, LightTrigger>(LightState.Off).Configure(LightState.On);
+
+            var returned = configuration.OnEntryFrom(LightTrigger.SwitchOn, () => { });
+
+            returned.ShouldBeSameAs(configuration);
+        }
+    }
+
+    public class OnExit : StateConfigurationFixture
+    {
+        [Fact]
+        public void Should_Throw_When_Exit_Action_Is_Null()
+        {
+            var configuration = new StateMachine<LightState, LightTrigger>(LightState.Off).Configure(LightState.Off);
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var onExit = () => configuration.OnExit(default(Action));
+#pragma warning restore CS8625
+
+            onExit.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("exitAction");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Exit_Action_Receiving_The_Transition_Is_Null()
+        {
+            var configuration = new StateMachine<LightState, LightTrigger>(LightState.Off).Configure(LightState.Off);
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var onExit = () => configuration.OnExit(default(Action<Transition<LightState, LightTrigger>>));
+#pragma warning restore CS8625
+
+            onExit.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("exitAction");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Configuration_Is_Closed()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            var configuration = machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On);
+            machine.Fire(LightTrigger.SwitchOn);
+
+            var onExit = () => configuration.OnExit(() => { });
+
+            onExit.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+                "State 'Off' cannot be configured: configuration closed when the first trigger was fired. " +
+                "Configure every state before firing.");
+        }
+
+        [Fact]
+        public void Should_Return_The_Same_Configuration()
+        {
+            var configuration = new StateMachine<LightState, LightTrigger>(LightState.Off).Configure(LightState.Off);
+
+            var returned = configuration.OnExit(() => { });
 
             returned.ShouldBeSameAs(configuration);
         }

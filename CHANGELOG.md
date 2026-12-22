@@ -27,5 +27,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   failed guards and leaves the state unchanged. An exception thrown by a guard propagates unchanged.
 - A trigger with an unguarded permit cannot also have a guarded permit or a fallback; configuring one
   throws.
+- `OnEntry`, `OnExit` and `OnEntryFrom` actions on a state, and a transition action on `Permit`, `PermitIf`
+  and `PermitOtherwise`. Each takes an `Action`, or an `Action<Transition<TState, TTrigger>>` that receives
+  the transition in progress.
+- A permitted trigger runs the source's exit actions, the transition action, the commit, the destination's
+  entry actions and then its entry actions for that trigger, each kind in registration order. An action
+  that throws propagates unchanged and skips the rest: before the commit the state is unchanged, after it
+  the machine stays in the destination. Creating a machine runs no entry action.
 
 [Unreleased]: https://github.com/mjfreelancing/RxStateMachine/commits/main/

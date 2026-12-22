@@ -432,6 +432,343 @@ public class StateMachineFixture
         }
     }
 
+    public class Actions : StateMachineFixture
+    {
+        [Fact]
+        public void Should_Run_No_Entry_Action_When_The_Machine_Is_Created()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .OnEntry(() => log.Add("entry Off"))
+                .Permit(LightTrigger.SwitchOn, LightState.On);
+
+            machine.Fire(LightTrigger.SwitchOn);
+
+            log.ShouldBeEmpty();
+        }
+
+        [Fact]
+        public void Should_Run_The_Exit_Actions_Of_The_Source()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .OnExit(() => log.Add("exit Off"))
+                .Permit(LightTrigger.SwitchOn, LightState.On);
+
+            machine.Fire(LightTrigger.SwitchOn);
+
+            log.ShouldBe(["exit Off"]);
+        }
+
+        [Fact]
+        public void Should_Run_The_Entry_Actions_Of_The_Destination()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On);
+            machine.Configure(LightState.On).OnEntry(() => log.Add("entry On"));
+
+            machine.Fire(LightTrigger.SwitchOn);
+
+            log.ShouldBe(["entry On"]);
+        }
+
+        [Fact]
+        public void Should_Run_Trigger_Specific_Entry_Actions_Only_For_Their_Trigger()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .Permit(LightTrigger.SwitchOn, LightState.On)
+                .Permit(LightTrigger.Break, LightState.Broken);
+
+            machine.Configure(LightState.Broken)
+                .OnEntryFrom(LightTrigger.SwitchOn, () => log.Add("entry Broken from SwitchOn"))
+                .OnEntryFrom(LightTrigger.Break, () => log.Add("entry Broken from Break"));
+
+            machine.Fire(LightTrigger.Break);
+
+            log.ShouldBe(["entry Broken from Break"]);
+        }
+
+        [Fact]
+        public void Should_Run_The_Transition_Action_Of_A_Permit()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On, () => log.Add("switching on"));
+
+            machine.Fire(LightTrigger.SwitchOn);
+
+            log.ShouldBe(["switching on"]);
+        }
+
+        [Fact]
+        public void Should_Run_The_Transition_Action_Of_A_Guarded_Permit()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => true, () => log.Add("switching on"), "the light has power");
+
+            machine.Fire(LightTrigger.SwitchOn);
+
+            log.ShouldBe(["switching on"]);
+        }
+
+        [Fact]
+        public void Should_Run_The_Transition_Action_Of_A_Fallback()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => false, "the light has power")
+                .PermitOtherwise(LightTrigger.SwitchOn, LightState.Broken, () => log.Add("breaking"));
+
+            machine.Fire(LightTrigger.SwitchOn);
+
+            log.ShouldBe(["breaking"]);
+        }
+
+        [Fact]
+        public void Should_Run_Only_The_Transition_Action_Of_The_Registration_That_Applies()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitIf(LightTrigger.SwitchOn, LightState.Broken, () => false, () => log.Add("breaking"), "the bulb has failed")
+                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => true, () => log.Add("switching on"), "the light has power");
+
+            machine.Fire(LightTrigger.SwitchOn);
+
+            log.ShouldBe(["switching on"]);
+        }
+
+        [Fact]
+        public void Should_Pass_The_Transition_In_Progress_To_Every_Action()
+        {
+            var received = new List<Transition<LightState, LightTrigger>>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .OnExit(received.Add)
+                .Permit(LightTrigger.SwitchOn, LightState.On, received.Add);
+
+            machine.Configure(LightState.On)
+                .OnEntry(received.Add)
+                .OnEntryFrom(LightTrigger.SwitchOn, received.Add);
+
+            var transition = machine.Fire(LightTrigger.SwitchOn);
+
+            received.Count.ShouldBe(4);
+            received.ShouldAllBe(item => item == transition);
+            transition.Source.ShouldBe(LightState.Off);
+            transition.Destination.ShouldBe(LightState.On);
+            transition.Trigger.ShouldBe(LightTrigger.SwitchOn);
+            transition.Kind.ShouldBe(TransitionKind.Transitioned);
+            transition.FailedGuards.ShouldBeEmpty();
+        }
+
+        [Fact]
+        public void Should_Pass_The_Transition_In_Progress_To_The_Transition_Action_Of_A_Guarded_Permit()
+        {
+            var received = new List<Transition<LightState, LightTrigger>>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => true, received.Add, "the light has power");
+
+            var transition = machine.Fire(LightTrigger.SwitchOn);
+
+            received.ShouldBe([transition]);
+        }
+
+        [Fact]
+        public void Should_Pass_The_Transition_In_Progress_To_The_Transition_Action_Of_A_Fallback()
+        {
+            var received = new List<Transition<LightState, LightTrigger>>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).PermitOtherwise(LightTrigger.SwitchOn, LightState.On, received.Add);
+
+            var transition = machine.Fire(LightTrigger.SwitchOn);
+
+            received.ShouldBe([transition]);
+        }
+
+        [Fact]
+        public void Should_Run_The_Actions_In_Order_Around_The_Commit()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .OnExit(() => log.Add($"exit, state {machine.State}"))
+                .Permit(LightTrigger.SwitchOn, LightState.On, () => log.Add($"transition action, state {machine.State}"));
+
+            machine.Configure(LightState.On)
+                .OnEntryFrom(LightTrigger.SwitchOn, () => log.Add($"entry from SwitchOn, state {machine.State}"))
+                .OnEntry(() => log.Add($"entry, state {machine.State}"));
+
+            machine.Fire(LightTrigger.SwitchOn);
+
+            log.ShouldBe(
+            [
+                "exit, state Off",
+                "transition action, state Off",
+                "entry, state On",
+                "entry from SwitchOn, state On"
+            ]);
+        }
+
+        [Fact]
+        public void Should_Run_Several_Actions_Of_One_Kind_In_Registration_Order()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .OnExit(() => log.Add("first exit"))
+                .OnExit(_ => log.Add("second exit"))
+                .Permit(LightTrigger.SwitchOn, LightState.On);
+
+            machine.Configure(LightState.On)
+                .OnEntry(_ => log.Add("first entry"))
+                .OnEntry(() => log.Add("second entry"))
+                .OnEntryFrom(LightTrigger.SwitchOn, () => log.Add("first entry from SwitchOn"))
+                .OnEntryFrom(LightTrigger.SwitchOn, _ => log.Add("second entry from SwitchOn"));
+
+            machine.Fire(LightTrigger.SwitchOn);
+
+            log.ShouldBe(
+            [
+                "first exit",
+                "second exit",
+                "first entry",
+                "second entry",
+                "first entry from SwitchOn",
+                "second entry from SwitchOn"
+            ]);
+        }
+
+        [Fact]
+        public void Should_Run_No_Action_When_The_Trigger_Is_Blocked()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .OnExit(() => log.Add("exit Off"))
+                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => false, () => log.Add("switching on"), "the light has power");
+
+            machine.Configure(LightState.On).OnEntry(() => log.Add("entry On"));
+
+            var transition = machine.Fire(LightTrigger.SwitchOn);
+
+            transition.Kind.ShouldBe(TransitionKind.Blocked);
+            log.ShouldBeEmpty();
+        }
+    }
+
+    public class ActionFaults : StateMachineFixture
+    {
+        [Fact]
+        public void Should_Propagate_An_Action_Exception_Unchanged()
+        {
+            var failure = new InvalidOperationException("The relay is stuck.");
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On, () => throw failure);
+
+            var fire = () => machine.Fire(LightTrigger.SwitchOn);
+
+            fire.ShouldThrow<InvalidOperationException>().ShouldBeSameAs(failure);
+        }
+
+        [Fact]
+        public void Should_Stay_In_The_Source_And_Skip_The_Rest_When_An_Exit_Action_Throws()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .OnExit(() => log.Add("first exit"))
+                .OnExit(() => throw new TimeoutException())
+                .OnExit(() => log.Add("third exit"))
+                .Permit(LightTrigger.SwitchOn, LightState.On, () => log.Add("transition action"));
+
+            machine.Configure(LightState.On).OnEntry(() => log.Add("entry"));
+
+            Should.Throw<TimeoutException>(() => machine.Fire(LightTrigger.SwitchOn));
+
+            machine.State.ShouldBe(LightState.Off);
+            log.ShouldBe(["first exit"]);
+        }
+
+        [Fact]
+        public void Should_Stay_In_The_Source_And_Skip_The_Rest_When_The_Transition_Action_Throws()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .OnExit(() => log.Add("exit"))
+                .Permit(LightTrigger.SwitchOn, LightState.On, () => throw new TimeoutException());
+
+            machine.Configure(LightState.On).OnEntry(() => log.Add("entry"));
+
+            Should.Throw<TimeoutException>(() => machine.Fire(LightTrigger.SwitchOn));
+
+            machine.State.ShouldBe(LightState.Off);
+            log.ShouldBe(["exit"]);
+        }
+
+        [Fact]
+        public void Should_Keep_The_Destination_And_Skip_The_Rest_When_An_Entry_Action_Throws()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .OnExit(() => log.Add("exit"))
+                .Permit(LightTrigger.SwitchOn, LightState.On, () => log.Add("transition action"));
+
+            machine.Configure(LightState.On)
+                .OnEntry(() => throw new TimeoutException())
+                .OnEntry(() => log.Add("second entry"))
+                .OnEntryFrom(LightTrigger.SwitchOn, () => log.Add("entry from SwitchOn"));
+
+            Should.Throw<TimeoutException>(() => machine.Fire(LightTrigger.SwitchOn));
+
+            machine.State.ShouldBe(LightState.On);
+            log.ShouldBe(["exit", "transition action"]);
+        }
+
+        [Fact]
+        public void Should_Keep_The_Destination_When_A_Trigger_Specific_Entry_Action_Throws()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On);
+
+            machine.Configure(LightState.On)
+                .OnEntry(() => log.Add("entry"))
+                .OnEntryFrom(LightTrigger.SwitchOn, () => throw new TimeoutException())
+                .OnEntryFrom(LightTrigger.SwitchOn, () => log.Add("second entry from SwitchOn"));
+
+            Should.Throw<TimeoutException>(() => machine.Fire(LightTrigger.SwitchOn));
+
+            machine.State.ShouldBe(LightState.On);
+            log.ShouldBe(["entry"]);
+        }
+    }
+
     public class Equality : StateMachineFixture
     {
         private sealed record Step(string Name);

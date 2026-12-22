@@ -40,10 +40,10 @@ and `AnalysisLevel` `latest-recommended` from [build.md](build.md) rule 11) are 
 | 13  | [`var` by default](#13-var-by-default)                                                     | `[warning]` IDE0007                 |
 | 14  | [Braces always](#14-braces-always)                                                         | `[warning]` IDE0011                 |
 | 15  | [Expression bodies for properties, not methods](#15-expression-bodies-for-properties-not-methods) | `[warning]` IDE0021–IDE0027, IDE0053, IDE0061 |
-| 16  | [Pattern matching](#16-pattern-matching)                                                   | `[warning]`                         |
+| 16  | [Pattern matching](#16-pattern-matching)                                                   | `[warning]`; `[review]`             |
 | 17  | [No nested ternaries](#17-no-nested-ternaries)                                             | `[review]`                          |
 | 18  | [A switch over an enum has no discard arm](#18-a-switch-over-an-enum-has-no-discard-arm)   | `[error]` CS8509                    |
-| 19  | [Small language preferences](#19-small-language-preferences)                               | `[warning]`; `[error]` IDE0005, IDE0060 |
+| 19  | [Small language preferences](#19-small-language-preferences)                               | `[warning]`; `[error]` IDE0005, IDE0060; `[review]` |
 | 20  | [No data objects built inside a call argument](#20-no-data-objects-built-inside-a-call-argument) | `[review]`                    |
 | 21  | [Extension blocks first](#21-extension-blocks-first)                                       | `[review]`                          |
 | 22  | [140-character lines and parameter wrapping](#22-140-character-lines-and-parameter-wrapping) | `[review]`                        |
@@ -228,6 +228,15 @@ A property is a value; a method is behaviour, and behaviour grows a guard or a b
 `is` / `is not` / `is null` and switch expressions, rather than cast-and-check, `as` plus a null check,
 `ReferenceEquals` or `== null`.
 
+`[review]` A check through `?.` is a property pattern, never a comparison of the `bool?` it produces:
+
+```csharp
+if (existing is { HasUnguardedRegistration: true })   // not: existing?.HasUnguardedRegistration == true
+if (existing is { Fallback: not null })               // not: existing?.Fallback is not null
+```
+
+The pattern handles the `null` case itself, so the condition reads as what it tests.
+
 ### 17. No nested ternaries
 
 `[review]`
@@ -264,6 +273,7 @@ the fallback. `CS8524` (an unnamed numeric value is not handled) is turned off f
 | A field that is never reassigned is `readonly`                                    | `[warning]` IDE0044        |
 | No unused `using` directives                                                      | `[error]` IDE0005          |
 | No unused parameters; one forced by a delegate shape is named `_`                 | `[error]` IDE0060          |
+| A delegate is called with `.Invoke(...)`, never as if it were a method, so a call into a callback is visible at the call site | `[review]` |
 
 ### 20. No data objects built inside a call argument
 

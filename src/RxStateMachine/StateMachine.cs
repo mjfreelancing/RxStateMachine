@@ -70,11 +70,22 @@ public sealed class StateMachine<TState, TTrigger>
     /// configuration.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// The state's guards for the trigger are evaluated first, one at a time in registration order, before
-    /// anything else runs. When none passes and there is no fallback, the trigger is blocked: the result's kind
-    /// is <see cref="TransitionKind.Blocked" />, it lists the guards that did not pass, and the state is
-    /// unchanged. A blocked trigger is returned, not thrown. An exception thrown by a guard propagates
-    /// unchanged, leaves the state unchanged, and stops any later guard or the fallback from being used.
+    /// any action runs. When none passes and there is no fallback, the trigger is blocked: the result's kind
+    /// is <see cref="TransitionKind.Blocked" />, it lists the guards that did not pass, no action runs and the
+    /// state is unchanged. A blocked trigger is returned, not thrown.
+    /// </para>
+    /// <para>
+    /// When the trigger is permitted, the machine runs, in order: the source's exit actions; the transition
+    /// action; the commit, when <see cref="State" /> becomes the destination; the destination's entry actions;
+    /// and its entry actions for this trigger. Every action receives the same transition this method returns.
+    /// </para>
+    /// <para>
+    /// An exception thrown by a guard or an action propagates unchanged, and the rest of the firing is skipped.
+    /// Nothing that already ran is undone. When a guard, an exit action or the transition action throws, the
+    /// state is unchanged; when an entry action throws, the machine stays in the destination.
+    /// </para>
     /// </remarks>
     /// <param name="trigger">The trigger to fire.</param>
     /// <returns>The transition the trigger caused, or the blocked result.</returns>
@@ -89,10 +100,14 @@ public sealed class StateMachine<TState, TTrigger>
         _isConfigurationClosed = true;
 
         var source = State;
-        var registrations = FindRegistrationsOrDefault(source, trigger) ??
+
+        if (!_configurations.TryGetValue(source, out var sourceConfiguration) ||
+            sourceConfiguration.FindRegistrationsOrDefault(trigger) is not { } registrations)
+        {
             throw new InvalidOperationException(
                 $"Trigger '{trigger}' is not handled in state '{source}': the state has no registration for it. " +
                 $"Permit it with Configure({source}).Permit({trigger}, destination), or another registration for the trigger.");
+        }
 
         var registration = registrations.FindApplicableRegistrationOrDefault(out var failedGuards);
 
@@ -101,10 +116,20 @@ public sealed class StateMachine<TState, TTrigger>
             return new Transition<TState, TTrigger>(source, source, trigger, TransitionKind.Blocked, null, failedGuards);
         }
 
-        State = registration.Destination;
+        var destination = registration.Destination;
+        var transition = new Transition<TState, TTrigger>(source, destination, trigger, TransitionKind.Transitioned, null, failedGuards);
 
-        return new Transition<TState, TTrigger>(source, registration.Destination, trigger, TransitionKind.Transitioned, null,
-            failedGuards);
+        sourceConfiguration.RunExitActions(transition);
+        registration.TransitionAction?.Invoke(transition);
+
+        State = destination;
+
+        if (_configurations.TryGetValue(destination, out var destinationConfiguration))
+        {
+            destinationConfiguration.RunEntryActions(transition);
+        }
+
+        return transition;
     }
 
     /// <summary>
@@ -120,12 +145,5 @@ public sealed class StateMachine<TState, TTrigger>
                 $"State '{state}' cannot be configured: configuration closed when the first trigger was fired. " +
                 "Configure every state before firing.");
         }
-    }
-
-    private TriggerRegistrations<TState>? FindRegistrationsOrDefault(TState state, TTrigger trigger)
-    {
-        return _configurations.TryGetValue(state, out var configuration) ?
-            configuration.FindRegistrationsOrDefault(trigger) :
-            null;
     }
 }
