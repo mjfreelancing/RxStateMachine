@@ -18,5 +18,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (`TransitionKind.Transitioned`), payload and failed guards. A trigger the current state has no
   registration for throws `InvalidOperationException` and leaves the state unchanged.
 - Configuration closes when the first trigger is fired; configuring after that throws.
+- `StateConfiguration<TState, TTrigger>.PermitIf`, a permit that applies only when its guard passes. A
+  trigger can have several guarded permits; they are evaluated in registration order and the first that
+  passes wins. A guard is described by its own source text unless a description is given.
+- `StateConfiguration<TState, TTrigger>.PermitOtherwise`, the fallback used when none of a trigger's guards
+  passes.
+- A trigger whose guards all fail, with no fallback, returns a `TransitionKind.Blocked` result listing the
+  failed guards and leaves the state unchanged. An exception thrown by a guard propagates unchanged.
+- A trigger with an unguarded permit cannot also have a guarded permit or a fallback; configuring one
+  throws.
 
 [Unreleased]: https://github.com/mjfreelancing/RxStateMachine/commits/main/

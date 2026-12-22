@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0002-core-transitions.md`
 - Status: In Progress
 - Started: 2026-12-21
-- Progress: 4/52
+- Progress: 8/52
 
 ## Settled for delivery
 
@@ -81,14 +81,19 @@ one per file, in `src/RxStateMachine/`; tests mirror them in `tests/RxStateMachi
 - Touches: `StateConfiguration.cs`, `StateMachine.cs`, `TransitionKind.cs`, the internal guard type; the
   same fixtures.
 - Validation: as Stage 1.
-- Progress: 0/4 complete
+- Progress: 4/4 complete
 - Notes: guard evaluation lives in one place from the start, as the C# rules require, so later stages
-  reuse it for every kind of registration.
+  reuse it for every kind of registration (`TriggerRegistrations.FindApplicableRegistrationOrDefault`).
+  A guard description passed explicitly as `null`, empty or white space is rejected as an argument error.
+  A fallback with no guarded registrations beside it applies unconditionally. The duplicate-permit
+  message from Stage 1 now names the fallback. The 36 new tests and the reworded Stage 1 test started red
+  (22 on `NotImplementedException`, 15 on the wrong exception or message); all 64 are green on both
+  targets, with 100% line and branch coverage of the library.
 
-- [ ] 2.1 **Tests (red)** — `PermitIf` passing and failing; first passing guard wins and later guards are not evaluated; blocked result with destination equal to source and every failed guard in evaluation order; default description is the guard's source text, a written one replaces it; `PermitOtherwise` used only when no guard passes; a throwing guard propagates unchanged, leaves the state and skips later guards and the fallback; an unguarded permit beside guarded ones is a configuration error; null guard
-- [ ] 2.2 **Green** — `PermitIf` with an optional description captured by `[CallerArgumentExpression]`, `PermitOtherwise`, ordered evaluation, the `Blocked` kind
-- [ ] 2.3 Public API file and `CHANGELOG.md` updated
-- [ ] 2.4 Run the targeted tests and format the changed files
+- [x] 2.1 **Tests (red)** — `PermitIf` passing and failing; first passing guard wins and later guards are not evaluated; blocked result with destination equal to source and every failed guard in evaluation order; default description is the guard's source text, a written one replaces it; `PermitOtherwise` used only when no guard passes; a throwing guard propagates unchanged, leaves the state and skips later guards and the fallback; an unguarded permit beside guarded ones is a configuration error; null guard
+- [x] 2.2 **Green** — `PermitIf` with an optional description captured by `[CallerArgumentExpression]`, `PermitOtherwise`, ordered evaluation, the `Blocked` kind
+- [x] 2.3 Public API file and `CHANGELOG.md` updated
+- [x] 2.4 Run the targeted tests and format the changed files
 
 ## Stage 3 — Actions and the order of operations
 

@@ -184,6 +184,254 @@ public class StateMachineFixture
         }
     }
 
+    public class Guards : StateMachineFixture
+    {
+        [Fact]
+        public void Should_Move_To_The_Destination_When_The_Guard_Passes()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).PermitIf(LightTrigger.SwitchOn, LightState.On, () => true);
+
+            var transition = machine.Fire(LightTrigger.SwitchOn);
+
+            transition.Kind.ShouldBe(TransitionKind.Transitioned);
+            transition.Destination.ShouldBe(LightState.On);
+            transition.FailedGuards.ShouldBeEmpty();
+            machine.State.ShouldBe(LightState.On);
+        }
+
+        [Fact]
+        public void Should_Return_A_Blocked_Result_When_The_Guard_Fails()
+        {
+            var hasPower = false;
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).PermitIf(LightTrigger.SwitchOn, LightState.On, () => hasPower);
+
+            var transition = machine.Fire(LightTrigger.SwitchOn);
+
+            transition.Source.ShouldBe(LightState.Off);
+            transition.Destination.ShouldBe(LightState.Off);
+            transition.Trigger.ShouldBe(LightTrigger.SwitchOn);
+            transition.Kind.ShouldBe(TransitionKind.Blocked);
+            transition.Payload.ShouldBeNull();
+            transition.FailedGuards.ShouldBe(["() => hasPower"]);
+        }
+
+        [Fact]
+        public void Should_Leave_The_State_Unchanged_When_The_Trigger_Is_Blocked()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).PermitIf(LightTrigger.SwitchOn, LightState.On, () => false);
+
+            machine.Fire(LightTrigger.SwitchOn);
+
+            machine.State.ShouldBe(LightState.Off);
+        }
+
+        [Fact]
+        public void Should_Describe_A_Guard_Passed_As_A_Variable_By_The_Variable_Name()
+        {
+            Func<bool> hasPower = () => false;
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).PermitIf(LightTrigger.SwitchOn, LightState.On, hasPower);
+
+            var transition = machine.Fire(LightTrigger.SwitchOn);
+
+            transition.FailedGuards.ShouldBe(["hasPower"]);
+        }
+
+        [Fact]
+        public void Should_Describe_A_Guard_By_Its_Written_Description()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).PermitIf(LightTrigger.SwitchOn, LightState.On, () => false, "the light has power");
+
+            var transition = machine.Fire(LightTrigger.SwitchOn);
+
+            transition.FailedGuards.ShouldBe(["the light has power"]);
+        }
+
+        [Fact]
+        public void Should_List_Every_Failed_Guard_In_Evaluation_Order()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => false, "the light has power")
+                .PermitIf(LightTrigger.SwitchOn, LightState.Broken, () => false, "the bulb has failed");
+
+            var transition = machine.Fire(LightTrigger.SwitchOn);
+
+            transition.FailedGuards.ShouldBe(["the light has power", "the bulb has failed"]);
+        }
+
+        [Fact]
+        public void Should_Use_The_First_Registration_Whose_Guard_Passes()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => false, "the light has power")
+                .PermitIf(LightTrigger.SwitchOn, LightState.Broken, () => true, "the bulb has failed")
+                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => true, "the switch works");
+
+            var transition = machine.Fire(LightTrigger.SwitchOn);
+
+            transition.Destination.ShouldBe(LightState.Broken);
+        }
+
+        [Fact]
+        public void Should_Leave_The_Failed_Guards_Empty_When_A_Later_Guard_Passes()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitIf(LightTrigger.SwitchOn, LightState.Broken, () => false, "the bulb has failed")
+                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => true, "the light has power");
+
+            var transition = machine.Fire(LightTrigger.SwitchOn);
+
+            transition.Kind.ShouldBe(TransitionKind.Transitioned);
+            transition.FailedGuards.ShouldBeEmpty();
+        }
+
+        [Fact]
+        public void Should_Not_Evaluate_Guards_After_The_One_That_Passes()
+        {
+            var evaluated = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => Evaluate(evaluated, "first", false), "first")
+                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => Evaluate(evaluated, "second", true), "second")
+                .PermitIf(LightTrigger.SwitchOn, LightState.Broken, () => Evaluate(evaluated, "third", true), "third");
+
+            machine.Fire(LightTrigger.SwitchOn);
+
+            evaluated.ShouldBe(["first", "second"]);
+        }
+
+        [Fact]
+        public void Should_Propagate_A_Guard_Exception_Unchanged()
+        {
+            var failure = new InvalidOperationException("The power sensor is offline.");
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).PermitIf(LightTrigger.SwitchOn, LightState.On, () => throw failure, "the light has power");
+
+            var fire = () => machine.Fire(LightTrigger.SwitchOn);
+
+            fire.ShouldThrow<InvalidOperationException>().ShouldBeSameAs(failure);
+        }
+
+        [Fact]
+        public void Should_Leave_The_State_Unchanged_When_A_Guard_Throws()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => throw new TimeoutException(), "the light has power");
+
+            Should.Throw<TimeoutException>(() => machine.Fire(LightTrigger.SwitchOn));
+
+            machine.State.ShouldBe(LightState.Off);
+        }
+
+        [Fact]
+        public void Should_Not_Evaluate_Later_Guards_When_A_Guard_Throws()
+        {
+            var evaluated = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => Evaluate(evaluated, "first", false), "first")
+                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => throw new TimeoutException(), "second")
+                .PermitIf(LightTrigger.SwitchOn, LightState.Broken, () => Evaluate(evaluated, "third", true), "third");
+
+            Should.Throw<TimeoutException>(() => machine.Fire(LightTrigger.SwitchOn));
+
+            evaluated.ShouldBe(["first"]);
+        }
+
+        private static bool Evaluate(List<string> evaluated, string name, bool result)
+        {
+            evaluated.Add(name);
+            return result;
+        }
+    }
+
+    public class Fallback : StateMachineFixture
+    {
+        [Fact]
+        public void Should_Use_The_Fallback_When_No_Guard_Passes()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => false, "the light has power")
+                .PermitOtherwise(LightTrigger.SwitchOn, LightState.Broken);
+
+            var transition = machine.Fire(LightTrigger.SwitchOn);
+
+            transition.Kind.ShouldBe(TransitionKind.Transitioned);
+            transition.Destination.ShouldBe(LightState.Broken);
+            transition.FailedGuards.ShouldBeEmpty();
+            machine.State.ShouldBe(LightState.Broken);
+        }
+
+        [Fact]
+        public void Should_Not_Use_The_Fallback_When_A_Guard_Passes()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => true, "the light has power")
+                .PermitOtherwise(LightTrigger.SwitchOn, LightState.Broken);
+
+            var transition = machine.Fire(LightTrigger.SwitchOn);
+
+            transition.Destination.ShouldBe(LightState.On);
+        }
+
+        [Fact]
+        public void Should_Evaluate_The_Guards_Before_A_Fallback_Registered_First()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitOtherwise(LightTrigger.SwitchOn, LightState.Broken)
+                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => true, "the light has power");
+
+            var transition = machine.Fire(LightTrigger.SwitchOn);
+
+            transition.Destination.ShouldBe(LightState.On);
+        }
+
+        [Fact]
+        public void Should_Use_A_Fallback_That_Has_No_Guarded_Registrations()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).PermitOtherwise(LightTrigger.SwitchOn, LightState.On);
+
+            var transition = machine.Fire(LightTrigger.SwitchOn);
+
+            transition.Destination.ShouldBe(LightState.On);
+        }
+
+        [Fact]
+        public void Should_Not_Use_The_Fallback_When_A_Guard_Throws()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => throw new TimeoutException(), "the light has power")
+                .PermitOtherwise(LightTrigger.SwitchOn, LightState.Broken);
+
+            Should.Throw<TimeoutException>(() => machine.Fire(LightTrigger.SwitchOn));
+
+            machine.State.ShouldBe(LightState.Off);
+        }
+    }
+
     public class Equality : StateMachineFixture
     {
         private sealed record Step(string Name);

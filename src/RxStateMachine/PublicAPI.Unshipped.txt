@@ -1,6 +1,8 @@
 #nullable enable
 RxStateMachine.StateConfiguration<TState, TTrigger>
 RxStateMachine.StateConfiguration<TState, TTrigger>.Permit(TTrigger trigger, TState destinationState) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateConfiguration<TState, TTrigger>.PermitIf(TTrigger trigger, TState destinationState, System.Func<bool>! guard, string? guardDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateConfiguration<TState, TTrigger>.PermitOtherwise(TTrigger trigger, TState destinationState) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
 RxStateMachine.StateMachine<TState, TTrigger>
 RxStateMachine.StateMachine<TState, TTrigger>.Configure(TState state) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
 RxStateMachine.StateMachine<TState, TTrigger>.Fire(TTrigger trigger) -> RxStateMachine.Transition<TState, TTrigger>!
@@ -16,6 +18,7 @@ RxStateMachine.Transition<TState, TTrigger>.Payload.get -> object?
 RxStateMachine.Transition<TState, TTrigger>.Source.get -> TState
 RxStateMachine.Transition<TState, TTrigger>.Trigger.get -> TTrigger
 RxStateMachine.TransitionKind
+RxStateMachine.TransitionKind.Blocked = 1 -> RxStateMachine.TransitionKind
 RxStateMachine.TransitionKind.Transitioned = 0 -> RxStateMachine.TransitionKind
 override RxStateMachine.Transition<TState, TTrigger>.Equals(object? obj) -> bool
 override RxStateMachine.Transition<TState, TTrigger>.GetHashCode() -> int

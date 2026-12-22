@@ -22,8 +22,6 @@ public sealed class StateMachine<TState, TTrigger>
     where TState : notnull
     where TTrigger : notnull
 {
-    private static readonly IReadOnlyList<string> NoFailedGuards = [];
-
     private readonly Dictionary<TState, StateConfiguration<TState, TTrigger>> _configurations = [];
     private bool _isConfigurationClosed;
 
@@ -71,8 +69,15 @@ public sealed class StateMachine<TState, TTrigger>
     /// Fires a trigger in the current state, and returns what happened. The first call closes the
     /// configuration.
     /// </summary>
+    /// <remarks>
+    /// The state's guards for the trigger are evaluated first, one at a time in registration order, before
+    /// anything else runs. When none passes and there is no fallback, the trigger is blocked: the result's kind
+    /// is <see cref="TransitionKind.Blocked" />, it lists the guards that did not pass, and the state is
+    /// unchanged. A blocked trigger is returned, not thrown. An exception thrown by a guard propagates
+    /// unchanged, leaves the state unchanged, and stops any later guard or the fallback from being used.
+    /// </remarks>
     /// <param name="trigger">The trigger to fire.</param>
-    /// <returns>The transition the trigger caused.</returns>
+    /// <returns>The transition the trigger caused, or the blocked result.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="trigger" /> is <see langword="null" />.</exception>
     /// <exception cref="InvalidOperationException">
     /// The current state has no registration for the trigger. The state is unchanged.
@@ -84,15 +89,22 @@ public sealed class StateMachine<TState, TTrigger>
         _isConfigurationClosed = true;
 
         var source = State;
-        var registration = FindRegistrationOrDefault(source, trigger) ??
+        var registrations = FindRegistrationsOrDefault(source, trigger) ??
             throw new InvalidOperationException(
                 $"Trigger '{trigger}' is not handled in state '{source}': the state has no registration for it. " +
                 $"Permit it with Configure({source}).Permit({trigger}, destination), or another registration for the trigger.");
 
+        var registration = registrations.FindApplicableRegistrationOrDefault(out var failedGuards);
+
+        if (registration is null)
+        {
+            return new Transition<TState, TTrigger>(source, source, trigger, TransitionKind.Blocked, null, failedGuards);
+        }
+
         State = registration.Destination;
 
         return new Transition<TState, TTrigger>(source, registration.Destination, trigger, TransitionKind.Transitioned, null,
-            NoFailedGuards);
+            failedGuards);
     }
 
     /// <summary>
@@ -110,10 +122,10 @@ public sealed class StateMachine<TState, TTrigger>
         }
     }
 
-    private TriggerRegistration<TState>? FindRegistrationOrDefault(TState state, TTrigger trigger)
+    private TriggerRegistrations<TState>? FindRegistrationsOrDefault(TState state, TTrigger trigger)
     {
         return _configurations.TryGetValue(state, out var configuration) ?
-            configuration.FindRegistrationOrDefault(trigger) :
+            configuration.FindRegistrationsOrDefault(trigger) :
             null;
     }
 }
