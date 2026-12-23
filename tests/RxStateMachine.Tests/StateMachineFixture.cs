@@ -1363,6 +1363,20 @@ public class StateMachineFixture
         }
 
         [Fact]
+        public void Should_Accept_A_Payload_Type_Declared_After_The_Trigger_Is_Registered()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).Permit(LightTrigger.Dim, LightState.On);
+            var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
+
+            var transition = machine.Fire(dim, 40);
+
+            transition.Kind.ShouldBe(TransitionKind.Transitioned);
+            transition.Payload.ShouldBe(40);
+            machine.State.ShouldBe(LightState.On);
+        }
+
+        [Fact]
         public void Should_Pass_The_Payload_To_The_Guard()
         {
             var received = new List<int>();
