@@ -308,6 +308,12 @@ a before/after comparison taken on the same machine, in its description or stage
 stored baseline and no CI threshold, because timings from different machines or runs are not
 comparable.
 
+The allocation history, [docs/allocation-history.md](../allocation-history.md), records the allocated bytes of
+every benchmark at the end of delivering each PRD that touches a hot path. Entries are newest first: a
+dated section saying what changed that may affect the results, then a table of allocated bytes per
+benchmark with one column per runtime tested that day. It is kept for reference, never a baseline or a
+gate.
+
 ## Samples
 
 ### 27. Samples run as smoke checks, never as the only test

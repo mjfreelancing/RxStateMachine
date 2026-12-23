@@ -20,6 +20,7 @@ a reason to ask, not to invent a folder.
 | A significant technical decision, and why                 | `docs/adr/` — see [adr/README.md](adr/README.md)                                                    |
 | A binding coding or engineering convention                | `docs/standards/` — see [standards/README.md](standards/README.md)                                  |
 | How a concept works as a whole (the observable model, …)  | `docs/explanation/` (created when the first page is written)                                        |
+| Allocated bytes per benchmark, at the end of each hot-path PRD | [allocation-history.md](allocation-history.md) ([testing.md](standards/testing.md) rule 26) |
 | A rule an agent must follow                               | `.github/instructions/` — the condensed rule plus a citation of its ADR or rule document            |
 | A term with a precise meaning                             | the Terms section of the PRD that introduces it; a shared glossary is created when terms repeat     |
 

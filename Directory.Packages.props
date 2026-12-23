@@ -20,4 +20,9 @@
     <PackageVersion Include="Microsoft.Reactive.Testing" Version="7.0.0" />
   </ItemGroup>
 
+  <ItemGroup Label="Benchmarks">
+    <!-- A preview, because the latest stable release (0.15.8) does not recognise the .NET 11 runtime. Move to the next stable release that does. -->
+    <PackageVersion Include="BenchmarkDotNet" Version="0.16.0-preview.2" />
+  </ItemGroup>
+
 </Project>

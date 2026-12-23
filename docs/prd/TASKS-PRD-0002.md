@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0002-core-transitions.md`
 - Status: In Progress
 - Started: 2026-12-21
-- Progress: 24/52
+- Progress: 29/52
 
 ## Settled for delivery
 
@@ -68,6 +68,9 @@ Choices the PRD left open, agreed before the plan was written:
   argument error throws inside the action; only valid calls are queued.
 - **The outermost result (H1).** The outermost `Fire` returns the transition for its own trigger, not for the
   last queued one.
+- **BenchmarkDotNet on .NET 11 (J1, J2).** The project uses 0.16.0-preview.2, because the latest stable
+  release, 0.15.8, does not recognise the .NET 11 runtime and stops before running. It moves to the next
+  stable release that does.
 - **A dynamic destination of `null` (G4).** Throws `InvalidOperationException` before any action and leaves
   the state unchanged.
 
@@ -236,15 +239,18 @@ one per file, in `src/RxStateMachine/`; tests mirror them in `tests/RxStateMachi
   (repository layout).
 - Validation: `pwsh ./build.ps1` (the project builds on both targets; benchmarks are not run by the build);
   `dotnet run -c Release --project benchmarks/RxStateMachine.Benchmarks --framework <each target>`.
-- Progress: 0/5 complete
+- Progress: 5/5 complete
 - Notes: no tests; the benchmarks are infrastructure. If engine code changes after this stage, the entry is
-  re-run before close-out.
+  re-run before close-out. BenchmarkDotNet 0.15.8 stopped on .NET 11 with an unrecognised runtime, so the
+  project uses 0.16.0-preview.2 (settled above); both targets were then run with it and the default job.
+  Allocated bytes were the same on both runtimes: 48 B for a simple or guarded transition, 72 B with an
+  `int` payload, which is boxed.
 
-- [ ] 7.1 **Project** — the benchmark project with benchmarks for a simple transition, a guarded transition and a transition with a payload, reporting allocated bytes; added to the solution, its package version and its `.editorconfig` section
-- [ ] 7.2 **Run** — run on `net10.0` and `net11.0`, and write `docs/allocation-history.md`: newest first, a dated section saying what changed, a table of allocated bytes per benchmark with one column per runtime
-- [ ] 7.3 **Rule 26** — add the allocation history to [testing.md](../standards/testing.md) rule 26: an entry at the end of each PRD that touches a hot path, kept for reference, never a baseline or a gate
-- [ ] 7.4 **Maps** — `docs/README.md` row for the allocation history; the repository layout in `README.md`
-- [ ] 7.5 Run `pwsh ./build.ps1` and format the changed files
+- [x] 7.1 **Project** — the benchmark project with benchmarks for a simple transition, a guarded transition and a transition with a payload, reporting allocated bytes; added to the solution, its package version and its `.editorconfig` section
+- [x] 7.2 **Run** — run on `net10.0` and `net11.0`, and write `docs/allocation-history.md`: newest first, a dated section saying what changed, a table of allocated bytes per benchmark with one column per runtime
+- [x] 7.3 **Rule 26** — add the allocation history to [testing.md](../standards/testing.md) rule 26: an entry at the end of each PRD that touches a hot path, kept for reference, never a baseline or a gate
+- [x] 7.4 **Maps** — `docs/README.md` row for the allocation history; the repository layout in `README.md`
+- [x] 7.5 Run `pwsh ./build.ps1` and format the changed files
 
 ## Stage 8 — Samples
 
