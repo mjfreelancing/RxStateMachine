@@ -118,10 +118,10 @@ recorded in the public API files and XML documentation.
 
 ### H. Reentrancy and threading
 
-- **H1.** A trigger fired from inside an action is queued behind the current firing; that inner `Fire` returns at once with kind `Queued`. Queued triggers run in the order they were fired, after the current firing's last entry action, before the outermost `Fire` returns.
+- **H1.** A trigger fired from inside an action is queued behind the current firing; that inner `Fire` returns at once with kind `Queued`. Queued triggers run in the order they were fired, after the current firing's last entry action, before the outermost `Fire` returns. The inner call's arguments are checked when it is made, so an argument error throws inside the action; whether the trigger is handled is decided when it runs. The outermost `Fire` returns the transition for its own trigger.
 - **H2.** Queued triggers are processed in a loop, not by recursion, so a long chain of triggers fired from actions cannot overflow the stack.
 - **H3.** When a queued trigger fails (unhandled or a fault), the exception propagates out of the outermost `Fire`, after the state is settled as in G3, and triggers still queued behind it are discarded.
-- **H4.** Firing from inside a guard throws `InvalidOperationException`.
+- **H4.** Firing from inside a guard or a dynamic-destination function throws `InvalidOperationException`.
 - **H5.** A `Fire` from another thread while a firing is in progress is detected and throws `InvalidOperationException` saying concurrent firing is not supported. Calls from different threads that do not overlap are allowed. The XML documentation states that the machine is not thread-safe and the caller serialises access.
 
 ### I. Configuration validation and lifecycle
@@ -150,7 +150,7 @@ recorded in the public API files and XML documentation.
 - **L3.** Two registrations for one trigger with guards that would both pass — registration order decides (B4); it is not a configuration error, because guards cannot be compared.
 - **L4.** A dynamic destination returns a state that has no configuration — a valid destination (A6); the transition completes.
 - **L5.** A guarded reentry and a guarded permit for the same trigger — whichever guard passes first decides (B4).
-- **L6.** An entry action, an exit action or a transition action fires a trigger — queued (H1). A guard fires a trigger — throws (H4).
+- **L6.** An entry action, an exit action or a transition action fires a trigger — queued (H1). A guard or a dynamic-destination function fires a trigger — throws (H4).
 - **L7.** A trigger fired from an action, on a machine whose current firing then faults — the fault propagates from the outermost `Fire` and the queued trigger is discarded (H3).
 - **L8.** A chain of many thousands of triggers, each fired from the previous one's entry action — completes without stack overflow (H2).
 - **L9.** A null state passed to the constructor or `Configure`, a null trigger passed to `Fire`, or a null guard or action — `ArgumentNullException` (A1, I2).

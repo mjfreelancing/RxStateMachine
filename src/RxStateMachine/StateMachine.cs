@@ -17,6 +17,11 @@ namespace RxStateMachine;
 /// equality is compared by reference. Mutating a state object the machine holds is unsafe, because the
 /// machine may no longer find its configuration.
 /// </para>
+/// <para>
+/// A machine is not thread-safe: the caller serialises access. A call to fire a trigger from another thread
+/// while a firing is in progress throws <see cref="InvalidOperationException" />; calls from different threads
+/// that do not overlap are allowed.
+/// </para>
 /// </remarks>
 /// <typeparam name="TState">The type of the machine's states.</typeparam>
 /// <typeparam name="TTrigger">The type of the machine's triggers.</typeparam>
@@ -26,7 +31,10 @@ public sealed class StateMachine<TState, TTrigger>
 {
     private readonly Dictionary<TState, StateConfiguration<TState, TTrigger>> _configurations = [];
     private readonly Dictionary<TTrigger, Type> _payloadTypes = [];
+    private readonly Queue<(TTrigger Trigger, object? Payload)> _queuedTriggers = [];
     private bool _isConfigurationClosed;
+    private int _firingThreadId;
+    private bool _isDeciding;
 
     /// <summary>
     /// Gets the current state.
@@ -140,13 +148,31 @@ public sealed class StateMachine<TState, TTrigger>
     /// machine stays in the destination. A destination function that returns <see langword="null" /> is
     /// treated as a fault: it throws before any action, and the state is unchanged.
     /// </para>
+    /// <para>
+    /// Every firing runs to completion before the next starts. A trigger fired from inside an action is not run
+    /// at once: it is queued, and that call returns a result of kind <see cref="TransitionKind.Queued" />, whose
+    /// destination is the current state. Its arguments are checked when it is fired. Queued triggers run in the
+    /// order they were fired, in a loop, after the current firing's last entry action and before the outermost
+    /// call returns; the outermost call returns the transition for its own trigger. When a queued trigger is
+    /// unhandled or faults, the exception propagates out of the outermost call, with the state settled as
+    /// described above, and the triggers still queued behind it are discarded. A guard or a destination function
+    /// that fires a trigger throws <see cref="InvalidOperationException" />.
+    /// </para>
     /// </remarks>
     /// <param name="trigger">The trigger to fire.</param>
-    /// <returns>The transition the trigger caused, or the blocked result.</returns>
+    /// <returns>
+    /// The transition the trigger caused, the blocked result, or a result of kind
+    /// <see cref="TransitionKind.Queued" /> when the trigger was fired from inside an action.
+    /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="trigger" /> is <see langword="null" />.</exception>
+    /// <exception cref="ArgumentException">
+    /// The machine declares a payload type for the trigger, so it must be fired with a payload. The state is
+    /// unchanged.
+    /// </exception>
     /// <exception cref="InvalidOperationException">
-    /// The current state has no registration for the trigger, or a destination function returned
-    /// <see langword="null" />. The state is unchanged.
+    /// The current state has no registration for the trigger, a destination function returned
+    /// <see langword="null" />, the call was made from a guard or a destination function, or another thread is
+    /// firing a trigger on this machine. The state is unchanged.
     /// </exception>
     public Transition<TState, TTrigger> Fire(TTrigger trigger)
     {
@@ -159,13 +185,18 @@ public sealed class StateMachine<TState, TTrigger>
 
     /// <summary>
     /// Fires a trigger with its payload in the current state, and returns what happened. The first call that
-    /// passes the argument checks closes the configuration. The payload is checked before any guard runs; then the firing proceeds as <see cref="Fire(TTrigger)" /> describes, and
-    /// every payload-aware guard, action and destination function receives the payload.
+    /// passes the argument checks closes the configuration. The payload is checked before any guard runs; then
+    /// the firing proceeds as <see cref="Fire(TTrigger)" /> describes, including queuing when it is called from
+    /// inside an action, and every payload-aware guard, action and destination function receives the payload.
     /// </summary>
     /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
     /// <param name="trigger">The trigger, as the descriptor <see cref="SetTriggerPayload{TPayload}(TTrigger)" /> returned.</param>
     /// <param name="payload">The payload.</param>
-    /// <returns>The transition the trigger caused, or the blocked result; either carries the payload.</returns>
+    /// <returns>
+    /// The transition the trigger caused, the blocked result, or a result of kind
+    /// <see cref="TransitionKind.Queued" /> when the trigger was fired from inside an action; each carries the
+    /// payload.
+    /// </returns>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="trigger" /> or <paramref name="payload" /> is <see langword="null" />.
     /// </exception>
@@ -174,8 +205,9 @@ public sealed class StateMachine<TState, TTrigger>
     /// unchanged.
     /// </exception>
     /// <exception cref="InvalidOperationException">
-    /// The current state has no registration for the trigger, or a destination function returned
-    /// <see langword="null" />. The state is unchanged.
+    /// The current state has no registration for the trigger, a destination function returned
+    /// <see langword="null" />, the call was made from a guard or a destination function, or another thread is
+    /// firing a trigger on this machine. The state is unchanged.
     /// </exception>
     public Transition<TState, TTrigger> Fire<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger, TPayload payload)
         where TPayload : notnull
@@ -215,8 +247,62 @@ public sealed class StateMachine<TState, TTrigger>
 
     private Transition<TState, TTrigger> FireTrigger(TTrigger trigger, object? payload)
     {
-        _isConfigurationClosed = true;
+        var currentThreadId = Environment.CurrentManagedThreadId;
+        var firingThreadId = Interlocked.CompareExchange(ref _firingThreadId, currentThreadId, 0);
 
+        if (firingThreadId != 0)
+        {
+            return QueueTrigger(trigger, payload, firingThreadId == currentThreadId);
+        }
+
+        try
+        {
+            _isConfigurationClosed = true;
+
+            var transition = RunTrigger(trigger, payload);
+
+            // A loop, not recursion: a trigger fired from an action is queued, so a chain of any length keeps the
+            // stack at one firing.
+            while (_queuedTriggers.TryDequeue(out var queued))
+            {
+                RunTrigger(queued.Trigger, queued.Payload);
+            }
+
+            return transition;
+        }
+        finally
+        {
+            // A failure discards the triggers still queued, and the machine accepts the next call. The deciding
+            // flag needs no reset here: FindApplicableRegistration and SelectDestination clear it themselves, even
+            // when a guard or a destination function throws.
+            _queuedTriggers.Clear();
+            Volatile.Write(ref _firingThreadId, 0);
+        }
+    }
+
+    private Transition<TState, TTrigger> QueueTrigger(TTrigger trigger, object? payload, bool isFiringThread)
+    {
+        if (!isFiringThread)
+        {
+            throw new InvalidOperationException(
+                $"Trigger '{trigger}' cannot be fired: another thread is firing a trigger on this machine. " +
+                "Concurrent firing is not supported; serialise the calls to Fire.");
+        }
+
+        if (_isDeciding)
+        {
+            throw new InvalidOperationException(
+                $"Trigger '{trigger}' cannot be fired from a guard or a destination function: they decide what a trigger does " +
+                "and must not fire one. Fire it from an action, where it is queued.");
+        }
+
+        _queuedTriggers.Enqueue((trigger, payload));
+
+        return new Transition<TState, TTrigger>(State, State, trigger, TransitionKind.Queued, payload, []);
+    }
+
+    private Transition<TState, TTrigger> RunTrigger(TTrigger trigger, object? payload)
+    {
         var source = State;
 
         if (!_configurations.TryGetValue(source, out var sourceConfiguration) ||
@@ -227,7 +313,7 @@ public sealed class StateMachine<TState, TTrigger>
                 $"Permit it with Configure({source}).Permit({trigger}, destination), or another registration for the trigger.");
         }
 
-        var registration = registrations.FindApplicableRegistrationOrDefault(payload, out var failedGuards);
+        var registration = FindApplicableRegistration(registrations, payload, out var failedGuards);
 
         if (registration is null)
         {
@@ -244,7 +330,7 @@ public sealed class StateMachine<TState, TTrigger>
             return internalTransition;
         }
 
-        var destination = registration.SelectDestination.Invoke(source, payload);
+        var destination = SelectDestination(registration, source, payload);
 
         if (destination is null)
         {
@@ -268,6 +354,38 @@ public sealed class StateMachine<TState, TTrigger>
         }
 
         return transition;
+    }
+
+    // Guards decide whether a trigger applies, so a Fire from inside one throws rather than queues; the flag marks
+    // that window and is cleared however the guards finish.
+    private TriggerRegistration<TState, TTrigger>? FindApplicableRegistration(TriggerRegistrations<TState, TTrigger> registrations,
+        object? payload, out IReadOnlyList<string> failedGuards)
+    {
+        _isDeciding = true;
+
+        try
+        {
+            return registrations.FindApplicableRegistrationOrDefault(payload, out failedGuards);
+        }
+        finally
+        {
+            _isDeciding = false;
+        }
+    }
+
+    // A destination function decides where a trigger goes, so it is treated as a guard: a Fire from inside it throws.
+    private TState SelectDestination(TriggerRegistration<TState, TTrigger> registration, TState source, object? payload)
+    {
+        _isDeciding = true;
+
+        try
+        {
+            return registration.SelectDestination.Invoke(source, payload);
+        }
+        finally
+        {
+            _isDeciding = false;
+        }
     }
 
     private void ThrowIfPayloadTypeDiffers(TTrigger trigger, Type? payloadType, string usage, string remedy)

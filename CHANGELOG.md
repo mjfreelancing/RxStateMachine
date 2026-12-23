@@ -57,5 +57,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   a payload, throws `ArgumentException` before any guard runs and leaves the state unchanged. Declaring a
   trigger's payload type again with a different type, or after the first trigger is fired, throws
   `InvalidOperationException`.
+- Triggers run to completion. A trigger fired from inside an action is queued and returns a
+  `TransitionKind.Queued` result; queued triggers run in firing order, in a loop, after the current firing's
+  last entry action and before the outermost `Fire` returns, which returns the transition for its own
+  trigger. A queued trigger that is unhandled or faults throws from the outermost `Fire` and discards the
+  triggers queued behind it.
+- Firing from a guard or a dynamic-destination function, or from another thread while a firing is in
+  progress, throws `InvalidOperationException`. The machine is not thread-safe; calls from different threads
+  that do not overlap are allowed.
 
 [Unreleased]: https://github.com/mjfreelancing/RxStateMachine/commits/main/

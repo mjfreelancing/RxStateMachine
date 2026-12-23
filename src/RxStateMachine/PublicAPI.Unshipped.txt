@@ -69,6 +69,7 @@ RxStateMachine.Transition<TState, TTrigger>.Trigger.get -> TTrigger
 RxStateMachine.TransitionKind
 RxStateMachine.TransitionKind.Blocked = 3 -> RxStateMachine.TransitionKind
 RxStateMachine.TransitionKind.Internal = 2 -> RxStateMachine.TransitionKind
+RxStateMachine.TransitionKind.Queued = 4 -> RxStateMachine.TransitionKind
 RxStateMachine.TransitionKind.Reentered = 1 -> RxStateMachine.TransitionKind
 RxStateMachine.TransitionKind.Transitioned = 0 -> RxStateMachine.TransitionKind
 RxStateMachine.TriggerWithPayload<TTrigger, TPayload>

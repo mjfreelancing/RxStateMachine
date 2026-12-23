@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0002-core-transitions.md`
 - Status: In Progress
 - Started: 2026-12-21
-- Progress: 20/52
+- Progress: 24/52
 
 ## Settled for delivery
 
@@ -62,6 +62,12 @@ Choices the PRD left open, agreed before the plan was written:
 - **When configuration closes (I3).** At the first call to `Fire` that passes its argument checks. A call
   rejected for its arguments (a null trigger, or a missing, mismatched or null payload) leaves it open; I3,
   ADR-0002 and the XML documentation say so.
+- **Firing from a dynamic-destination function (H4).** Throws `InvalidOperationException`, as firing from a
+  guard does; H4, L6 and ADR-0005 say so.
+- **A trigger fired from an action (H1).** Its arguments are checked when the inner `Fire` is called, so an
+  argument error throws inside the action; only valid calls are queued.
+- **The outermost result (H1).** The outermost `Fire` returns the transition for its own trigger, not for the
+  last queued one.
 - **A dynamic destination of `null` (G4).** Throws `InvalidOperationException` before any action and leaves
   the state unchanged.
 
@@ -203,16 +209,22 @@ one per file, in `src/RxStateMachine/`; tests mirror them in `tests/RxStateMachi
 - Requirements: F2 (`Queued`), F3 (`Queued`), H1–H5; L6, L7, L8.
 - Touches: `StateMachine.cs`, `TransitionKind.cs`; `StateMachineFixture.cs`.
 - Validation: as Stage 1.
-- Progress: 0/4 complete
+- Progress: 4/4 complete
 - Notes: H5 is tested with an action that blocks on a signal while a second thread fires; no stress test.
-  The type's XML documentation states that the machine is not thread-safe. Open: what a `Fire` from inside
-  a dynamic-destination function does; it runs before any action, as a guard does. Decide at the start of
-  this stage.
+  The type's XML documentation states that the machine is not thread-safe. Firing from a
+  dynamic-destination function throws, as from a guard (settled above). The firing thread claims the
+  machine with `Interlocked.CompareExchange`, so two calls that start at once cannot both run. A flag set
+  while guards and destination functions run tells a call from them apart from one from an action; each of
+  the two methods that set it clears it in its own `finally`. Of the 17 new tests, 9 started red (on the
+  wrong exception or ordering) and 8 started green, because nested firing happened to give the same result
+  in those cases; the long-chain test was left out of the red run, because nested firing overflows the stack
+  and stops the test host. A later test, that an action can still queue a trigger after a guard threw,
+  started green. All 279 tests are green on both targets, with 100% line and branch coverage of the library.
 
-- [ ] 6.1 **Tests (red)** — a trigger fired from an entry, exit or transition action returns `Queued` with destination equal to source, and runs after the last entry action, before the outermost `Fire` returns, in firing order; a chain of many thousands of triggers fired from entry actions completes; a queued trigger that is unhandled or faults throws from the outermost `Fire`, with the state settled and the rest of the queue discarded; firing from a guard throws `InvalidOperationException`; an overlapping `Fire` from another thread throws `InvalidOperationException`, and non-overlapping calls from different threads are allowed
-- [ ] 6.2 **Green** — the queue and the processing loop, the in-guard check and the overlapping-call check
-- [ ] 6.3 Public API file and `CHANGELOG.md` updated
-- [ ] 6.4 Run the targeted tests and format the changed files
+- [x] 6.1 **Tests (red)** — a trigger fired from an entry, exit or transition action returns `Queued` with destination equal to source, and runs after the last entry action, before the outermost `Fire` returns, in firing order; a chain of many thousands of triggers fired from entry actions completes; a queued trigger that is unhandled or faults throws from the outermost `Fire`, with the state settled and the rest of the queue discarded; firing from a guard throws `InvalidOperationException`; an overlapping `Fire` from another thread throws `InvalidOperationException`, and non-overlapping calls from different threads are allowed
+- [x] 6.2 **Green** — the queue and the processing loop, the in-guard check and the overlapping-call check
+- [x] 6.3 Public API file and `CHANGELOG.md` updated
+- [x] 6.4 Run the targeted tests and format the changed files
 
 ## Stage 7 — Benchmarks and the allocation history
 

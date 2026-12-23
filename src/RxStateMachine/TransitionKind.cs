@@ -29,5 +29,12 @@ public enum TransitionKind
     /// lists every guard that did not pass. A blocked trigger is an expected outcome, so it is returned, not
     /// thrown.
     /// </summary>
-    Blocked
+    Blocked,
+
+    /// <summary>
+    /// The trigger was fired from inside an action while another trigger was being processed, so it was queued
+    /// to run after the current firing's last entry action, before the outermost fire returns. Nothing has run
+    /// for it yet; the destination equals the source.
+    /// </summary>
+    Queued
 }

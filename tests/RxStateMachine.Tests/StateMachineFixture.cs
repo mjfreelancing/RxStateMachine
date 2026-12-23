@@ -1710,6 +1710,428 @@ public class StateMachineFixture
         }
     }
 
+    public class RunToCompletion : StateMachineFixture
+    {
+        [Fact]
+        public void Should_Queue_A_Trigger_Fired_From_An_Entry_Action()
+        {
+            var log = new List<string>();
+            var queued = new List<Transition<LightState, LightTrigger>>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On);
+
+            machine.Configure(LightState.On)
+                .OnEntry(() =>
+                {
+                    queued.Add(machine.Fire(LightTrigger.Break));
+                    log.Add("entry");
+                })
+                .OnEntryFrom(LightTrigger.SwitchOn, () => log.Add("entry from SwitchOn"))
+                .Permit(LightTrigger.Break, LightState.Broken);
+
+            machine.Configure(LightState.Broken).OnEntry(() => log.Add("entry Broken"));
+
+            machine.Fire(LightTrigger.SwitchOn);
+
+            queued.Count.ShouldBe(1);
+            queued[0].Kind.ShouldBe(TransitionKind.Queued);
+            queued[0].Source.ShouldBe(LightState.On);
+            queued[0].Destination.ShouldBe(LightState.On);
+            queued[0].Trigger.ShouldBe(LightTrigger.Break);
+            queued[0].FailedGuards.ShouldBeEmpty();
+            log.ShouldBe(["entry", "entry from SwitchOn", "entry Broken"]);
+            machine.State.ShouldBe(LightState.Broken);
+        }
+
+        [Fact]
+        public void Should_Queue_A_Trigger_Fired_From_An_Exit_Action()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .OnExit(() =>
+                {
+                    var result = machine.Fire(LightTrigger.Break);
+                    log.Add($"exit {result.Kind} in {result.Source}");
+                })
+                .Permit(LightTrigger.SwitchOn, LightState.On);
+
+            machine.Configure(LightState.On)
+                .OnEntry(() => log.Add("entry On"))
+                .Permit(LightTrigger.Break, LightState.Broken);
+
+            machine.Fire(LightTrigger.SwitchOn);
+
+            log.ShouldBe(["exit Queued in Off", "entry On"]);
+            machine.State.ShouldBe(LightState.Broken);
+        }
+
+        [Fact]
+        public void Should_Queue_A_Trigger_Fired_From_A_Transition_Action()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => true,
+                    () => log.Add($"transition action {machine.Fire(LightTrigger.Break).Kind}"));
+
+            machine.Configure(LightState.On)
+                .OnEntry(() => log.Add("entry On"))
+                .Permit(LightTrigger.Break, LightState.Broken);
+
+            machine.Fire(LightTrigger.SwitchOn);
+
+            log.ShouldBe(["transition action Queued", "entry On"]);
+            machine.State.ShouldBe(LightState.Broken);
+        }
+
+        [Fact]
+        public void Should_Queue_A_Trigger_Fired_From_An_Internal_Action()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.On);
+
+            machine.Configure(LightState.On)
+                .InternalTransition(LightTrigger.Flicker, () => machine.Fire(LightTrigger.Break))
+                .Permit(LightTrigger.Break, LightState.Broken);
+
+            var transition = machine.Fire(LightTrigger.Flicker);
+
+            transition.Kind.ShouldBe(TransitionKind.Internal);
+            machine.State.ShouldBe(LightState.Broken);
+        }
+
+        [Fact]
+        public void Should_Run_Queued_Triggers_In_Firing_Order()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On);
+
+            machine.Configure(LightState.On)
+                .OnEntry(() =>
+                {
+                    machine.Fire(LightTrigger.Flicker);
+                    machine.Fire(LightTrigger.Break);
+                })
+                .InternalTransition(LightTrigger.Flicker, () => log.Add("flicker"))
+                .Permit(LightTrigger.Break, LightState.Broken);
+
+            machine.Configure(LightState.Broken).OnEntry(() => log.Add("broken"));
+
+            machine.Fire(LightTrigger.SwitchOn);
+
+            log.ShouldBe(["flicker", "broken"]);
+        }
+
+        [Fact]
+        public void Should_Return_The_Transition_For_Its_Own_Trigger_When_Queued_Triggers_Ran()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On);
+
+            machine.Configure(LightState.On)
+                .OnEntry(() => machine.Fire(LightTrigger.Break))
+                .Permit(LightTrigger.Break, LightState.Broken);
+
+            var transition = machine.Fire(LightTrigger.SwitchOn);
+
+            transition.Kind.ShouldBe(TransitionKind.Transitioned);
+            transition.Trigger.ShouldBe(LightTrigger.SwitchOn);
+            transition.Destination.ShouldBe(LightState.On);
+            machine.State.ShouldBe(LightState.Broken);
+        }
+
+        [Fact]
+        public void Should_Carry_The_Payload_In_A_Queued_Result_And_Pass_It_When_The_Trigger_Runs()
+        {
+            var received = new List<int>();
+            var queued = new List<Transition<LightState, LightTrigger>>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
+            machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On);
+
+            machine.Configure(LightState.On)
+                .OnEntryFrom(LightTrigger.SwitchOn, () => queued.Add(machine.Fire(dim, 40)))
+                .InternalTransition(dim, received.Add);
+
+            machine.Fire(LightTrigger.SwitchOn);
+
+            queued.Single().Payload.ShouldBe(40);
+            received.ShouldBe([40]);
+        }
+
+        [Fact]
+        public void Should_Check_The_Arguments_Of_A_Trigger_Fired_From_An_Action_When_It_Is_Fired()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.SetTriggerPayload<int>(LightTrigger.Dim);
+            machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On);
+
+            machine.Configure(LightState.On)
+                .OnEntry(() =>
+                {
+                    var fire = () => machine.Fire(LightTrigger.Dim);
+                    log.Add(fire.ShouldThrow<ArgumentException>().ParamName ?? "no parameter");
+                })
+                .Permit(LightTrigger.Dim, LightState.Broken);
+
+            machine.Fire(LightTrigger.SwitchOn);
+
+            log.ShouldBe(["trigger"]);
+            machine.State.ShouldBe(LightState.On);
+        }
+
+        [Fact]
+        public void Should_Complete_A_Long_Chain_Of_Triggers_Fired_From_Entry_Actions()
+        {
+            const int ChainLength = 100_000;
+            var entries = 0;
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .OnEntry(() => FireNext(LightTrigger.SwitchOn))
+                .Permit(LightTrigger.SwitchOn, LightState.On);
+
+            machine.Configure(LightState.On)
+                .OnEntry(() => FireNext(LightTrigger.SwitchOff))
+                .Permit(LightTrigger.SwitchOff, LightState.Off);
+
+            machine.Fire(LightTrigger.SwitchOn);
+
+            entries.ShouldBe(ChainLength);
+
+            void FireNext(LightTrigger trigger)
+            {
+                entries++;
+
+                if (entries < ChainLength)
+                {
+                    machine.Fire(trigger);
+                }
+            }
+        }
+
+        [Fact]
+        public void Should_Throw_From_The_Outermost_Fire_When_A_Queued_Trigger_Is_Unhandled()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On);
+
+            machine.Configure(LightState.On)
+                .OnEntry(() =>
+                {
+                    machine.Fire(LightTrigger.Reset);
+                    machine.Fire(LightTrigger.Flicker);
+                })
+                .InternalTransition(LightTrigger.Flicker, () => log.Add("flicker"));
+
+            var fire = () => machine.Fire(LightTrigger.SwitchOn);
+
+            fire.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+                "Trigger 'Reset' is not handled in state 'On': the state has no registration for it. " +
+                "Permit it with Configure(On).Permit(Reset, destination), or another registration for the trigger.");
+
+            machine.State.ShouldBe(LightState.On);
+            log.ShouldBeEmpty();
+        }
+
+        [Fact]
+        public void Should_Throw_From_The_Outermost_Fire_When_A_Queued_Trigger_Faults_And_Discard_The_Rest()
+        {
+            var failure = new InvalidOperationException("The bulb blew.");
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On);
+
+            machine.Configure(LightState.On)
+                .OnEntry(() =>
+                {
+                    machine.Fire(LightTrigger.Break);
+                    machine.Fire(LightTrigger.Reset);
+                })
+                .Permit(LightTrigger.Break, LightState.Broken);
+
+            machine.Configure(LightState.Broken)
+                .OnEntry(() => throw failure)
+                .InternalTransition(LightTrigger.Reset, () => log.Add("reset"));
+
+            var fire = () => machine.Fire(LightTrigger.SwitchOn);
+
+            fire.ShouldThrow<InvalidOperationException>().ShouldBeSameAs(failure);
+            machine.State.ShouldBe(LightState.Broken);
+            log.ShouldBeEmpty();
+        }
+
+        [Fact]
+        public void Should_Discard_Queued_Triggers_When_The_Current_Firing_Faults()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On);
+
+            machine.Configure(LightState.On)
+                .OnEntry(() => machine.Fire(LightTrigger.Flicker))
+                .OnEntry(() => throw new TimeoutException())
+                .InternalTransition(LightTrigger.Flicker, () => log.Add("flicker"));
+
+            Should.Throw<TimeoutException>(() => machine.Fire(LightTrigger.SwitchOn));
+
+            machine.State.ShouldBe(LightState.On);
+            log.ShouldBeEmpty();
+        }
+
+        [Fact]
+        public void Should_Fire_Again_After_A_Firing_Failed()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On);
+
+            machine.Configure(LightState.On)
+                .OnEntryFrom(LightTrigger.SwitchOn, () =>
+                {
+                    machine.Fire(LightTrigger.Flicker);
+                    throw new TimeoutException();
+                })
+                .InternalTransition(LightTrigger.Flicker, () => log.Add("flicker"));
+
+            Should.Throw<TimeoutException>(() => machine.Fire(LightTrigger.SwitchOn));
+
+            var transition = machine.Fire(LightTrigger.Flicker);
+
+            transition.Kind.ShouldBe(TransitionKind.Internal);
+            log.ShouldBe(["flicker"]);
+        }
+
+        [Fact]
+        public void Should_Queue_A_Trigger_Fired_From_An_Action_After_A_Guard_Threw()
+        {
+            var guardThrows = true;
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => guardThrows ? throw new TimeoutException() : true);
+
+            machine.Configure(LightState.On)
+                .OnEntry(() => machine.Fire(LightTrigger.Break))
+                .Permit(LightTrigger.Break, LightState.Broken);
+
+            Should.Throw<TimeoutException>(() => machine.Fire(LightTrigger.SwitchOn));
+            guardThrows = false;
+
+            machine.Fire(LightTrigger.SwitchOn);
+
+            machine.State.ShouldBe(LightState.Broken);
+        }
+
+        [Fact]
+        public void Should_Throw_When_A_Guard_Fires_A_Trigger()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => machine.Fire(LightTrigger.Break).Kind == TransitionKind.Queued)
+                .Permit(LightTrigger.Break, LightState.Broken);
+
+            var fire = () => machine.Fire(LightTrigger.SwitchOn);
+
+            fire.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+                "Trigger 'Break' cannot be fired from a guard or a destination function: they decide what a trigger does " +
+                "and must not fire one. Fire it from an action, where it is queued.");
+
+            machine.State.ShouldBe(LightState.Off);
+        }
+
+        [Fact]
+        public void Should_Throw_When_A_Destination_Function_Fires_A_Trigger()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitDynamic(LightTrigger.Toggle, () => machine.Fire(LightTrigger.Break).Destination)
+                .Permit(LightTrigger.Break, LightState.Broken);
+
+            var fire = () => machine.Fire(LightTrigger.Toggle);
+
+            fire.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+                "Trigger 'Break' cannot be fired from a guard or a destination function: they decide what a trigger does " +
+                "and must not fire one. Fire it from an action, where it is queued.");
+
+            machine.State.ShouldBe(LightState.Off);
+        }
+
+        [Fact]
+        public void Should_Queue_A_Trigger_Fired_From_An_Action_After_The_Guards_Passed()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .OnExit(() => machine.Fire(LightTrigger.Break))
+                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => true);
+
+            machine.Configure(LightState.On).Permit(LightTrigger.Break, LightState.Broken);
+
+            machine.Fire(LightTrigger.SwitchOn);
+
+            machine.State.ShouldBe(LightState.Broken);
+        }
+
+        [Fact]
+        public async Task Should_Throw_When_Another_Thread_Fires_While_A_Firing_Is_In_Progress()
+        {
+            var cancellationToken = TestContext.Current.CancellationToken;
+            using var entered = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On);
+
+            machine.Configure(LightState.On)
+                .OnEntry(() =>
+                {
+                    entered.Set();
+                    release.Wait(cancellationToken);
+                })
+                .Permit(LightTrigger.SwitchOff, LightState.Off);
+
+            var firing = Task.Run(() => machine.Fire(LightTrigger.SwitchOn), cancellationToken);
+            entered.Wait(cancellationToken);
+
+            try
+            {
+                var overlapping = () => machine.Fire(LightTrigger.SwitchOff);
+
+                overlapping.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+                    "Trigger 'SwitchOff' cannot be fired: another thread is firing a trigger on this machine. " +
+                    "Concurrent firing is not supported; serialise the calls to Fire.");
+            }
+            finally
+            {
+                release.Set();
+            }
+
+            var transition = await firing;
+
+            transition.Kind.ShouldBe(TransitionKind.Transitioned);
+            machine.State.ShouldBe(LightState.On);
+        }
+
+        [Fact]
+        public async Task Should_Allow_Calls_From_Different_Threads_That_Do_Not_Overlap()
+        {
+            var machine = CreateSwitchableLight();
+
+            await Task.Run(() => machine.Fire(LightTrigger.SwitchOn), TestContext.Current.CancellationToken);
+            var transition = machine.Fire(LightTrigger.SwitchOff);
+
+            transition.Kind.ShouldBe(TransitionKind.Transitioned);
+            machine.State.ShouldBe(LightState.Off);
+        }
+    }
+
     public class Equality : StateMachineFixture
     {
         private sealed record Step(string Name);
