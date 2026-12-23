@@ -318,18 +318,32 @@ Describe 'docs-check' {
             Get-Errors { param($e) Test-ReadmeExamples -Errors $e } | Should -BeNullOrEmpty
         }
 
+        It 'accepts an example whose parts, between blank lines, come from different sample files' {
+            Set-FixtureFile -RelativePath 'samples/Shop/Order.cs' -Value "namespace Shop;`n`ninternal enum Order`n{`n    Open`n}`n"
+            Set-FixtureFile -RelativePath 'README.md' -Value "``````csharp`nvar order = new Machine();`n`ninternal enum Order`n{`n    Open`n}`n```````n"
+
+            Get-Errors { param($e) Test-ReadmeExamples -Errors $e } | Should -BeNullOrEmpty
+        }
+
+        It 'reports the part that is not in a sample, by its first line' {
+            Set-FixtureFile -RelativePath 'README.md' -Value "``````csharp`nvar order = new Machine();`n`n// A comment.`norder.Cancel();`n```````n"
+
+            Get-Errors { param($e) Test-ReadmeExamples -Errors $e } |
+                Should -BeExactly 'README.md:4: the C# example is not taken from a sample; no file under samples/ contains this part of it, line for line'
+        }
+
         It 'checks the package readme as well as the root one' {
             Set-FixtureFile -RelativePath 'README.md' -Value "``````csharp`norder.Ship();`n```````n"
             Set-FixtureFile -RelativePath 'src/RxStateMachine/README.md' -Value "Text.`n`n``````cs`norder.Cancel();`n```````n"
 
             Get-Errors { param($e) Test-ReadmeExamples -Errors $e } |
-                Should -BeExactly 'src/RxStateMachine/README.md:3: the C# example is not taken from a sample; no file under samples/ contains its code, line for line'
+                Should -BeExactly 'src/RxStateMachine/README.md:4: the C# example is not taken from a sample; no file under samples/ contains this part of it, line for line'
         }
 
         It 'rejects an example whose lines are in the sample but not consecutive' {
             Set-FixtureFile -RelativePath 'README.md' -Value "``````csharp`nvar order = new Machine();`norder.Ship();`n```````n"
 
-            Get-Errors { param($e) Test-ReadmeExamples -Errors $e } | Should -Match '^README.md:1: the C# example is not taken from a sample'
+            Get-Errors { param($e) Test-ReadmeExamples -Errors $e } | Should -Match '^README.md:2: the C# example is not taken from a sample'
         }
 
         It 'compares indentation and case exactly' {
@@ -337,8 +351,8 @@ Describe 'docs-check' {
 
             $errors = Get-Errors { param($e) Test-ReadmeExamples -Errors $e }
 
-            $errors | Should -Match 'README.md:1:'
-            $errors | Should -Match 'README.md:4:'
+            $errors | Should -Match 'README.md:2:'
+            $errors | Should -Match 'README.md:5:'
         }
 
         It 'ignores blocks in other languages and readmes outside the list' {
@@ -352,14 +366,14 @@ Describe 'docs-check' {
             Remove-Item -LiteralPath (Join-Path $script:Root 'samples') -Recurse
             Set-FixtureFile -RelativePath 'README.md' -Value "``````csharp`norder.Fire();`n```````n"
 
-            Get-Errors { param($e) Test-ReadmeExamples -Errors $e } | Should -Match 'README.md:1: the C# example is not taken from a sample'
+            Get-Errors { param($e) Test-ReadmeExamples -Errors $e } | Should -Match 'README.md:2: the C# example is not taken from a sample'
         }
 
         It 'skips build output under the samples' {
             Set-FixtureFile -RelativePath 'samples/Shop/obj/Generated.cs' -Value "order.Cancel();`n"
             Set-FixtureFile -RelativePath 'README.md' -Value "``````csharp`norder.Cancel();`n```````n"
 
-            Get-Errors { param($e) Test-ReadmeExamples -Errors $e } | Should -Match 'README.md:1: the C# example is not taken from a sample'
+            Get-Errors { param($e) Test-ReadmeExamples -Errors $e } | Should -Match 'README.md:2: the C# example is not taken from a sample'
         }
 
         It 'tolerates a sample with no code' {

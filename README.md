@@ -75,8 +75,7 @@ replacement for Rx itself.
 ## Getting started
 
 Core transitions are available today. This example, from the
-[OrderLifecycle sample](samples/OrderLifecycle/Program.cs), takes an order from draft to shipped:
-`OrderState` and `OrderTrigger` are enums, and `Payment` is a `record Payment(decimal Amount)`.
+[OrderLifecycle sample](samples/OrderLifecycle/Program.cs), takes an order from draft to shipped.
 
 ```csharp
 using RxStateMachine;
@@ -124,6 +123,28 @@ order.Fire(OrderTrigger.Ship);
 Console.WriteLine($"The order is {order.State}.");
 ```
 
+The types it uses come from the same sample. Paste them below the program, in the same `Program.cs`:
+
+```csharp
+internal enum OrderState
+{
+    Draft,
+    Submitted,
+    PaymentDeclined,
+    Paid,
+    Shipped
+}
+
+internal enum OrderTrigger
+{
+    Submit,
+    Pay,
+    Ship
+}
+
+internal sealed record Payment(decimal Amount);
+```
+
 It prints:
 
 ```text
@@ -150,8 +171,8 @@ becomes next, rather than specified up front.
 
 | Where                                                   | What                                                                                   |
 | ------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| [docs/prd/](docs/prd/README.md)                         | Feature index and PRDs                                                                 |
 | [docs/adr/](docs/adr/README.md)                         | Architecture decision records                                                          |
+| [docs/prd/](docs/prd/README.md)                         | Feature index and PRDs                                                                 |
 | [docs/standards/](docs/standards/README.md)             | Agreed coding and engineering conventions                                              |
 | [docs/README.md](docs/README.md)                        | Map of all the documentation                                                           |
 

@@ -11,8 +11,9 @@
       - an instruction file (.github/instructions/ or AGENTS.md) citing an ADR that
         does not exist or is not accepted;
       - a PRD or ADR identifier written into code or configuration anywhere outside the documentation;
-      - a C# example in the root README.md or the package readme whose code is not found, line for line,
-        in a file under samples/ (blank lines and whole-line comments are ignored on both sides).
+      - a part of a C# example (the lines between blank lines) in the root README.md or the package readme
+        that is not found, line for line, in a file under samples/ (whole-line comments are ignored on
+        both sides).
 
     Front matter is limited to flat key: value pairs and simple lists. This script parses it itself
     rather than depending on a YAML module, and rejects anything else.
@@ -782,6 +783,37 @@ function Get-CSharpExamples {
     return $examples
 }
 
+function Get-ExampleParts {
+    param($Example)
+
+    # An example is checked part by part, a part being the lines between blank lines, so one block can show
+    # code from several sample files, such as a program and the types it uses.
+    $parts = @()
+    $partStart = 0
+    $partLines = [System.Collections.Generic.List[string]]::new()
+
+    for ($index = 0; $index -le $Example.Lines.Count; $index++) {
+        $isBoundary = $index -eq $Example.Lines.Count -or $Example.Lines[$index].Trim().Length -eq 0
+        if (-not $isBoundary) {
+            if ($partLines.Count -eq 0) {
+                $partStart = $Example.Line + $index + 1
+            }
+
+            $partLines.Add($Example.Lines[$index])
+            continue
+        }
+
+        $code = @(Get-ComparableCodeLines -Lines $partLines.ToArray())
+        if ($code.Count -gt 0) {
+            $parts += [pscustomobject]@{ Line = $partStart; Code = $code }
+        }
+
+        $partLines.Clear()
+    }
+
+    return $parts
+}
+
 function Test-ContainsLineRun {
     param([string[]] $Haystack, [string[]] $Needle)
 
@@ -833,21 +865,19 @@ function Test-ReadmeExamples {
 
         foreach ($example in (Get-CSharpExamples -Path $readmePath)) {
             $checked++
-            $code = @(Get-ComparableCodeLines -Lines $example.Lines)
-            if ($code.Count -eq 0) {
-                continue
-            }
 
-            $found = $false
-            foreach ($sampleLines in $sampleFiles) {
-                if (Test-ContainsLineRun -Haystack $sampleLines -Needle $code) {
-                    $found = $true
-                    break
+            foreach ($part in (Get-ExampleParts -Example $example)) {
+                $found = $false
+                foreach ($sampleLines in $sampleFiles) {
+                    if (Test-ContainsLineRun -Haystack $sampleLines -Needle $part.Code) {
+                        $found = $true
+                        break
+                    }
                 }
-            }
 
-            if (-not $found) {
-                $Errors.Add("${relativePath}:$($example.Line): the C# example is not taken from a sample; no file under $($script:SamplesDirectory)/ contains its code, line for line")
+                if (-not $found) {
+                    $Errors.Add("${relativePath}:$($part.Line): the C# example is not taken from a sample; no file under $($script:SamplesDirectory)/ contains this part of it, line for line")
+                }
             }
         }
     }
