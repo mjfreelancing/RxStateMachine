@@ -153,7 +153,7 @@ becomes next, rather than specified up front.
 | [docs/prd/](docs/prd/README.md)                         | Feature index and PRDs                                                                 |
 | [docs/adr/](docs/adr/README.md)                         | Architecture decision records                                                          |
 | [docs/standards/](docs/standards/README.md)             | Agreed coding and engineering conventions                                              |
-| [docs/README.md](docs/README.md)                        | Map of the documentation and where each kind of document goes                          |
+| [docs/README.md](docs/README.md)                        | Map of all the documentation                                                           |
 
 Project foundations (build, packaging, CI) and core transitions are in place. The capabilities still to
 come, in no committed order: the observable surface and trigger input, introspection, async and error

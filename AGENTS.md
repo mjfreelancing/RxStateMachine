@@ -85,7 +85,7 @@ The definition of done is in `docs/standards/workflow.md` (rule 3):
 
 ## References
 
-- The documentation map and where each kind of document goes: `docs/README.md`
+- The documentation map: `docs/README.md`; where each kind of document goes: `docs/standards/documentation.md`
 - Decisions (ADRs): `docs/adr/README.md`
-- Coding conventions: `docs/standards/` (C#: `docs/standards/csharp.md`; tool-checked rules in `.editorconfig`; tests: `docs/standards/testing.md`; build and CI: `docs/standards/build.md`; packaging: `docs/standards/packaging.md`; releases: `docs/standards/release.md`; working practice: `docs/standards/workflow.md`)
+- Coding conventions: `docs/standards/` (C#: `docs/standards/csharp.md`; tool-checked rules in `.editorconfig`; tests: `docs/standards/testing.md`; build and CI: `docs/standards/build.md`; packaging: `docs/standards/packaging.md`; releases: `docs/standards/release.md`; working practice: `docs/standards/workflow.md`; documentation: `docs/standards/documentation.md`)
 - PRDs: `docs/prd/README.md`
