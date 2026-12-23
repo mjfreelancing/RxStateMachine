@@ -127,6 +127,75 @@ public sealed class StateConfiguration<TState, TTrigger>
         return AddPermit(trigger, destinationState, transitionAction);
     }
 
+    /// <summary>
+    /// Permits a trigger that carries a payload, moving the machine to a fixed state and running a transition
+    /// action, which receives the payload, after the source's exit actions and before the commit.
+    /// </summary>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="destinationState">The state the machine moves to.</param>
+    /// <param name="transitionAction">The action to run on the way.</param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationState" /> or <paramref name="transitionAction" />
+    /// is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="destinationState" /> is the state being configured, or the machine does not declare
+    /// <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger already has a registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> Permit<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger, TState destinationState,
+        Action<TPayload> transitionAction)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationState);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+
+        return AddPermit(GetDeclaredTrigger(trigger), destinationState, CreateAction(transitionAction));
+    }
+
+    /// <summary>
+    /// Permits a trigger that carries a payload, moving the machine to a fixed state and running a transition
+    /// action, which receives the payload and the transition in progress, after the source's exit actions and
+    /// before the commit.
+    /// </summary>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="destinationState">The state the machine moves to.</param>
+    /// <param name="transitionAction">The action to run on the way.</param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationState" /> or <paramref name="transitionAction" />
+    /// is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="destinationState" /> is the state being configured, or the machine does not declare
+    /// <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger already has a registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> Permit<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger, TState destinationState,
+        Action<TPayload, Transition<TState, TTrigger>> transitionAction)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationState);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+
+        return AddPermit(GetDeclaredTrigger(trigger), destinationState, CreateAction(transitionAction));
+    }
+
     // RS0026 objects to several overloads with optional parameters. The guard description has to be optional
     // for [CallerArgumentExpression] to fill it in; the overloads differ by a required parameter, so a call is
     // never ambiguous.
@@ -163,7 +232,7 @@ public sealed class StateConfiguration<TState, TTrigger>
         ArgumentNullException.ThrowIfNull(guard);
         ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
 
-        return AddGuardedPermit(trigger, destinationState, guard, guardDescription, null);
+        return AddGuardedPermit(trigger, destinationState, CreateGuard(guard, guardDescription), null);
     }
 
     /// <summary>
@@ -200,7 +269,7 @@ public sealed class StateConfiguration<TState, TTrigger>
         ArgumentNullException.ThrowIfNull(transitionAction);
         ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
 
-        return AddGuardedPermit(trigger, destinationState, guard, guardDescription, _ => transitionAction.Invoke());
+        return AddGuardedPermit(trigger, destinationState, CreateGuard(guard, guardDescription), _ => transitionAction.Invoke());
     }
 
     /// <summary>
@@ -237,7 +306,144 @@ public sealed class StateConfiguration<TState, TTrigger>
         ArgumentNullException.ThrowIfNull(transitionAction);
         ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
 
-        return AddGuardedPermit(trigger, destinationState, guard, guardDescription, transitionAction);
+        return AddGuardedPermit(trigger, destinationState, CreateGuard(guard, guardDescription), transitionAction);
+    }
+
+    /// <summary>
+    /// Permits a trigger that carries a payload, moving the machine to a fixed state when a guard, given the
+    /// payload, passes. The guard takes its place among the trigger's guarded registrations in registration
+    /// order.
+    /// </summary>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="destinationState">The state the machine moves to.</param>
+    /// <param name="guard">
+    /// The condition, given the payload, that must return <see langword="true" /> for this registration to apply.
+    /// </param>
+    /// <param name="guardDescription">
+    /// How a blocked result describes the guard when it does not pass. When omitted, the guard's own source
+    /// text is used, as written at the call site.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationState" />, <paramref name="guard" /> or
+    /// <paramref name="guardDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="destinationState" /> is the state being configured, <paramref name="guardDescription" />
+    /// is empty or white space, or the machine does not declare <typeparamref name="TPayload" /> as the
+    /// trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitIf<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger, TState destinationState,
+        Func<TPayload, bool> guard, [CallerArgumentExpression(nameof(guard))] string? guardDescription = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationState);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+
+        return AddGuardedPermit(GetDeclaredTrigger(trigger), destinationState, CreateGuard(guard, guardDescription), null);
+    }
+
+    /// <summary>
+    /// Permits a trigger that carries a payload, moving the machine to a fixed state when a guard, given the
+    /// payload, passes, and running a transition action, which receives the payload, after the source's exit
+    /// actions and before the commit.
+    /// </summary>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="destinationState">The state the machine moves to.</param>
+    /// <param name="guard">
+    /// The condition, given the payload, that must return <see langword="true" /> for this registration to apply.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result describes the guard when it does not pass. When omitted, the guard's own source
+    /// text is used, as written at the call site.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationState" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" /> or <paramref name="guardDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="destinationState" /> is the state being configured, <paramref name="guardDescription" />
+    /// is empty or white space, or the machine does not declare <typeparamref name="TPayload" /> as the
+    /// trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitIf<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger, TState destinationState,
+        Func<TPayload, bool> guard, Action<TPayload> transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationState);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+
+        return AddGuardedPermit(GetDeclaredTrigger(trigger), destinationState, CreateGuard(guard, guardDescription),
+            CreateAction(transitionAction));
+    }
+
+    /// <summary>
+    /// Permits a trigger that carries a payload, moving the machine to a fixed state when a guard, given the
+    /// payload, passes, and running a transition action, which receives the payload and the transition in
+    /// progress, after the source's exit actions and before the commit.
+    /// </summary>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="destinationState">The state the machine moves to.</param>
+    /// <param name="guard">
+    /// The condition, given the payload, that must return <see langword="true" /> for this registration to apply.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result describes the guard when it does not pass. When omitted, the guard's own source
+    /// text is used, as written at the call site.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationState" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" /> or <paramref name="guardDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="destinationState" /> is the state being configured, <paramref name="guardDescription" />
+    /// is empty or white space, or the machine does not declare <typeparamref name="TPayload" /> as the
+    /// trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitIf<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger, TState destinationState,
+        Func<TPayload, bool> guard, Action<TPayload, Transition<TState, TTrigger>> transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationState);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+
+        return AddGuardedPermit(GetDeclaredTrigger(trigger), destinationState, CreateGuard(guard, guardDescription),
+            CreateAction(transitionAction));
     }
 
 #pragma warning restore RS0026
@@ -324,6 +530,78 @@ public sealed class StateConfiguration<TState, TTrigger>
     }
 
     /// <summary>
+    /// Sets the fallback for a trigger that carries a payload: the machine moves to a fixed state when none
+    /// of the trigger's guards passes, running a transition action, which receives the payload, after the
+    /// source's exit actions and before the commit.
+    /// </summary>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="destinationState">The state the machine moves to.</param>
+    /// <param name="transitionAction">The action to run on the way.</param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationState" /> or <paramref name="transitionAction" />
+    /// is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="destinationState" /> is the state being configured, or the machine does not declare
+    /// <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger already has a fallback or an unguarded registration in this state, or the machine's
+    /// configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitOtherwise<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        TState destinationState, Action<TPayload> transitionAction)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationState);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+
+        return AddFallback(GetDeclaredTrigger(trigger), destinationState, CreateAction(transitionAction));
+    }
+
+    /// <summary>
+    /// Sets the fallback for a trigger that carries a payload: the machine moves to a fixed state when none
+    /// of the trigger's guards passes, running a transition action, which receives the payload and the
+    /// transition in progress, after the source's exit actions and before the commit.
+    /// </summary>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="destinationState">The state the machine moves to.</param>
+    /// <param name="transitionAction">The action to run on the way.</param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationState" /> or <paramref name="transitionAction" />
+    /// is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="destinationState" /> is the state being configured, or the machine does not declare
+    /// <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger already has a fallback or an unguarded registration in this state, or the machine's
+    /// configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitOtherwise<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        TState destinationState, Action<TPayload, Transition<TState, TTrigger>> transitionAction)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationState);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+
+        return AddFallback(GetDeclaredTrigger(trigger), destinationState, CreateAction(transitionAction));
+    }
+
+    /// <summary>
     /// Permits a trigger to leave this state and enter it again: the state's exit actions run, then its entry
     /// actions, including its entry actions for this trigger. The result's kind is
     /// <see cref="TransitionKind.Reentered" />.
@@ -338,10 +616,15 @@ public sealed class StateConfiguration<TState, TTrigger>
     {
         ArgumentNullException.ThrowIfNull(trigger);
 
-        var registration = new TriggerRegistration<TState, TTrigger>(source => source, false, null, null);
+        var registration = new TriggerRegistration<TState, TTrigger>((source, _) => source, false, null, null);
 
         return AddUnguardedRegistration(trigger, registration);
     }
+
+    // RS0026 objects to several overloads with optional parameters. The guard description has to be optional
+    // for [CallerArgumentExpression] to fill it in; the overloads differ by a required parameter, so a call is
+    // never ambiguous.
+#pragma warning disable RS0026
 
     /// <summary>
     /// Permits a trigger to leave this state and enter it again when a guard passes: the state's exit actions
@@ -370,11 +653,54 @@ public sealed class StateConfiguration<TState, TTrigger>
         ArgumentNullException.ThrowIfNull(guard);
         ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
 
-        var transitionGuard = new TransitionGuard(guard, guardDescription);
-        var registration = new TriggerRegistration<TState, TTrigger>(source => source, false, transitionGuard, null);
+        var transitionGuard = CreateGuard(guard, guardDescription);
+        var registration = new TriggerRegistration<TState, TTrigger>((source, _) => source, false, transitionGuard, null);
 
         return AddGuardedRegistration(trigger, registration);
     }
+
+    /// <summary>
+    /// Permits a trigger that carries a payload to leave this state and enter it again when a guard, given
+    /// the payload, passes: the state's exit actions run, then its entry actions, including its entry actions
+    /// for this trigger.
+    /// </summary>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="guard">
+    /// The condition, given the payload, that must return <see langword="true" /> for this registration to apply.
+    /// </param>
+    /// <param name="guardDescription">
+    /// How a blocked result describes the guard when it does not pass. When omitted, the guard's own source
+    /// text is used, as written at the call site.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="guard" /> or <paramref name="guardDescription" /> is
+    /// <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> is empty or white space, or the machine does not declare
+    /// <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitReentryIf<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Func<TPayload, bool> guard, [CallerArgumentExpression(nameof(guard))] string? guardDescription = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+
+        return AddGuardedRegistration(GetDeclaredTrigger(trigger),
+            new TriggerRegistration<TState, TTrigger>((source, _) => source, false, CreateGuard(guard, guardDescription), null));
+    }
+
+#pragma warning restore RS0026
 
     /// <summary>
     /// Accepts a trigger without leaving this state: no exit or entry action runs. With no action, the trigger
@@ -435,6 +761,66 @@ public sealed class StateConfiguration<TState, TTrigger>
         return AddUnguardedRegistration(trigger, CreateInternalRegistration(null, internalAction));
     }
 
+    /// <summary>
+    /// Handles a trigger that carries a payload without leaving this state, running an action, which receives
+    /// the payload, and no exit or entry action.
+    /// </summary>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="internalAction">The action to run.</param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" /> or <paramref name="internalAction" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// The machine does not declare <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger already has a registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> InternalTransition<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Action<TPayload> internalAction)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(internalAction);
+
+        return AddUnguardedRegistration(GetDeclaredTrigger(trigger), CreateInternalRegistration(null, CreateAction(internalAction)));
+    }
+
+    /// <summary>
+    /// Handles a trigger that carries a payload without leaving this state, running an action, which receives
+    /// the payload and the transition in progress, and no exit or entry action.
+    /// </summary>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="internalAction">The action to run.</param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" /> or <paramref name="internalAction" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// The machine does not declare <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger already has a registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> InternalTransition<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Action<TPayload, Transition<TState, TTrigger>> internalAction)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(internalAction);
+
+        return AddUnguardedRegistration(GetDeclaredTrigger(trigger), CreateInternalRegistration(null, CreateAction(internalAction)));
+    }
+
     // RS0026 objects to several overloads with optional parameters. The guard description has to be optional
     // for [CallerArgumentExpression] to fill it in; the overloads differ by a required parameter, so a call is
     // never ambiguous.
@@ -466,7 +852,7 @@ public sealed class StateConfiguration<TState, TTrigger>
         ArgumentNullException.ThrowIfNull(guard);
         ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
 
-        var transitionGuard = new TransitionGuard(guard, guardDescription);
+        var transitionGuard = CreateGuard(guard, guardDescription);
 
         return AddGuardedRegistration(trigger, CreateInternalRegistration(transitionGuard, null));
     }
@@ -499,7 +885,7 @@ public sealed class StateConfiguration<TState, TTrigger>
         ArgumentNullException.ThrowIfNull(internalAction);
         ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
 
-        var transitionGuard = new TransitionGuard(guard, guardDescription);
+        var transitionGuard = CreateGuard(guard, guardDescription);
 
         return AddGuardedRegistration(trigger, CreateInternalRegistration(transitionGuard, _ => internalAction.Invoke()));
     }
@@ -532,9 +918,135 @@ public sealed class StateConfiguration<TState, TTrigger>
         ArgumentNullException.ThrowIfNull(internalAction);
         ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
 
-        var transitionGuard = new TransitionGuard(guard, guardDescription);
+        var transitionGuard = CreateGuard(guard, guardDescription);
 
         return AddGuardedRegistration(trigger, CreateInternalRegistration(transitionGuard, internalAction));
+    }
+
+    /// <summary>
+    /// Accepts a trigger that carries a payload without leaving this state when a guard, given the payload,
+    /// passes: no exit or entry action runs, and the trigger is accepted and ignored.
+    /// </summary>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="guard">
+    /// The condition, given the payload, that must return <see langword="true" /> for this registration to apply.
+    /// </param>
+    /// <param name="guardDescription">
+    /// How a blocked result describes the guard when it does not pass. When omitted, the guard's own source
+    /// text is used, as written at the call site.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="guard" /> or <paramref name="guardDescription" /> is
+    /// <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> is empty or white space, or the machine does not declare
+    /// <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> InternalTransitionIf<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Func<TPayload, bool> guard, [CallerArgumentExpression(nameof(guard))] string? guardDescription = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+
+        return AddGuardedRegistration(GetDeclaredTrigger(trigger), CreateInternalRegistration(CreateGuard(guard, guardDescription), null));
+    }
+
+    /// <summary>
+    /// Handles a trigger that carries a payload without leaving this state when a guard, given the payload,
+    /// passes, running an action, which receives the payload, and no exit or entry action.
+    /// </summary>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="guard">
+    /// The condition, given the payload, that must return <see langword="true" /> for this registration to apply.
+    /// </param>
+    /// <param name="internalAction">The action to run.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result describes the guard when it does not pass. When omitted, the guard's own source
+    /// text is used, as written at the call site.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="guard" />, <paramref name="internalAction" /> or
+    /// <paramref name="guardDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> is empty or white space, or the machine does not declare
+    /// <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> InternalTransitionIf<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Func<TPayload, bool> guard, Action<TPayload> internalAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(internalAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+
+        return AddGuardedRegistration(GetDeclaredTrigger(trigger),
+            CreateInternalRegistration(CreateGuard(guard, guardDescription), CreateAction(internalAction)));
+    }
+
+    /// <summary>
+    /// Handles a trigger that carries a payload without leaving this state when a guard, given the payload,
+    /// passes, running an action, which receives the payload and the transition in progress, and no exit or
+    /// entry action.
+    /// </summary>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="guard">
+    /// The condition, given the payload, that must return <see langword="true" /> for this registration to apply.
+    /// </param>
+    /// <param name="internalAction">The action to run.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result describes the guard when it does not pass. When omitted, the guard's own source
+    /// text is used, as written at the call site.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="guard" />, <paramref name="internalAction" /> or
+    /// <paramref name="guardDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> is empty or white space, or the machine does not declare
+    /// <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> InternalTransitionIf<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Func<TPayload, bool> guard, Action<TPayload, Transition<TState, TTrigger>> internalAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(internalAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+
+        return AddGuardedRegistration(GetDeclaredTrigger(trigger),
+            CreateInternalRegistration(CreateGuard(guard, guardDescription), CreateAction(internalAction)));
     }
 
 #pragma warning restore RS0026
@@ -620,6 +1132,118 @@ public sealed class StateConfiguration<TState, TTrigger>
         return AddUnguardedRegistration(trigger, CreateDynamicRegistration(destinationSelector, null, transitionAction));
     }
 
+    /// <summary>
+    /// Permits a trigger that carries a payload, moving the machine to the state a function selects from the
+    /// payload when the trigger is fired. When it selects this state, the machine re-enters it.
+    /// </summary>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination from the payload, called once per firing and only when this
+    /// registration applies. It must not return <see langword="null" />: a null destination throws when the
+    /// trigger is fired.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" /> or <paramref name="destinationSelector" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// The machine does not declare <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger already has a registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamic<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Func<TPayload, TState> destinationSelector)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+
+        return AddUnguardedRegistration(GetDeclaredTrigger(trigger), CreateDynamicRegistration(destinationSelector, null, null));
+    }
+
+    /// <summary>
+    /// Permits a trigger that carries a payload, moving the machine to the state a function selects from the
+    /// payload and running a transition action, which receives the payload, after the source's exit actions
+    /// and before the commit.
+    /// </summary>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination from the payload, called once per firing and only when this
+    /// registration applies. It must not return <see langword="null" />: a null destination throws when the
+    /// trigger is fired.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way.</param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" /> or <paramref name="transitionAction" />
+    /// is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// The machine does not declare <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger already has a registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamic<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Func<TPayload, TState> destinationSelector, Action<TPayload> transitionAction)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+
+        return AddUnguardedRegistration(GetDeclaredTrigger(trigger),
+            CreateDynamicRegistration(destinationSelector, null, CreateAction(transitionAction)));
+    }
+
+    /// <summary>
+    /// Permits a trigger that carries a payload, moving the machine to the state a function selects from the
+    /// payload and running a transition action, which receives the payload and the transition in progress,
+    /// after the source's exit actions and before the commit.
+    /// </summary>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination from the payload, called once per firing and only when this
+    /// registration applies. It must not return <see langword="null" />: a null destination throws when the
+    /// trigger is fired.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way.</param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" /> or <paramref name="transitionAction" />
+    /// is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// The machine does not declare <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger already has a registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamic<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Func<TPayload, TState> destinationSelector, Action<TPayload, Transition<TState, TTrigger>> transitionAction)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+
+        return AddUnguardedRegistration(GetDeclaredTrigger(trigger),
+            CreateDynamicRegistration(destinationSelector, null, CreateAction(transitionAction)));
+    }
+
     // RS0026 objects to several overloads with optional parameters. The guard description has to be optional
     // for [CallerArgumentExpression] to fill it in; the overloads differ by a required parameter, so a call is
     // never ambiguous.
@@ -656,7 +1280,7 @@ public sealed class StateConfiguration<TState, TTrigger>
         ArgumentNullException.ThrowIfNull(guard);
         ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
 
-        var transitionGuard = new TransitionGuard(guard, guardDescription);
+        var transitionGuard = CreateGuard(guard, guardDescription);
 
         return AddGuardedRegistration(trigger, CreateDynamicRegistration(destinationSelector, transitionGuard, null));
     }
@@ -694,7 +1318,7 @@ public sealed class StateConfiguration<TState, TTrigger>
         ArgumentNullException.ThrowIfNull(transitionAction);
         ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
 
-        var transitionGuard = new TransitionGuard(guard, guardDescription);
+        var transitionGuard = CreateGuard(guard, guardDescription);
 
         return AddGuardedRegistration(trigger,
             CreateDynamicRegistration(destinationSelector, transitionGuard, _ => transitionAction.Invoke()));
@@ -734,9 +1358,157 @@ public sealed class StateConfiguration<TState, TTrigger>
         ArgumentNullException.ThrowIfNull(transitionAction);
         ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
 
-        var transitionGuard = new TransitionGuard(guard, guardDescription);
+        var transitionGuard = CreateGuard(guard, guardDescription);
 
         return AddGuardedRegistration(trigger, CreateDynamicRegistration(destinationSelector, transitionGuard, transitionAction));
+    }
+
+    /// <summary>
+    /// Permits a trigger that carries a payload when a guard, given the payload, passes, moving the machine
+    /// to the state a function selects from the payload. The function is called only when the guard passes.
+    /// </summary>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination from the payload, called once per firing and only when this
+    /// registration applies. It must not return <see langword="null" />: a null destination throws when the
+    /// trigger is fired.
+    /// </param>
+    /// <param name="guard">
+    /// The condition, given the payload, that must return <see langword="true" /> for this registration to apply.
+    /// </param>
+    /// <param name="guardDescription">
+    /// How a blocked result describes the guard when it does not pass. When omitted, the guard's own source
+    /// text is used, as written at the call site.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" /> or
+    /// <paramref name="guardDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> is empty or white space, or the machine does not declare
+    /// <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicIf<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Func<TPayload, TState> destinationSelector, Func<TPayload, bool> guard,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+
+        return AddGuardedRegistration(GetDeclaredTrigger(trigger),
+            CreateDynamicRegistration(destinationSelector, CreateGuard(guard, guardDescription), null));
+    }
+
+    /// <summary>
+    /// Permits a trigger that carries a payload when a guard, given the payload, passes, moving the machine
+    /// to the state a function selects from the payload and running a transition action, which receives the
+    /// payload, after the source's exit actions and before the commit.
+    /// </summary>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination from the payload, called once per firing and only when this
+    /// registration applies. It must not return <see langword="null" />: a null destination throws when the
+    /// trigger is fired.
+    /// </param>
+    /// <param name="guard">
+    /// The condition, given the payload, that must return <see langword="true" /> for this registration to apply.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result describes the guard when it does not pass. When omitted, the guard's own source
+    /// text is used, as written at the call site.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" /> or <paramref name="guardDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> is empty or white space, or the machine does not declare
+    /// <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicIf<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Func<TPayload, TState> destinationSelector, Func<TPayload, bool> guard, Action<TPayload> transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+
+        return AddGuardedRegistration(GetDeclaredTrigger(trigger),
+            CreateDynamicRegistration(destinationSelector, CreateGuard(guard, guardDescription), CreateAction(transitionAction)));
+    }
+
+    /// <summary>
+    /// Permits a trigger that carries a payload when a guard, given the payload, passes, moving the machine
+    /// to the state a function selects from the payload and running a transition action, which receives the
+    /// payload and the transition in progress, after the source's exit actions and before the commit.
+    /// </summary>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination from the payload, called once per firing and only when this
+    /// registration applies. It must not return <see langword="null" />: a null destination throws when the
+    /// trigger is fired.
+    /// </param>
+    /// <param name="guard">
+    /// The condition, given the payload, that must return <see langword="true" /> for this registration to apply.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result describes the guard when it does not pass. When omitted, the guard's own source
+    /// text is used, as written at the call site.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" /> or <paramref name="guardDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> is empty or white space, or the machine does not declare
+    /// <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicIf<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Func<TPayload, TState> destinationSelector, Func<TPayload, bool> guard,
+        Action<TPayload, Transition<TState, TTrigger>> transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+
+        return AddGuardedRegistration(GetDeclaredTrigger(trigger),
+            CreateDynamicRegistration(destinationSelector, CreateGuard(guard, guardDescription), CreateAction(transitionAction)));
     }
 
 #pragma warning restore RS0026
@@ -808,6 +1580,62 @@ public sealed class StateConfiguration<TState, TTrigger>
         ArgumentNullException.ThrowIfNull(entryAction);
 
         return AddEntryActionForTrigger(trigger, entryAction);
+    }
+
+    /// <summary>
+    /// Adds an action, which receives the payload, run when the machine enters this state through a
+    /// trigger that carries a payload, after the state's general entry actions.
+    /// </summary>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="entryAction">The action to run.</param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" /> or <paramref name="entryAction" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// The machine does not declare <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">The machine's configuration is closed.</exception>
+    public StateConfiguration<TState, TTrigger> OnEntryFrom<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Action<TPayload> entryAction)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(entryAction);
+
+        return AddEntryActionForTrigger(GetDeclaredTrigger(trigger), CreateAction(entryAction));
+    }
+
+    /// <summary>
+    /// Adds an action, which receives the payload and the transition in progress, run when the machine enters
+    /// this state through a trigger that carries a payload, after the state's general entry actions.
+    /// </summary>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="entryAction">The action to run.</param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" /> or <paramref name="entryAction" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// The machine does not declare <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">The machine's configuration is closed.</exception>
+    public StateConfiguration<TState, TTrigger> OnEntryFrom<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Action<TPayload, Transition<TState, TTrigger>> entryAction)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(entryAction);
+
+        return AddEntryActionForTrigger(GetDeclaredTrigger(trigger), CreateAction(entryAction));
     }
 
     /// <summary>
@@ -888,19 +1716,18 @@ public sealed class StateConfiguration<TState, TTrigger>
         _machine.ThrowIfConfigurationClosed(State);
         ThrowIfDestinationIsSource(trigger, destinationState);
 
-        var registration = new TriggerRegistration<TState, TTrigger>(_ => destinationState, false, null, transitionAction);
+        var registration = new TriggerRegistration<TState, TTrigger>((_, _) => destinationState, false, null, transitionAction);
 
         return AddUnguardedRegistration(trigger, registration);
     }
 
-    private StateConfiguration<TState, TTrigger> AddGuardedPermit(TTrigger trigger, TState destinationState, Func<bool> guard,
-        string guardDescription, Action<Transition<TState, TTrigger>>? transitionAction)
+    private StateConfiguration<TState, TTrigger> AddGuardedPermit(TTrigger trigger, TState destinationState,
+        TransitionGuard transitionGuard, Action<Transition<TState, TTrigger>>? transitionAction)
     {
         _machine.ThrowIfConfigurationClosed(State);
         ThrowIfDestinationIsSource(trigger, destinationState);
 
-        var transitionGuard = new TransitionGuard(guard, guardDescription);
-        var registration = new TriggerRegistration<TState, TTrigger>(_ => destinationState, false, transitionGuard, transitionAction);
+        var registration = new TriggerRegistration<TState, TTrigger>((_, _) => destinationState, false, transitionGuard, transitionAction);
 
         return AddGuardedRegistration(trigger, registration);
     }
@@ -959,7 +1786,7 @@ public sealed class StateConfiguration<TState, TTrigger>
                 "Give that registration a guard, or remove the fallback.");
         }
 
-        var fallback = new TriggerRegistration<TState, TTrigger>(_ => destinationState, false, null, transitionAction);
+        var fallback = new TriggerRegistration<TState, TTrigger>((_, _) => destinationState, false, null, transitionAction);
         GetOrAddRegistrations(trigger).SetFallback(fallback);
 
         return this;
@@ -1002,13 +1829,54 @@ public sealed class StateConfiguration<TState, TTrigger>
     private static TriggerRegistration<TState, TTrigger> CreateInternalRegistration(TransitionGuard? guard,
         Action<Transition<TState, TTrigger>>? internalAction)
     {
-        return new TriggerRegistration<TState, TTrigger>(source => source, true, guard, internalAction);
+        return new TriggerRegistration<TState, TTrigger>((source, _) => source, true, guard, internalAction);
     }
 
     private static TriggerRegistration<TState, TTrigger> CreateDynamicRegistration(Func<TState> destinationSelector,
         TransitionGuard? guard, Action<Transition<TState, TTrigger>>? transitionAction)
     {
-        return new TriggerRegistration<TState, TTrigger>(_ => destinationSelector.Invoke(), false, guard, transitionAction);
+        return new TriggerRegistration<TState, TTrigger>((_, _) => destinationSelector.Invoke(), false, guard, transitionAction);
+    }
+
+    private static TriggerRegistration<TState, TTrigger> CreateDynamicRegistration<TPayload>(Func<TPayload, TState> destinationSelector,
+        TransitionGuard? guard, Action<Transition<TState, TTrigger>>? transitionAction)
+        where TPayload : notnull
+    {
+        return new TriggerRegistration<TState, TTrigger>((_, payload) => destinationSelector.Invoke((TPayload)payload!), false, guard,
+            transitionAction);
+    }
+
+    private static TransitionGuard CreateGuard(Func<bool> guard, string guardDescription)
+    {
+        return new TransitionGuard(_ => guard.Invoke(), guardDescription);
+    }
+
+    // A payload-aware delegate is registered only for a trigger whose declared payload type is TPayload, and such a
+    // trigger cannot be fired without a payload of that type, so the cast cannot fail and the payload is never null.
+    private static TransitionGuard CreateGuard<TPayload>(Func<TPayload, bool> guard, string guardDescription)
+        where TPayload : notnull
+    {
+        return new TransitionGuard(payload => guard.Invoke((TPayload)payload!), guardDescription);
+    }
+
+    private static Action<Transition<TState, TTrigger>> CreateAction<TPayload>(Action<TPayload> action)
+        where TPayload : notnull
+    {
+        return transition => action.Invoke((TPayload)transition.Payload!);
+    }
+
+    private static Action<Transition<TState, TTrigger>> CreateAction<TPayload>(Action<TPayload, Transition<TState, TTrigger>> action)
+        where TPayload : notnull
+    {
+        return transition => action.Invoke((TPayload)transition.Payload!, transition);
+    }
+
+    private TTrigger GetDeclaredTrigger<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger)
+        where TPayload : notnull
+    {
+        _machine.ThrowIfPayloadTypeIsNotDeclared(trigger.Trigger, typeof(TPayload), State);
+
+        return trigger.Trigger;
     }
 
     private TriggerRegistrations<TState, TTrigger> GetOrAddRegistrations(TTrigger trigger)

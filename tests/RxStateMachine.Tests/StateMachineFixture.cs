@@ -1232,6 +1232,446 @@ public class StateMachineFixture
         }
     }
 
+    public class Payloads : StateMachineFixture
+    {
+        [Fact]
+        public void Should_Return_A_Descriptor_For_The_Trigger()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
+
+            dim.Trigger.ShouldBe(LightTrigger.Dim);
+        }
+
+        [Fact]
+        public void Should_Return_An_Equal_Descriptor_When_The_Same_Payload_Type_Is_Declared_Again()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            var first = machine.SetTriggerPayload<int>(LightTrigger.Dim);
+
+            var second = machine.SetTriggerPayload<int>(LightTrigger.Dim);
+
+            second.ShouldBe(first);
+        }
+
+        [Fact]
+        public void Should_Throw_When_A_Different_Payload_Type_Is_Declared()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.SetTriggerPayload<int>(LightTrigger.Dim);
+
+            var declare = () => machine.SetTriggerPayload<string>(LightTrigger.Dim);
+
+            declare.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+                "Trigger 'Dim' already has payload type 'Int32', so it cannot have payload type 'String' as well. " +
+                "Declare each trigger's payload type once.");
+        }
+
+        [Fact]
+        public void Should_Throw_When_A_Payload_Type_Is_Declared_After_The_First_Fire()
+        {
+            var machine = CreateSwitchableLight();
+            machine.Fire(LightTrigger.SwitchOn);
+
+            var declare = () => machine.SetTriggerPayload<int>(LightTrigger.Dim);
+
+            declare.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+                "Trigger 'Dim' cannot have its payload type declared: configuration closed when the first trigger was fired. " +
+                "Declare payload types before firing.");
+        }
+
+        [Fact]
+        public void Should_Throw_When_The_Trigger_To_Declare_Is_Null()
+        {
+            var machine = new StateMachine<string, string>("off");
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var declare = () => machine.SetTriggerPayload<int>(null);
+#pragma warning restore CS8625
+
+            declare.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("trigger");
+        }
+
+        [Fact]
+        public void Should_Carry_The_Payload_In_The_Result()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
+            machine.Configure(LightState.Off).Permit(LightTrigger.Dim, LightState.On);
+
+            var transition = machine.Fire(dim, 40);
+
+            transition.Kind.ShouldBe(TransitionKind.Transitioned);
+            transition.Trigger.ShouldBe(LightTrigger.Dim);
+            transition.Payload.ShouldBe(40);
+            machine.State.ShouldBe(LightState.On);
+        }
+
+        [Fact]
+        public void Should_Allow_A_Plain_Registration_On_A_Declared_Trigger()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
+
+            machine.Configure(LightState.Off).PermitIf(LightTrigger.Dim, LightState.On, () => true, () => log.Add("transition action"));
+
+            machine.Fire(dim, 40);
+
+            log.ShouldBe(["transition action"]);
+            machine.State.ShouldBe(LightState.On);
+        }
+
+        [Fact]
+        public void Should_Pass_The_Payload_To_The_Guard()
+        {
+            var received = new List<int>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
+
+            machine.Configure(LightState.Off).PermitIf(dim, LightState.On, brightness =>
+            {
+                received.Add(brightness);
+                return true;
+            });
+
+            machine.Fire(dim, 40);
+
+            received.ShouldBe([40]);
+            machine.State.ShouldBe(LightState.On);
+        }
+
+        [Fact]
+        public void Should_Describe_A_Failed_Payload_Guard_By_Its_Source_Text_And_Carry_The_Payload()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
+            machine.Configure(LightState.Off).PermitIf(dim, LightState.On, brightness => brightness > 50);
+
+            var transition = machine.Fire(dim, 40);
+
+            transition.Kind.ShouldBe(TransitionKind.Blocked);
+            transition.FailedGuards.ShouldBe(["brightness => brightness > 50"]);
+            transition.Payload.ShouldBe(40);
+            machine.State.ShouldBe(LightState.Off);
+        }
+
+        [Fact]
+        public void Should_Pass_The_Payload_To_The_Transition_Action()
+        {
+            var received = new List<int>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
+            machine.Configure(LightState.Off).Permit(dim, LightState.On, received.Add);
+
+            machine.Fire(dim, 40);
+
+            received.ShouldBe([40]);
+        }
+
+        [Fact]
+        public void Should_Pass_The_Payload_And_The_Transition_To_The_Transition_Action()
+        {
+            var received = new List<(int Brightness, Transition<LightState, LightTrigger> Transition)>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
+
+            machine.Configure(LightState.Off)
+                .Permit(dim, LightState.On, (brightness, transition) => received.Add((brightness, transition)));
+
+            var result = machine.Fire(dim, 40);
+
+            received.ShouldBe([(40, result)]);
+        }
+
+        [Fact]
+        public void Should_Pass_The_Payload_To_The_Guarded_Transition_Action()
+        {
+            var received = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
+
+            machine.Configure(LightState.Off)
+                .PermitIf(dim, LightState.On, brightness => brightness > 50, brightness => received.Add($"bright {brightness}"))
+                .PermitIf(dim, LightState.Broken, brightness => brightness <= 50,
+                    (brightness, transition) => received.Add($"dim {brightness} to {transition.Destination}"));
+
+            machine.Fire(dim, 40);
+
+            received.ShouldBe(["dim 40 to Broken"]);
+        }
+
+        [Fact]
+        public void Should_Pass_The_Payload_To_The_Fallback_Action()
+        {
+            var received = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
+
+            machine.Configure(LightState.Off)
+                .PermitIf(dim, LightState.On, brightness => brightness > 50)
+                .PermitOtherwise(dim, LightState.Broken, brightness => received.Add($"fallback {brightness}"));
+
+            machine.Fire(dim, 40);
+
+            received.ShouldBe(["fallback 40"]);
+        }
+
+        [Fact]
+        public void Should_Pass_The_Payload_And_The_Transition_To_The_Fallback_Action()
+        {
+            var received = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
+
+            machine.Configure(LightState.Off)
+                .PermitIf(dim, LightState.On, brightness => brightness > 50)
+                .PermitOtherwise(dim, LightState.Broken,
+                    (brightness, transition) => received.Add($"fallback {brightness} to {transition.Destination}"));
+
+            machine.Fire(dim, 40);
+
+            received.ShouldBe(["fallback 40 to Broken"]);
+        }
+
+        [Fact]
+        public void Should_Pass_The_Payload_To_Entry_Actions_For_The_Trigger()
+        {
+            var received = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
+            machine.Configure(LightState.Off).Permit(LightTrigger.Dim, LightState.On);
+
+            machine.Configure(LightState.On)
+                .OnEntry(transition => received.Add($"entry {transition.Payload}"))
+                .OnEntryFrom(dim, brightness => received.Add($"entry from Dim {brightness}"))
+                .OnEntryFrom(dim, (brightness, transition) => received.Add($"entry from Dim {brightness} via {transition.Trigger}"));
+
+            machine.Fire(dim, 40);
+
+            received.ShouldBe(["entry 40", "entry from Dim 40", "entry from Dim 40 via Dim"]);
+        }
+
+        [Fact]
+        public void Should_Pass_The_Payload_To_The_Internal_Action()
+        {
+            var received = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.On);
+            var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
+            machine.Configure(LightState.On).InternalTransition(dim, brightness => received.Add($"dim to {brightness}"));
+
+            var transition = machine.Fire(dim, 40);
+
+            transition.Kind.ShouldBe(TransitionKind.Internal);
+            transition.Payload.ShouldBe(40);
+            received.ShouldBe(["dim to 40"]);
+        }
+
+        [Fact]
+        public void Should_Pass_The_Payload_And_The_Transition_To_The_Internal_Action()
+        {
+            var received = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.On);
+            var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
+
+            machine.Configure(LightState.On)
+                .InternalTransition(dim, (brightness, transition) => received.Add($"dim to {brightness} in {transition.Source}"));
+
+            machine.Fire(dim, 40);
+
+            received.ShouldBe(["dim to 40 in On"]);
+        }
+
+        [Fact]
+        public void Should_Pass_The_Payload_To_A_Guarded_Internal_Transition()
+        {
+            var received = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.On);
+            var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
+
+            machine.Configure(LightState.On)
+                .InternalTransitionIf(dim, brightness => brightness == 0)
+                .InternalTransitionIf(dim, brightness => brightness > 50, brightness => received.Add($"bright {brightness}"))
+                .InternalTransitionIf(dim, brightness => brightness > 0,
+                    (brightness, transition) => received.Add($"dim {brightness} as {transition.Kind}"));
+
+            machine.Fire(dim, 0);
+            machine.Fire(dim, 80);
+            machine.Fire(dim, 40);
+
+            received.ShouldBe(["bright 80", "dim 40 as Internal"]);
+        }
+
+        [Fact]
+        public void Should_Pass_The_Payload_To_A_Reentry_Guard()
+        {
+            var received = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.On);
+            var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
+
+            machine.Configure(LightState.On)
+                .OnEntry(() => received.Add("entry"))
+                .PermitReentryIf(dim, brightness =>
+                {
+                    received.Add($"guard {brightness}");
+                    return true;
+                });
+
+            var transition = machine.Fire(dim, 40);
+
+            transition.Kind.ShouldBe(TransitionKind.Reentered);
+            received.ShouldBe(["guard 40", "entry"]);
+        }
+
+        [Fact]
+        public void Should_Pass_The_Payload_To_The_Destination_Function()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
+            machine.Configure(LightState.Off).PermitDynamic(dim, brightness => brightness > 0 ? LightState.On : LightState.Off);
+
+            var transition = machine.Fire(dim, 40);
+
+            transition.Destination.ShouldBe(LightState.On);
+            transition.Kind.ShouldBe(TransitionKind.Transitioned);
+        }
+
+        [Fact]
+        public void Should_Pass_The_Payload_To_The_Transition_Action_Of_A_Dynamic_Permit()
+        {
+            var received = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
+
+            machine.Configure(LightState.Off).PermitDynamic(dim, _ => LightState.On, brightness => received.Add($"dim to {brightness}"));
+
+            machine.Configure(LightState.On)
+                .PermitDynamic(dim, _ => LightState.Off,
+                    (brightness, transition) => received.Add($"dim to {brightness} into {transition.Destination}"));
+
+            machine.Fire(dim, 40);
+            machine.Fire(dim, 0);
+
+            received.ShouldBe(["dim to 40", "dim to 0 into Off"]);
+        }
+
+        [Fact]
+        public void Should_Pass_The_Payload_To_A_Guarded_Destination_Function()
+        {
+            var received = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
+
+            machine.Configure(LightState.Off)
+                .PermitDynamicIf(dim, _ => LightState.Broken, brightness => brightness > 100)
+                .PermitDynamicIf(dim, _ => LightState.Off, brightness => brightness == 0, brightness => received.Add($"off {brightness}"))
+                .PermitDynamicIf(dim, brightness => brightness > 0 ? LightState.On : LightState.Off, brightness => brightness > 0,
+                    (brightness, transition) => received.Add($"dim {brightness} into {transition.Destination}"));
+
+            var transition = machine.Fire(dim, 40);
+
+            transition.Destination.ShouldBe(LightState.On);
+            received.ShouldBe(["dim 40 into On"]);
+        }
+
+        [Fact]
+        public void Should_Throw_When_A_Declared_Trigger_Is_Fired_Without_A_Payload()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.SetTriggerPayload<int>(LightTrigger.Dim);
+            machine.Configure(LightState.Off).Permit(LightTrigger.Dim, LightState.On);
+
+            var fire = () => machine.Fire(LightTrigger.Dim);
+
+            fire.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'Dim' was fired without a payload, but its payload type on this machine is 'Int32'. " +
+                "Fire it with the descriptor SetTriggerPayload<Int32>(Dim) returned. (Parameter 'trigger')");
+        }
+
+        [Fact]
+        public void Should_Leave_The_State_Unchanged_And_Run_No_Guard_When_The_Payload_Is_Missing()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.SetTriggerPayload<int>(LightTrigger.Dim);
+
+            machine.Configure(LightState.Off).PermitIf(LightTrigger.Dim, LightState.On, () =>
+            {
+                log.Add("guard");
+                return true;
+            });
+
+            Should.Throw<ArgumentException>(() => machine.Fire(LightTrigger.Dim));
+
+            machine.State.ShouldBe(LightState.Off);
+            log.ShouldBeEmpty();
+        }
+
+        [Fact]
+        public void Should_Throw_When_An_Undeclared_Trigger_Is_Fired_With_A_Payload()
+        {
+            var dim = new StateMachine<LightState, LightTrigger>(LightState.Off).SetTriggerPayload<int>(LightTrigger.Dim);
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).Permit(LightTrigger.Dim, LightState.On);
+
+            var fire = () => machine.Fire(dim, 40);
+
+            fire.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'Dim' was fired with a payload of type 'Int32', but it has no payload type on this machine. " +
+                "Declare it with SetTriggerPayload<Int32>(Dim). (Parameter 'trigger')");
+
+            machine.State.ShouldBe(LightState.Off);
+        }
+
+        [Fact]
+        public void Should_Throw_When_A_Trigger_Is_Fired_With_A_Payload_Of_Another_Type()
+        {
+            var dim = new StateMachine<LightState, LightTrigger>(LightState.Off).SetTriggerPayload<string>(LightTrigger.Dim);
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.SetTriggerPayload<int>(LightTrigger.Dim);
+            machine.Configure(LightState.Off).Permit(LightTrigger.Dim, LightState.On);
+
+            var fire = () => machine.Fire(dim, "low");
+
+            fire.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'Dim' was fired with a payload of type 'String', but its payload type on this machine is 'Int32'. " +
+                "Fire it with the descriptor SetTriggerPayload<Int32>(Dim) returned. (Parameter 'trigger')");
+
+            machine.State.ShouldBe(LightState.Off);
+        }
+
+        [Fact]
+        public void Should_Throw_When_The_Payload_Is_Null()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            var dim = machine.SetTriggerPayload<string>(LightTrigger.Dim);
+            machine.Configure(LightState.Off).Permit(LightTrigger.Dim, LightState.On);
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var fire = () => machine.Fire<string>(dim, null);
+#pragma warning restore CS8625
+
+            fire.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("payload");
+            machine.State.ShouldBe(LightState.Off);
+        }
+
+        [Fact]
+        public void Should_Throw_When_The_Descriptor_Is_Null()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var fire = () => machine.Fire(default(TriggerWithPayload<LightTrigger, int>), 40);
+#pragma warning restore CS8625
+
+            fire.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("trigger");
+        }
+    }
+
     public class Equality : StateMachineFixture
     {
         private sealed record Step(string Name);

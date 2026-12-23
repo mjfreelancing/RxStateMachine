@@ -99,7 +99,7 @@ recorded in the public API files and XML documentation.
 - **E2.** A trigger carries exactly one payload value; several values are passed as a record or tuple.
 - **E3.** Registrations that do not use the payload may name a declared trigger by its plain value.
 - **E4.** Firing a declared trigger without its payload, or an undeclared trigger with a payload, throws `ArgumentException` naming the trigger, the expected payload type and the supplied one, before any guard runs and without changing the state.
-- **E5.** A payload's nullability follows its declared type: a nullable payload type accepts `null`; a non-nullable one rejects it with `ArgumentNullException`.
+- **E5.** A payload is never `null`: the payload type is `notnull`, like the state and trigger types, and firing with a `null` payload throws `ArgumentNullException`. Optional data is carried in a record. (At run time `string` and `string?` are the same type, so a nullable reference payload could not be told apart from a non-nullable one.)
 
 ### F. What `Fire` returns
 
@@ -139,7 +139,7 @@ recorded in the public API files and XML documentation.
 
 - **K1.** Three samples, one console project each under `samples/`, in `RxStateMachine.slnx`, referencing the library by project reference and run by the build script: **OrderLifecycle** (permits, a described guard, a blocked result, the fallback, entry and exit actions, a payload); **ConnectionLifecycle** (reentry, internal transitions including one that ignores a trigger, a dynamic destination, a trigger fired from an action and its `Queued` result); **SignupWizard** (a payload per step, trigger-specific entry actions, transition actions, guards between steps).
 - **K2.** `samples/README.md` lists each sample with what it does, what it demonstrates and how to run it.
-- **K3.** `docs/explanation/transitions.md` gives a short primer on state machines (states, triggers, guards, actions, kinds of transition) and then how this library implements them: the order of operations, outcomes versus failures, the state after a fault, triggers fired from actions, and that ignoring a trigger is done with an internal transition with no action.
+- **K3.** `docs/explanation/transitions.md` gives a short primer on state machines (states, triggers, guards, actions, kinds of transition) and then how this library implements them: the order of operations, outcomes versus failures, the state after a fault, triggers fired from actions, and that ignoring a trigger is done with an internal transition with no action. Mermaid sequence diagrams show the order of calls in each scenario: a permitted transition, a blocked trigger and the fallback, a fault before and after the commit, a reentry, an internal transition, a dynamic destination, and a trigger fired from an action.
 - **K4.** The root README and the package readme gain a getting-started example taken from a sample. The root README links to the explanation page and the package readme links to it with an absolute URL.
 - **K5.** XML documentation on the public types and members states the transition semantics, including the order of operations, what each kind means, what throws, and that an internal transition with no action ignores a trigger.
 
@@ -218,7 +218,7 @@ sample or manual scenario that fails if it stops holding.
 | Transition actions | One optional action per permit | — |
 | Machine-level transition callbacks | None; streams arrive with the observable surface | — |
 | Initial state's entry actions | Not run on creation; activation belongs to snapshot persistence | — |
-| Payload mismatch and null payloads | `ArgumentException` before any guard; nullability follows the declared type | — |
+| Payload mismatch and null payloads | `ArgumentException` before any guard; a payload is never `null` | — |
 | Result type | Immutable `Transition` record class, allocating once per firing | — |
 | Result kinds | `Transitioned`, `Reentered`, `Internal`, `Blocked`, `Queued`; `Unhandled` arrives with the `Observe` policy | — |
 | Destination when nothing moves | Equals the source for `Blocked`, `Internal` and `Queued` | — |

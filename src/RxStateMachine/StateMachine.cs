@@ -23,6 +23,7 @@ public sealed class StateMachine<TState, TTrigger>
     where TTrigger : notnull
 {
     private readonly Dictionary<TState, StateConfiguration<TState, TTrigger>> _configurations = [];
+    private readonly Dictionary<TTrigger, Type> _payloadTypes = [];
     private bool _isConfigurationClosed;
 
     /// <summary>
@@ -66,6 +67,48 @@ public sealed class StateMachine<TState, TTrigger>
     }
 
     /// <summary>
+    /// Declares the type of a trigger's payload, and returns the descriptor used to fire the trigger with a
+    /// payload and to register guards, actions and destination functions that receive it. Declaring the same
+    /// type again returns an equal descriptor.
+    /// </summary>
+    /// <remarks>
+    /// Once declared, the trigger must be fired with a payload, through
+    /// <see cref="Fire{TPayload}(TriggerWithPayload{TTrigger, TPayload}, TPayload)" />. Registrations that do not use
+    /// the payload may still name the trigger by its plain value.
+    /// </remarks>
+    /// <typeparam name="TPayload">The type of the trigger's payload. A payload is never <see langword="null" />.</typeparam>
+    /// <param name="trigger">The trigger that carries the payload.</param>
+    /// <returns>The descriptor for the trigger.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="trigger" /> is <see langword="null" />.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger already has a different payload type, or the configuration is closed because a trigger has
+    /// been fired.
+    /// </exception>
+    public TriggerWithPayload<TTrigger, TPayload> SetTriggerPayload<TPayload>(TTrigger trigger)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+
+        if (_isConfigurationClosed)
+        {
+            throw new InvalidOperationException(
+                $"Trigger '{trigger}' cannot have its payload type declared: configuration closed when the first trigger was fired. " +
+                "Declare payload types before firing.");
+        }
+
+        if (_payloadTypes.TryGetValue(trigger, out var declaredType) && declaredType != typeof(TPayload))
+        {
+            throw new InvalidOperationException(
+                $"Trigger '{trigger}' already has payload type '{declaredType.Name}', " +
+                $"so it cannot have payload type '{typeof(TPayload).Name}' as well. " +
+                "Declare each trigger's payload type once.");
+        }
+
+        _payloadTypes[trigger] = typeof(TPayload);
+
+        return new TriggerWithPayload<TTrigger, TPayload>(trigger);
+    }
+    /// <summary>
     /// Fires a trigger in the current state, and returns what happened. The first call closes the
     /// configuration.
     /// </summary>
@@ -107,58 +150,50 @@ public sealed class StateMachine<TState, TTrigger>
     {
         ArgumentNullException.ThrowIfNull(trigger);
 
-        _isConfigurationClosed = true;
+        ThrowIfPayloadTypeDiffers(trigger, null, "was fired", "Fire it");
 
-        var source = State;
+        return FireTrigger(trigger, null);
+    }
 
-        if (!_configurations.TryGetValue(source, out var sourceConfiguration) ||
-            sourceConfiguration.FindRegistrationsOrDefault(trigger) is not { } registrations)
-        {
-            throw new InvalidOperationException(
-                $"Trigger '{trigger}' is not handled in state '{source}': the state has no registration for it. " +
-                $"Permit it with Configure({source}).Permit({trigger}, destination), or another registration for the trigger.");
-        }
+    /// <summary>
+    /// Fires a trigger with its payload in the current state, and returns what happened. The payload is
+    /// checked before any guard runs; then the firing proceeds as <see cref="Fire(TTrigger)" /> describes, and
+    /// every payload-aware guard, action and destination function receives the payload.
+    /// </summary>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">The trigger, as the descriptor <see cref="SetTriggerPayload{TPayload}(TTrigger)" /> returned.</param>
+    /// <param name="payload">The payload.</param>
+    /// <returns>The transition the trigger caused, or the blocked result; either carries the payload.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" /> or <paramref name="payload" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// The machine does not declare <typeparamref name="TPayload" /> as the trigger's payload type. The state is
+    /// unchanged.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The current state has no registration for the trigger, or a destination function returned
+    /// <see langword="null" />. The state is unchanged.
+    /// </exception>
+    public Transition<TState, TTrigger> Fire<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger, TPayload payload)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(payload);
 
-        var registration = registrations.FindApplicableRegistrationOrDefault(out var failedGuards);
+        ThrowIfPayloadTypeDiffers(trigger.Trigger, typeof(TPayload), "was fired", "Fire it");
 
-        if (registration is null)
-        {
-            return new Transition<TState, TTrigger>(source, source, trigger, TransitionKind.Blocked, null, failedGuards);
-        }
-
-        if (registration.IsInternal)
-        {
-            var internalTransition = new Transition<TState, TTrigger>(source, source, trigger, TransitionKind.Internal, null, failedGuards);
-
-            registration.TransitionAction?.Invoke(internalTransition);
-
-            return internalTransition;
-        }
-
-        var destination = registration.SelectDestination.Invoke(source);
-
-        if (destination is null)
-        {
-            throw new InvalidOperationException(
-                $"Trigger '{trigger}' cannot leave state '{source}': its destination function returned null. " +
-                "Return a state from the function, or guard the registration with PermitDynamicIf so the trigger is blocked " +
-                "when there is no destination.");
-        }
-
-        var kind = EqualityComparer<TState>.Default.Equals(destination, source) ? TransitionKind.Reentered : TransitionKind.Transitioned;
-        var transition = new Transition<TState, TTrigger>(source, destination, trigger, kind, null, failedGuards);
-
-        sourceConfiguration.RunExitActions(transition);
-        registration.TransitionAction?.Invoke(transition);
-
-        State = destination;
-
-        if (_configurations.TryGetValue(destination, out var destinationConfiguration))
-        {
-            destinationConfiguration.RunEntryActions(transition);
-        }
-
-        return transition;
+        return FireTrigger(trigger.Trigger, payload);
+    }
+    /// <summary>
+    /// Throws when a registration names a trigger with a payload type the machine does not declare for it.
+    /// </summary>
+    /// <param name="trigger">The trigger the registration names.</param>
+    /// <param name="payloadType">The payload type the registration expects.</param>
+    /// <param name="state">The state being configured.</param>
+    internal void ThrowIfPayloadTypeIsNotDeclared(TTrigger trigger, Type payloadType, TState state)
+    {
+        ThrowIfPayloadTypeDiffers(trigger, payloadType, $"is registered in state '{state}'", "Register it");
     }
 
     /// <summary>
@@ -173,6 +208,89 @@ public sealed class StateMachine<TState, TTrigger>
             throw new InvalidOperationException(
                 $"State '{state}' cannot be configured: configuration closed when the first trigger was fired. " +
                 "Configure every state before firing.");
+        }
+    }
+
+    private Transition<TState, TTrigger> FireTrigger(TTrigger trigger, object? payload)
+    {
+        _isConfigurationClosed = true;
+
+        var source = State;
+
+        if (!_configurations.TryGetValue(source, out var sourceConfiguration) ||
+            sourceConfiguration.FindRegistrationsOrDefault(trigger) is not { } registrations)
+        {
+            throw new InvalidOperationException(
+                $"Trigger '{trigger}' is not handled in state '{source}': the state has no registration for it. " +
+                $"Permit it with Configure({source}).Permit({trigger}, destination), or another registration for the trigger.");
+        }
+
+        var registration = registrations.FindApplicableRegistrationOrDefault(payload, out var failedGuards);
+
+        if (registration is null)
+        {
+            return new Transition<TState, TTrigger>(source, source, trigger, TransitionKind.Blocked, payload, failedGuards);
+        }
+
+        if (registration.IsInternal)
+        {
+            var internalTransition = new Transition<TState, TTrigger>(source, source, trigger, TransitionKind.Internal, payload,
+                failedGuards);
+
+            registration.TransitionAction?.Invoke(internalTransition);
+
+            return internalTransition;
+        }
+
+        var destination = registration.SelectDestination.Invoke(source, payload);
+
+        if (destination is null)
+        {
+            throw new InvalidOperationException(
+                $"Trigger '{trigger}' cannot leave state '{source}': its destination function returned null. " +
+                "Return a state from the function, or guard the registration with PermitDynamicIf so the trigger is blocked " +
+                "when there is no destination.");
+        }
+
+        var kind = EqualityComparer<TState>.Default.Equals(destination, source) ? TransitionKind.Reentered : TransitionKind.Transitioned;
+        var transition = new Transition<TState, TTrigger>(source, destination, trigger, kind, payload, failedGuards);
+
+        sourceConfiguration.RunExitActions(transition);
+        registration.TransitionAction?.Invoke(transition);
+
+        State = destination;
+
+        if (_configurations.TryGetValue(destination, out var destinationConfiguration))
+        {
+            destinationConfiguration.RunEntryActions(transition);
+        }
+
+        return transition;
+    }
+
+    private void ThrowIfPayloadTypeDiffers(TTrigger trigger, Type? payloadType, string usage, string remedy)
+    {
+        _payloadTypes.TryGetValue(trigger, out var declaredType);
+
+        var message = (declaredType, payloadType) switch
+        {
+            (null, null) => null,
+            ({ } declared, { } supplied) when declared == supplied => null,
+            (null, { } supplied) =>
+                $"Trigger '{trigger}' {usage} with a payload of type '{supplied.Name}', but it has no payload type on this machine. " +
+                $"Declare it with SetTriggerPayload<{supplied.Name}>({trigger}).",
+            ({ } declared, null) =>
+                $"Trigger '{trigger}' {usage} without a payload, but its payload type on this machine is '{declared.Name}'. " +
+                $"{remedy} with the descriptor SetTriggerPayload<{declared.Name}>({trigger}) returned.",
+            ({ } declared, { } supplied) =>
+                $"Trigger '{trigger}' {usage} with a payload of type '{supplied.Name}', " +
+                $"but its payload type on this machine is '{declared.Name}'. " +
+                $"{remedy} with the descriptor SetTriggerPayload<{declared.Name}>({trigger}) returned.",
+        };
+
+        if (message is not null)
+        {
+            throw new ArgumentException(message, nameof(trigger));
         }
     }
 }

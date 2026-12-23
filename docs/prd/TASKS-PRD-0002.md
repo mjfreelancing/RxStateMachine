@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0002-core-transitions.md`
 - Status: In Progress
 - Started: 2026-12-21
-- Progress: 16/52
+- Progress: 20/52
 
 ## Settled for delivery
 
@@ -49,6 +49,16 @@ Choices the PRD left open, agreed before the plan was written:
 - **When a dynamic destination is selected (D3).** Once, after the guards and only for the registration
   that applied, before the exit actions, so every action receives the selected destination; recorded in
   ADR-0003.
+- **Payload nullability (E5).** A payload is never `null`: `TPayload` is `notnull` and a `null` payload
+  throws `ArgumentNullException`. E5 and ADR-0006 were reworded, because at run time `string` and
+  `string?` are the same type.
+- **Typed actions (D1, C1).** Each payload-aware action has two forms: `Action<TPayload>` and
+  `Action<TPayload, Transition<TState, TTrigger>>`.
+- **Descriptor overloads (E3).** Overloads taking the descriptor accept only payload-typed delegates; a
+  registration that ignores the payload names the plain trigger.
+- **The descriptor.** `TriggerWithPayload<TTrigger, TPayload>` is a sealed record with a public `Trigger`
+  and an internal constructor, so it comes only from `SetTriggerPayload`. A descriptor this machine has
+  not declared with the same payload type throws `ArgumentException` when it is configured or fired.
 - **A dynamic destination of `null` (G4).** Throws `InvalidOperationException` before any action and leaves
   the state unchanged.
 
@@ -166,12 +176,21 @@ one per file, in `src/RxStateMachine/`; tests mirror them in `tests/RxStateMachi
 - Touches: `StateMachine.cs`, `StateConfiguration.cs`, new `TriggerWithPayload.cs`; the same fixtures and
   `TriggerWithPayloadFixture.cs` if the descriptor has behaviour of its own.
 - Validation: as Stage 1, plus `TriggerWithPayloadFixture` if created.
-- Progress: 0/4 complete
+- Progress: 4/4 complete
+- Notes: guards and destination functions receive the payload internally as an `object`; each typed
+  overload casts it back, which cannot fail because a typed registration needs the machine to declare that
+  payload type and a declared trigger cannot be fired without one. `PermitReentryIf` gained a second
+  overload with an optional parameter, so it now has its own RS0026 pragma like the other guarded groups.
+  The payload checks run before configuration closes, so a rejected firing does not close it.
+  `TriggerWithPayloadFixture` was not created: the descriptor has no behaviour of its own beyond record
+  equality, which `StateMachineFixture` covers. The 85 new tests started red (82 on
+  `NotImplementedException`, 3 on the wrong exception). All 257 tests are green on both targets, with 100%
+  line and branch coverage of the library.
 
-- [ ] 5.1 **Tests (red)** — `SetTriggerPayload` returns a descriptor; declaring the same type twice returns an equivalent descriptor, a different type is a configuration error, declaring after the first `Fire` throws; `Fire(descriptor, payload)` passes the payload to guards, the transition action, entry actions, trigger-specific entry actions, internal actions and dynamic destinations, and into the result; a plain registration on a declared trigger still works; a declared trigger fired without a payload and an undeclared one fired with a payload throw `ArgumentException` naming the trigger and both types, before any guard and without changing state; a nullable payload type accepts `null`, a non-nullable one throws `ArgumentNullException`
-- [ ] 5.2 **Green** — `SetTriggerPayload`, `TriggerWithPayload<TTrigger, TPayload>`, the typed overloads and the payload checks
-- [ ] 5.3 Public API file and `CHANGELOG.md` updated
-- [ ] 5.4 Run the targeted tests and format the changed files
+- [x] 5.1 **Tests (red)** — `SetTriggerPayload` returns a descriptor; declaring the same type twice returns an equivalent descriptor, a different type is a configuration error, declaring after the first `Fire` throws; `Fire(descriptor, payload)` passes the payload to guards, the transition action, entry actions, trigger-specific entry actions, internal actions and dynamic destinations, and into the result; a plain registration on a declared trigger still works; a declared trigger fired without a payload and an undeclared one fired with a payload throw `ArgumentException` naming the trigger and both types, before any guard and without changing state; a `null` payload throws `ArgumentNullException`; a descriptor this machine has not declared with the same payload type throws `ArgumentException` when configured or fired
+- [x] 5.2 **Green** — `SetTriggerPayload`, `TriggerWithPayload<TTrigger, TPayload>`, the typed overloads and the payload checks
+- [x] 5.3 Public API file and `CHANGELOG.md` updated
+- [x] 5.4 Run the targeted tests and format the changed files
 
 ## Stage 6 — Run to completion and threading
 
@@ -242,7 +261,7 @@ one per file, in `src/RxStateMachine/`; tests mirror them in `tests/RxStateMachi
 - Validation: `pwsh ./build.ps1` (docs-check included).
 - Progress: 0/6 complete
 
-- [ ] 9.1 **Explanation page** — a short primer (states, triggers, guards, actions, kinds of transition), then this library's order of operations, outcomes versus failures, the state after a fault, triggers fired from actions, and ignoring a trigger with an internal transition with no action
+- [ ] 9.1 **Explanation page** — a short primer (states, triggers, guards, actions, kinds of transition), then this library's order of operations, outcomes versus failures, the state after a fault, triggers fired from actions, and ignoring a trigger with an internal transition with no action; Mermaid sequence diagrams of the calls in each scenario (a permitted transition, a blocked trigger and the fallback, a fault before and after the commit, reentry, an internal transition, a dynamic destination, a trigger fired from an action), because the order is hard to follow from text alone
 - [ ] 9.2 **Getting started** — an example taken from a sample in the root README (replacing the illustrative one where it shows this feature) and in the package readme; the root README links the explanation page, the package readme links it by absolute URL
 - [ ] 9.3 **XML documentation review** — the public types and members state the order of operations, what each kind means, what throws, and that an internal transition with no action ignores a trigger
 - [ ] 9.4 **Maps and skill** — `docs/README.md` notes `docs/explanation/`; the `prd-discovery` skill's ROUND 1 list asks whether a feature extends an existing sample or adds a new one, favouring small isolated samples

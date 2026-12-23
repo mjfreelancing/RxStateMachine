@@ -10,9 +10,10 @@ internal sealed class TriggerRegistration<TState, TTrigger>
     where TTrigger : notnull
 {
     /// <summary>
-    /// Gets the function that receives the source and returns the state the machine moves to.
+    /// Gets the function that receives the source and the trigger's payload, or <see langword="null" /> when it has
+    /// none, and returns the state the machine moves to.
     /// </summary>
-    public Func<TState, TState> SelectDestination { get; }
+    public Func<TState, object?, TState> SelectDestination { get; }
 
     /// <summary>
     /// Gets a value indicating whether the registration handles the trigger without leaving the state, so no
@@ -34,11 +35,11 @@ internal sealed class TriggerRegistration<TState, TTrigger>
     /// <summary>
     /// Creates a registration.
     /// </summary>
-    /// <param name="selectDestination">The function that receives the source and returns the destination.</param>
+    /// <param name="selectDestination">The function that receives the source and the payload and returns the destination.</param>
     /// <param name="isInternal">Whether the registration handles the trigger without leaving the state.</param>
     /// <param name="guard">The guard the registration must pass, or <see langword="null" /> for none.</param>
     /// <param name="transitionAction">The action, or <see langword="null" /> for none.</param>
-    public TriggerRegistration(Func<TState, TState> selectDestination, bool isInternal, TransitionGuard? guard,
+    public TriggerRegistration(Func<TState, object?, TState> selectDestination, bool isInternal, TransitionGuard? guard,
         Action<Transition<TState, TTrigger>>? transitionAction)
     {
         SelectDestination = selectDestination;

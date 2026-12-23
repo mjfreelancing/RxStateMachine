@@ -44,5 +44,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   current state, the machine re-enters it. An exception it throws propagates and leaves the state
   unchanged.
 - Guarded registrations of every kind share one guard list per trigger, evaluated in registration order.
+- `StateMachine<TState, TTrigger>.SetTriggerPayload<TPayload>`, which declares a trigger's payload type once and
+  returns a `TriggerWithPayload<TTrigger, TPayload>` descriptor, and `Fire(descriptor, payload)`. The result
+  carries the payload. A payload is never `null`.
+- Overloads of `Permit`, `PermitIf`, `PermitOtherwise`, `PermitReentryIf`, `InternalTransition`,
+  `InternalTransitionIf`, `PermitDynamic`, `PermitDynamicIf` and `OnEntryFrom` that take the descriptor and
+  give guards, actions and destination functions the payload typed. Each action has an `Action<TPayload>`
+  form and one that also receives the transition. A registration that ignores the payload names the plain
+  trigger.
+- Firing a declared trigger without its payload, or with a payload of another type, or an undeclared one with
+  a payload, throws `ArgumentException` before any guard runs and leaves the state unchanged. Declaring a
+  trigger's payload type again with a different type, or after the first trigger is fired, throws
+  `InvalidOperationException`.
 
 [Unreleased]: https://github.com/mjfreelancing/RxStateMachine/commits/main/

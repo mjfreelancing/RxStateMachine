@@ -7,5 +7,6 @@ internal enum LightTrigger
     Break,
     Flicker,
     Reset,
-    Toggle
+    Toggle,
+    Dim
 }

@@ -51,16 +51,18 @@ internal sealed class TriggerRegistrations<TState, TTrigger>
     /// an unguarded one, the first whose guard passes, or else the fallback. Guards after the one that passes
     /// are not evaluated, and an exception from a guard propagates unchanged.
     /// </summary>
+    /// <param name="payload">The trigger's payload, given to each guard, or <see langword="null" /> when it has none.</param>
     /// <param name="failedGuards">
     /// The descriptions of the guards that did not pass, in evaluation order, when no registration applies;
     /// otherwise empty.
     /// </param>
     /// <returns>The registration that applies, or <see langword="null" /> when the trigger is blocked.</returns>
-    public TriggerRegistration<TState, TTrigger>? FindApplicableRegistrationOrDefault(out IReadOnlyList<string> failedGuards)
+    public TriggerRegistration<TState, TTrigger>? FindApplicableRegistrationOrDefault(object? payload,
+        out IReadOnlyList<string> failedGuards)
     {
         foreach (var registration in _registrations)
         {
-            if (registration.Guard is null || registration.Guard.Condition.Invoke())
+            if (registration.Guard is null || registration.Guard.Condition.Invoke(payload))
             {
                 failedGuards = [];
                 return registration;

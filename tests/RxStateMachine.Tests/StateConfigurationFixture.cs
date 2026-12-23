@@ -1108,4 +1108,767 @@ public class StateConfigurationFixture
             returned.ShouldBeSameAs(configuration);
         }
     }
+
+    public class PermitWithPayload : StateConfigurationFixture
+    {
+        [Fact]
+        public void Should_Throw_When_Trigger_Is_Null()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var register = () => configuration.Permit(default(TriggerWithPayload<LightTrigger, int>), LightState.On, _ => { });
+#pragma warning restore CS8625
+
+            register.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("trigger");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Destination_State_Is_Null()
+        {
+            var machine = new StateMachine<string, string>("off");
+            var dim = machine.SetTriggerPayload<int>("dim");
+            var configuration = machine.Configure("off");
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var register = () => configuration.Permit(dim, null, _ => { });
+#pragma warning restore CS8625
+
+            register.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("destinationState");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Transition_Action_Is_Null()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var register = () => configuration.Permit(dim, LightState.On, default(Action<int>));
+#pragma warning restore CS8625
+
+            register.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("transitionAction");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Transition_Action_Receiving_The_Transition_Is_Null()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var register = () => configuration.Permit(dim, LightState.On, default(Action<int, Transition<LightState, LightTrigger>>));
+#pragma warning restore CS8625
+
+            register.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("transitionAction");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Destination_Is_The_Source()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            var register = () => configuration.Permit(dim, LightState.Off, _ => { });
+
+            register.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "State 'Off' cannot permit trigger 'Dim' to itself. " +
+                "To leave and re-enter the state, use Configure(Off).PermitReentry(Dim). (Parameter 'destinationState')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_The_Machine_Does_Not_Declare_The_Payload_Type()
+        {
+            var dim = CreateUndeclaredDim();
+            var configuration = new StateMachine<LightState, LightTrigger>(LightState.Off).Configure(LightState.Off);
+
+            var register = () => configuration.Permit(dim, LightState.On, _ => { });
+
+            register.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'Dim' is registered in state 'Off' with a payload of type 'Int32', but it has no payload type on this machine. " +
+                "Declare it with SetTriggerPayload<Int32>(Dim). (Parameter 'trigger')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_The_Machine_Declares_Another_Payload_Type()
+        {
+            var dim = new StateMachine<LightState, LightTrigger>(LightState.Off).SetTriggerPayload<string>(LightTrigger.Dim);
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.SetTriggerPayload<int>(LightTrigger.Dim);
+            var configuration = machine.Configure(LightState.Off);
+
+            var register = () => configuration.Permit(dim, LightState.On, _ => { });
+
+            register.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'Dim' is registered in state 'Off' with a payload of type 'String', " +
+                "but its payload type on this machine is 'Int32'. " +
+                "Register it with the descriptor SetTriggerPayload<Int32>(Dim) returned. (Parameter 'trigger')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Configuration_Is_Closed()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
+            var configuration = machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On);
+            machine.Fire(LightTrigger.SwitchOn);
+
+            var register = () => configuration.Permit(dim, LightState.On, _ => { });
+
+            register.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+                "State 'Off' cannot be configured: configuration closed when the first trigger was fired. " +
+                "Configure every state before firing.");
+        }
+
+        [Fact]
+        public void Should_Throw_When_The_Trigger_Already_Has_A_Registration()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+            configuration.Permit(LightTrigger.Dim, LightState.On);
+
+            var register = () => configuration.Permit(dim, LightState.Broken, _ => { });
+
+            register.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+                "Trigger 'Dim' already has a registration in state 'Off', so it cannot have an unguarded one as well. " +
+                "Give each registration a guard, and use PermitOtherwise for the one that applies when no guard passes.");
+        }
+
+        [Fact]
+        public void Should_Return_The_Same_Configuration()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            var returned = configuration.Permit(dim, LightState.On, (_, _) => { });
+
+            returned.ShouldBeSameAs(configuration);
+        }
+    }
+
+    public class PermitIfWithPayload : StateConfigurationFixture
+    {
+        [Fact]
+        public void Should_Throw_When_Trigger_Is_Null()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var register = () => configuration.PermitIf(default(TriggerWithPayload<LightTrigger, int>), LightState.On, _ => true);
+#pragma warning restore CS8625
+
+            register.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("trigger");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Guard_Is_Null()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var register = () => configuration.PermitIf(dim, LightState.On, default(Func<int, bool>));
+#pragma warning restore CS8625
+
+            register.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("guard");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Transition_Action_Is_Null()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var register = () => configuration.PermitIf(dim, LightState.On, _ => true, default(Action<int>));
+#pragma warning restore CS8625
+
+            register.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("transitionAction");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Transition_Action_Receiving_The_Transition_Is_Null()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var register = () => configuration.PermitIf(dim, LightState.On, _ => true, default(Action<int, Transition<LightState,
+                LightTrigger>>));
+#pragma warning restore CS8625
+
+            register.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("transitionAction");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Guard_Description_Is_Null()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            var register = () => configuration.PermitIf(dim, LightState.On, _ => true, null);
+
+            register.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("guardDescription");
+        }
+
+        [Fact]
+        public void Should_Throw_When_The_Trigger_Has_An_Unguarded_Registration()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+            configuration.Permit(LightTrigger.Dim, LightState.On);
+
+            var register = () => configuration.PermitIf(dim, LightState.Broken, _ => true);
+
+            register.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+                "Trigger 'Dim' has an unguarded registration in state 'Off', so it cannot have a guarded one as well. " +
+                "Give that registration a guard, or make it the fallback with PermitOtherwise.");
+        }
+
+        [Fact]
+        public void Should_Throw_When_The_Machine_Does_Not_Declare_The_Payload_Type()
+        {
+            var dim = CreateUndeclaredDim();
+            var configuration = new StateMachine<LightState, LightTrigger>(LightState.Off).Configure(LightState.Off);
+
+            var register = () => configuration.PermitIf(dim, LightState.On, _ => true);
+
+            register.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'Dim' is registered in state 'Off' with a payload of type 'Int32', but it has no payload type on this machine. " +
+                "Declare it with SetTriggerPayload<Int32>(Dim). (Parameter 'trigger')");
+        }
+
+        [Fact]
+        public void Should_Return_The_Same_Configuration()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            var returned = configuration.PermitIf(dim, LightState.On, _ => true, (_, _) => { });
+
+            returned.ShouldBeSameAs(configuration);
+        }
+    }
+
+    public class PermitOtherwiseWithPayload : StateConfigurationFixture
+    {
+        [Fact]
+        public void Should_Throw_When_Trigger_Is_Null()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var register = () => configuration.PermitOtherwise(default(TriggerWithPayload<LightTrigger, int>), LightState.On, _ => { });
+#pragma warning restore CS8625
+
+            register.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("trigger");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Transition_Action_Is_Null()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var register = () => configuration.PermitOtherwise(dim, LightState.On, default(Action<int>));
+#pragma warning restore CS8625
+
+            register.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("transitionAction");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Transition_Action_Receiving_The_Transition_Is_Null()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var register = () => configuration.PermitOtherwise(dim, LightState.On, default(Action<int, Transition<LightState,
+                LightTrigger>>));
+#pragma warning restore CS8625
+
+            register.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("transitionAction");
+        }
+
+        [Fact]
+        public void Should_Throw_When_The_Trigger_Already_Has_A_Fallback()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+            configuration.PermitOtherwise(LightTrigger.Dim, LightState.On);
+
+            var register = () => configuration.PermitOtherwise(dim, LightState.Broken, _ => { });
+
+            register.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+                "Trigger 'Dim' already has a fallback in state 'Off'. Remove one of them.");
+        }
+
+        [Fact]
+        public void Should_Throw_When_The_Machine_Does_Not_Declare_The_Payload_Type()
+        {
+            var dim = CreateUndeclaredDim();
+            var configuration = new StateMachine<LightState, LightTrigger>(LightState.Off).Configure(LightState.Off);
+
+            var register = () => configuration.PermitOtherwise(dim, LightState.On, _ => { });
+
+            register.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'Dim' is registered in state 'Off' with a payload of type 'Int32', but it has no payload type on this machine. " +
+                "Declare it with SetTriggerPayload<Int32>(Dim). (Parameter 'trigger')");
+        }
+
+        [Fact]
+        public void Should_Return_The_Same_Configuration()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            var returned = configuration.PermitOtherwise(dim, LightState.On, (_, _) => { });
+
+            returned.ShouldBeSameAs(configuration);
+        }
+    }
+
+    public class PermitReentryIfWithPayload : StateConfigurationFixture
+    {
+        [Fact]
+        public void Should_Throw_When_Trigger_Is_Null()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var register = () => configuration.PermitReentryIf(default(TriggerWithPayload<LightTrigger, int>), _ => true);
+#pragma warning restore CS8625
+
+            register.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("trigger");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Guard_Is_Null()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var register = () => configuration.PermitReentryIf(dim, default(Func<int, bool>));
+#pragma warning restore CS8625
+
+            register.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("guard");
+        }
+
+        [Fact]
+        public void Should_Throw_When_The_Machine_Does_Not_Declare_The_Payload_Type()
+        {
+            var dim = CreateUndeclaredDim();
+            var configuration = new StateMachine<LightState, LightTrigger>(LightState.Off).Configure(LightState.Off);
+
+            var register = () => configuration.PermitReentryIf(dim, _ => true);
+
+            register.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'Dim' is registered in state 'Off' with a payload of type 'Int32', but it has no payload type on this machine. " +
+                "Declare it with SetTriggerPayload<Int32>(Dim). (Parameter 'trigger')");
+        }
+
+        [Fact]
+        public void Should_Return_The_Same_Configuration()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            var returned = configuration.PermitReentryIf(dim, _ => true);
+
+            returned.ShouldBeSameAs(configuration);
+        }
+    }
+
+    public class InternalTransitionWithPayload : StateConfigurationFixture
+    {
+        [Fact]
+        public void Should_Throw_When_Trigger_Is_Null()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var register = () => configuration.InternalTransition(default(TriggerWithPayload<LightTrigger, int>), _ => { });
+#pragma warning restore CS8625
+
+            register.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("trigger");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Internal_Action_Is_Null()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var register = () => configuration.InternalTransition(dim, default(Action<int>));
+#pragma warning restore CS8625
+
+            register.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("internalAction");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Internal_Action_Receiving_The_Transition_Is_Null()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var register = () => configuration.InternalTransition(dim, default(Action<int, Transition<LightState, LightTrigger>>));
+#pragma warning restore CS8625
+
+            register.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("internalAction");
+        }
+
+        [Fact]
+        public void Should_Throw_When_The_Machine_Does_Not_Declare_The_Payload_Type()
+        {
+            var dim = CreateUndeclaredDim();
+            var configuration = new StateMachine<LightState, LightTrigger>(LightState.Off).Configure(LightState.Off);
+
+            var register = () => configuration.InternalTransition(dim, _ => { });
+
+            register.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'Dim' is registered in state 'Off' with a payload of type 'Int32', but it has no payload type on this machine. " +
+                "Declare it with SetTriggerPayload<Int32>(Dim). (Parameter 'trigger')");
+        }
+
+        [Fact]
+        public void Should_Return_The_Same_Configuration()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            var returned = configuration.InternalTransition(dim, (_, _) => { });
+
+            returned.ShouldBeSameAs(configuration);
+        }
+    }
+
+    public class InternalTransitionIfWithPayload : StateConfigurationFixture
+    {
+        [Fact]
+        public void Should_Throw_When_Trigger_Is_Null()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var register = () => configuration.InternalTransitionIf(default(TriggerWithPayload<LightTrigger, int>), _ => true);
+#pragma warning restore CS8625
+
+            register.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("trigger");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Guard_Is_Null()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var register = () => configuration.InternalTransitionIf(dim, default(Func<int, bool>));
+#pragma warning restore CS8625
+
+            register.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("guard");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Internal_Action_Is_Null()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var register = () => configuration.InternalTransitionIf(dim, _ => true, default(Action<int>));
+#pragma warning restore CS8625
+
+            register.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("internalAction");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Internal_Action_Receiving_The_Transition_Is_Null()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var register = () => configuration.InternalTransitionIf(dim, _ => true, default(Action<int, Transition<LightState,
+                LightTrigger>>));
+#pragma warning restore CS8625
+
+            register.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("internalAction");
+        }
+
+        [Fact]
+        public void Should_Throw_When_The_Machine_Does_Not_Declare_The_Payload_Type()
+        {
+            var dim = CreateUndeclaredDim();
+            var configuration = new StateMachine<LightState, LightTrigger>(LightState.Off).Configure(LightState.Off);
+
+            var register = () => configuration.InternalTransitionIf(dim, _ => true);
+
+            register.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'Dim' is registered in state 'Off' with a payload of type 'Int32', but it has no payload type on this machine. " +
+                "Declare it with SetTriggerPayload<Int32>(Dim). (Parameter 'trigger')");
+        }
+
+        [Fact]
+        public void Should_Return_The_Same_Configuration()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            var returned = configuration.InternalTransitionIf(dim, _ => true, _ => { });
+
+            returned.ShouldBeSameAs(configuration);
+        }
+    }
+
+    public class PermitDynamicWithPayload : StateConfigurationFixture
+    {
+        [Fact]
+        public void Should_Throw_When_Trigger_Is_Null()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var register = () => configuration.PermitDynamic(default(TriggerWithPayload<LightTrigger, int>), _ => LightState.On);
+#pragma warning restore CS8625
+
+            register.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("trigger");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Destination_Selector_Is_Null()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var register = () => configuration.PermitDynamic(dim, default(Func<int, LightState>));
+#pragma warning restore CS8625
+
+            register.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("destinationSelector");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Transition_Action_Is_Null()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var register = () => configuration.PermitDynamic(dim, _ => LightState.On, default(Action<int>));
+#pragma warning restore CS8625
+
+            register.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("transitionAction");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Transition_Action_Receiving_The_Transition_Is_Null()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var register = () => configuration.PermitDynamic(dim, _ => LightState.On, default(Action<int, Transition<LightState,
+                LightTrigger>>));
+#pragma warning restore CS8625
+
+            register.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("transitionAction");
+        }
+
+        [Fact]
+        public void Should_Throw_When_The_Machine_Does_Not_Declare_The_Payload_Type()
+        {
+            var dim = CreateUndeclaredDim();
+            var configuration = new StateMachine<LightState, LightTrigger>(LightState.Off).Configure(LightState.Off);
+
+            var register = () => configuration.PermitDynamic(dim, _ => LightState.On);
+
+            register.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'Dim' is registered in state 'Off' with a payload of type 'Int32', but it has no payload type on this machine. " +
+                "Declare it with SetTriggerPayload<Int32>(Dim). (Parameter 'trigger')");
+        }
+
+        [Fact]
+        public void Should_Return_The_Same_Configuration()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            var returned = configuration.PermitDynamic(dim, _ => LightState.On, _ => { });
+
+            returned.ShouldBeSameAs(configuration);
+        }
+    }
+
+    public class PermitDynamicIfWithPayload : StateConfigurationFixture
+    {
+        [Fact]
+        public void Should_Throw_When_Trigger_Is_Null()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var register = () => configuration.PermitDynamicIf(default(TriggerWithPayload<LightTrigger, int>), _ => LightState.On,
+                _ => true);
+#pragma warning restore CS8625
+
+            register.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("trigger");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Destination_Selector_Is_Null()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var register = () => configuration.PermitDynamicIf(dim, default(Func<int, LightState>), _ => true);
+#pragma warning restore CS8625
+
+            register.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("destinationSelector");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Guard_Is_Null()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var register = () => configuration.PermitDynamicIf(dim, _ => LightState.On, default(Func<int, bool>));
+#pragma warning restore CS8625
+
+            register.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("guard");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Transition_Action_Is_Null()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var register = () => configuration.PermitDynamicIf(dim, _ => LightState.On, _ => true, default(Action<int>));
+#pragma warning restore CS8625
+
+            register.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("transitionAction");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Transition_Action_Receiving_The_Transition_Is_Null()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var register = () => configuration.PermitDynamicIf(dim, _ => LightState.On, _ => true, default(Action<int,
+                Transition<LightState, LightTrigger>>));
+#pragma warning restore CS8625
+
+            register.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("transitionAction");
+        }
+
+        [Fact]
+        public void Should_Throw_When_The_Machine_Does_Not_Declare_The_Payload_Type()
+        {
+            var dim = CreateUndeclaredDim();
+            var configuration = new StateMachine<LightState, LightTrigger>(LightState.Off).Configure(LightState.Off);
+
+            var register = () => configuration.PermitDynamicIf(dim, _ => LightState.On, _ => true);
+
+            register.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'Dim' is registered in state 'Off' with a payload of type 'Int32', but it has no payload type on this machine. " +
+                "Declare it with SetTriggerPayload<Int32>(Dim). (Parameter 'trigger')");
+        }
+
+        [Fact]
+        public void Should_Return_The_Same_Configuration()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            var returned = configuration.PermitDynamicIf(dim, _ => LightState.On, _ => true, (_, _) => { });
+
+            returned.ShouldBeSameAs(configuration);
+        }
+    }
+
+    public class OnEntryFromWithPayload : StateConfigurationFixture
+    {
+        [Fact]
+        public void Should_Throw_When_Trigger_Is_Null()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var register = () => configuration.OnEntryFrom(default(TriggerWithPayload<LightTrigger, int>), _ => { });
+#pragma warning restore CS8625
+
+            register.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("trigger");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Entry_Action_Is_Null()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var register = () => configuration.OnEntryFrom(dim, default(Action<int>));
+#pragma warning restore CS8625
+
+            register.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("entryAction");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Entry_Action_Receiving_The_Transition_Is_Null()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var register = () => configuration.OnEntryFrom(dim, default(Action<int, Transition<LightState, LightTrigger>>));
+#pragma warning restore CS8625
+
+            register.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("entryAction");
+        }
+
+        [Fact]
+        public void Should_Throw_When_The_Machine_Does_Not_Declare_The_Payload_Type()
+        {
+            var dim = CreateUndeclaredDim();
+            var configuration = new StateMachine<LightState, LightTrigger>(LightState.Off).Configure(LightState.Off);
+
+            var register = () => configuration.OnEntryFrom(dim, _ => { });
+
+            register.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'Dim' is registered in state 'Off' with a payload of type 'Int32', but it has no payload type on this machine. " +
+                "Declare it with SetTriggerPayload<Int32>(Dim). (Parameter 'trigger')");
+        }
+
+        [Fact]
+        public void Should_Return_The_Same_Configuration()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            var returned = configuration.OnEntryFrom(dim, (_, _) => { });
+
+            returned.ShouldBeSameAs(configuration);
+        }
+    }
+
+    private static (StateConfiguration<LightState, LightTrigger> Configuration, TriggerWithPayload<LightTrigger, int> Dim)
+        CreateDimmableLight()
+    {
+        var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+        var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
+        return (machine.Configure(LightState.Off), dim);
+    }
+
+    private static TriggerWithPayload<LightTrigger, int> CreateUndeclaredDim()
+    {
+        var otherMachine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+        return otherMachine.SetTriggerPayload<int>(LightTrigger.Dim);
+    }
 }
