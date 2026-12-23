@@ -24,6 +24,11 @@ and `prd-delivery` skills run it.
   (`.cs`, `.csproj`, `.props`, `.targets`, `.json`, `.yml`, `.editorconfig`, `.ps1` and similar; the full
   list is in the script) is an error wherever the file lives, because the source layout is not fixed.
   Markdown is exempt, so a developer guide beside the code may cite an ADR.
+- **Readme examples** — every C# block (`csharp`, `cs` or `c#`) in the root `README.md` and the package
+  readme, `src/RxStateMachine/README.md`, must appear line for line, as consecutive lines, in a `.cs` file
+  under `samples/` ([testing.md](../../../docs/standards/testing.md) rule 27). Blank lines and whole-line
+  `//` comments are ignored on both sides, so a readme may comment its excerpt differently; indentation and
+  case must match. Build output under `samples/` is not searched.
 
 Never checked: any `fixtures/` folder (its documents are broken on
 purpose), and — for the code scan — `.git/`, `docs/`, `.github/` and any `bin/`, `obj/`,

@@ -10,7 +10,9 @@
       - a broken relative link in Markdown under docs/ or .github/, or in the root README.md or AGENTS.md;
       - an instruction file (.github/instructions/ or AGENTS.md) citing an ADR that
         does not exist or is not accepted;
-      - a PRD or ADR identifier written into code or configuration anywhere outside the documentation.
+      - a PRD or ADR identifier written into code or configuration anywhere outside the documentation;
+      - a C# example in the root README.md or the package readme whose code is not found, line for line,
+        in a file under samples/ (blank lines and whole-line comments are ignored on both sides).
 
     Front matter is limited to flat key: value pairs and simple lists. This script parses it itself
     rather than depending on a YAML module, and rejects anything else.
@@ -62,6 +64,13 @@ $script:LinkScopeFiles = @('README.md', 'AGENTS.md')
 # Instruction files whose ADR citations must name an accepted record.
 $script:InstructionDirectory = '.github/instructions'
 $script:InstructionFiles = @('AGENTS.md')
+
+# Readmes whose C# examples must be taken from a sample, and where the samples live.
+$script:ExampleReadmeFiles = @('README.md', 'src/RxStateMachine/README.md')
+$script:SamplesDirectory = 'samples'
+
+# The info strings that mark a fenced block as C#.
+$script:CSharpFenceLanguages = @('csharp', 'cs', 'c#')
 
 # The code scan covers the whole repository except these top-level folders (git's own store, the
 # documentation itself, and the agent configuration) ...
@@ -711,6 +720,141 @@ function Test-BannedReferences {
     return $checked
 }
 
+function Get-ComparableCodeLines {
+    param([string[]] $Lines)
+
+    # Only the code has to match: a readme may comment an example differently from its sample, or leave
+    # out a sample's comments and the blank lines between them.
+    return @(
+        foreach ($line in $Lines) {
+            $trimmed = $line.TrimEnd()
+            if ($trimmed.Trim().Length -eq 0 -or $trimmed.TrimStart().StartsWith('//')) {
+                continue
+            }
+
+            $trimmed
+        }
+    )
+}
+
+function Get-CSharpExamples {
+    param([string] $Path)
+
+    $examples = @()
+    $lines = @([IO.File]::ReadAllLines($Path))
+    $inFence = $false
+    $fenceMarker = ''
+    $isCSharp = $false
+    $startLine = 0
+    $body = [System.Collections.Generic.List[string]]::new()
+
+    for ($index = 0; $index -lt $lines.Count; $index++) {
+        $trimmed = $lines[$index].TrimStart()
+
+        if ($trimmed.StartsWith('```') -or $trimmed.StartsWith('~~~')) {
+            $marker = $trimmed.Substring(0, 3)
+
+            if (-not $inFence) {
+                $inFence = $true
+                $fenceMarker = $marker
+                $isCSharp = $script:CSharpFenceLanguages -contains $trimmed.Substring(3).Trim().ToLowerInvariant()
+                $startLine = $index + 1
+                $body.Clear()
+                continue
+            }
+
+            if ($marker -eq $fenceMarker) {
+                if ($isCSharp) {
+                    $examples += [pscustomobject]@{ Line = $startLine; Lines = $body.ToArray() }
+                }
+
+                $inFence = $false
+                $fenceMarker = ''
+                continue
+            }
+        }
+
+        if ($inFence) {
+            $body.Add($lines[$index])
+        }
+    }
+
+    return $examples
+}
+
+function Test-ContainsLineRun {
+    param([string[]] $Haystack, [string[]] $Needle)
+
+    # A sample with no code arrives as $null, which StrictMode would trip over below.
+    if ($null -eq $Haystack) {
+        return $false
+    }
+
+    for ($start = 0; $start -le $Haystack.Count - $Needle.Count; $start++) {
+        $matched = $true
+        for ($offset = 0; $offset -lt $Needle.Count; $offset++) {
+            if ($Haystack[$start + $offset] -cne $Needle[$offset]) {
+                $matched = $false
+                break
+            }
+        }
+
+        if ($matched) {
+            return $true
+        }
+    }
+
+    return $false
+}
+
+function Test-ReadmeExamples {
+    param($Errors)
+
+    $samplesPath = Join-RepoPath -Root $script:Root -RelativePath $script:SamplesDirectory
+    $sampleFiles = @()
+    if (Test-Path -LiteralPath $samplesPath -PathType Container) {
+        $sampleFiles = @(
+            Get-ChildItem -Path $samplesPath -Filter '*.cs' -File -Recurse |
+            Where-Object {
+                $relativePath = Get-RelativeDisplayPath -Root $script:Root -Path $_.FullName
+                -not ($relativePath -match '(^|/)(bin|obj)/')
+            } |
+            ForEach-Object { , (Get-ComparableCodeLines -Lines ([IO.File]::ReadAllLines($_.FullName))) }
+        )
+    }
+
+    $checked = 0
+
+    foreach ($relativePath in $script:ExampleReadmeFiles) {
+        $readmePath = Join-RepoPath -Root $script:Root -RelativePath $relativePath
+        if (-not (Test-Path -LiteralPath $readmePath -PathType Leaf)) {
+            continue
+        }
+
+        foreach ($example in (Get-CSharpExamples -Path $readmePath)) {
+            $checked++
+            $code = @(Get-ComparableCodeLines -Lines $example.Lines)
+            if ($code.Count -eq 0) {
+                continue
+            }
+
+            $found = $false
+            foreach ($sampleLines in $sampleFiles) {
+                if (Test-ContainsLineRun -Haystack $sampleLines -Needle $code) {
+                    $found = $true
+                    break
+                }
+            }
+
+            if (-not $found) {
+                $Errors.Add("${relativePath}:$($example.Line): the C# example is not taken from a sample; no file under $($script:SamplesDirectory)/ contains its code, line for line")
+            }
+        }
+    }
+
+    return $checked
+}
+
 function Invoke-DocsCheck {
     param([string] $RepositoryRoot, [switch] $UpdateIndex)
 
@@ -723,6 +867,7 @@ function Invoke-DocsCheck {
     $linkCount = Test-MarkdownLinks -Errors $errors
     $citationCount = Test-InstructionCitations -Records $records -Errors $errors
     $fileCount = Test-BannedReferences -Errors $errors
+    $exampleCount = Test-ReadmeExamples -Errors $errors
 
     if ($errors.Count -gt 0) {
         foreach ($message in $errors) {
@@ -733,7 +878,7 @@ function Invoke-DocsCheck {
         return 1
     }
 
-    Write-Host "docs-check: OK ($($records.Count) ADRs, ${linkCount} links, ${citationCount} ADR citations in instruction files, ${fileCount} code files scanned)"
+    Write-Host "docs-check: OK ($($records.Count) ADRs, ${linkCount} links, ${citationCount} ADR citations in instruction files, ${fileCount} code files scanned, ${exampleCount} readme examples)"
     return 0
 }
 

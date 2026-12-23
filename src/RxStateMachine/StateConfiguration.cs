@@ -22,8 +22,8 @@ namespace RxStateMachine;
 /// progress.
 /// </para>
 /// <para>
-/// Configuration closes when the machine's first trigger is fired; every configuration method throws
-/// <see cref="InvalidOperationException" /> after that.
+/// Configuration closes at the machine's first call to fire a trigger that passes its argument checks; every
+/// configuration method throws <see cref="InvalidOperationException" /> after that.
 /// </para>
 /// </remarks>
 /// <typeparam name="TState">The type of the machine's states.</typeparam>

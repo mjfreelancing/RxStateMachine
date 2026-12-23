@@ -172,7 +172,8 @@ public sealed class StateMachine<TState, TTrigger>
     /// <exception cref="InvalidOperationException">
     /// The current state has no registration for the trigger, a destination function returned
     /// <see langword="null" />, the call was made from a guard or a destination function, or another thread is
-    /// firing a trigger on this machine. The state is unchanged.
+    /// firing a trigger on this machine. The trigger that failed leaves the state unchanged; when it was queued
+    /// from an action, what the triggers before it did stays.
     /// </exception>
     public Transition<TState, TTrigger> Fire(TTrigger trigger)
     {
@@ -207,7 +208,8 @@ public sealed class StateMachine<TState, TTrigger>
     /// <exception cref="InvalidOperationException">
     /// The current state has no registration for the trigger, a destination function returned
     /// <see langword="null" />, the call was made from a guard or a destination function, or another thread is
-    /// firing a trigger on this machine. The state is unchanged.
+    /// firing a trigger on this machine. The trigger that failed leaves the state unchanged; when it was queued
+    /// from an action, what the triggers before it did stays.
     /// </exception>
     public Transition<TState, TTrigger> Fire<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger, TPayload payload)
         where TPayload : notnull

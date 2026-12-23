@@ -19,7 +19,7 @@ a reason to ask, not to invent a folder.
 | A later change to a Complete PRD                          | that PRD's `## Amendments`                                                                          |
 | A significant technical decision, and why                 | `docs/adr/` — see [adr/README.md](adr/README.md)                                                    |
 | A binding coding or engineering convention                | `docs/standards/` — see [standards/README.md](standards/README.md)                                  |
-| How a concept works as a whole (the observable model, …)  | `docs/explanation/` (created when the first page is written)                                        |
+| How a concept works as a whole (the observable model, …)  | `docs/explanation/`, such as [transitions.md](explanation/transitions.md)                          |
 | Allocated bytes per benchmark, at the end of each hot-path PRD | [allocation-history.md](allocation-history.md) ([testing.md](standards/testing.md) rule 26) |
 | A runnable example of the library                         | `samples/` — one console project per sample, indexed in [samples/README.md](../samples/README.md) |
 | A rule an agent must follow                               | `.github/instructions/` — the condensed rule plus a citation of its ADR or rule document            |
@@ -37,6 +37,7 @@ API reference is the XML documentation in the code; there is no separate referen
 ## Checking the set
 
 `.github/scripts/docs-check/docs-check.ps1` validates ADR front matter, regenerates the ADR index, fails on
-a broken relative link, checks that instruction files cite only accepted ADRs, and rejects `PRD-`/`ADR-`
-identifiers in code. The build script runs it on every build, locally and in CI. Run it on its own from
-the repository root; add `-Update` to regenerate the ADR index.
+a broken relative link, checks that instruction files cite only accepted ADRs, rejects `PRD-`/`ADR-`
+identifiers in code, and checks that every C# example in the root and package readmes is taken from a
+sample. The build script runs it on every build, locally and in CI. Run it on its own from the repository
+root; add `-Update` to regenerate the ADR index.

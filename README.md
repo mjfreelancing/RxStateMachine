@@ -23,10 +23,11 @@ and later, built on System.Reactive (Rx.NET).
 </tr>
 </table>
 
-> **Status: in development.** The project builds, tests and packs, but the library has no API yet.
-> Requirements are being worked out one feature at a time (see
-> [How the project is planned](#how-the-project-is-planned)), so everything below describes intent, not
-> a shipped API. This README is updated as each feature is agreed and delivered.
+> **Status: in development.** Core transitions are available: states, triggers, guards, actions and
+> typed payloads, driven with `Fire` ([Getting started](#getting-started)). The observable streams and
+> the other capabilities below are still being worked out one feature at a time (see
+> [How the project is planned](#how-the-project-is-planned)), so where this README describes them it
+> describes intent, not a shipped API. This README is updated as each feature is agreed and delivered.
 
 ## What it is
 
@@ -71,28 +72,73 @@ delivers it goes through discovery.
 orchestration engine, ties to any DI container, ORM or messaging framework, source generation, or a
 replacement for Rx itself.
 
-## A quick look
+## Getting started
 
-Illustrative only — the API is designed feature by feature and these names may change.
+Core transitions are available today. This example, from the
+[OrderLifecycle sample](samples/OrderLifecycle/Program.cs), takes an order from draft to shipped:
+`OrderState` and `OrderTrigger` are enums, and `Payment` is a `record Payment(decimal Amount)`.
 
 ```csharp
-var machine = new StateMachine<OrderState, OrderTrigger>(OrderState.Draft);
+using RxStateMachine;
 
-machine.Configure(OrderState.Draft)
-    .Permit(OrderTrigger.Submit, OrderState.Submitted);
+const decimal OrderTotal = 25m;
+var items = new List<string>();
 
-machine.Configure(OrderState.Submitted)
-    .PermitIf(OrderTrigger.Pay, OrderState.Paid, () => _payment.Succeeded, "payment confirmed")
-    .Permit(OrderTrigger.Cancel, OrderState.Cancelled);
+// An order starts as a draft. Pay carries a Payment, declared once.
+var order = new StateMachine<OrderState, OrderTrigger>(OrderState.Draft);
+var pay = order.SetTriggerPayload<Payment>(OrderTrigger.Pay);
 
-// Producer: LINQ over state drives a UI, telemetry or persistence
-machine
-    .Where(state => state is OrderState.Paid or OrderState.Cancelled)
-    .Subscribe(_ => NotifyAccounting());
+// Each state says which triggers it accepts, under which guards, and what runs on the way.
+order.Configure(OrderState.Draft)
+    .OnExit(() => Console.WriteLine($"The order is locked with {items.Count} item(s)."))
+    .PermitIf(OrderTrigger.Submit, OrderState.Submitted, () => items.Count > 0, "the order has at least one item");
 
-// Consumer: fire directly, or wire in any observable
-machine.Fire(OrderTrigger.Submit);
+order.Configure(OrderState.Submitted)
+    .PermitIf(pay, OrderState.Paid, payment => payment.Amount >= OrderTotal, "the payment covers the total")
+    .PermitOtherwise(pay, OrderState.PaymentDeclined, payment => Console.WriteLine($"A payment of {payment.Amount} was declined."));
+
+order.Configure(OrderState.PaymentDeclined)
+    .PermitIf(pay, OrderState.Paid, payment => payment.Amount >= OrderTotal, "the payment covers the total");
+
+order.Configure(OrderState.Paid)
+    .OnEntryFrom(pay, payment => Console.WriteLine($"Received {payment.Amount}; the order is paid."))
+    .Permit(OrderTrigger.Ship, OrderState.Shipped);
+
+order.Configure(OrderState.Shipped).OnEntry(transition => Console.WriteLine($"Shipped after {transition.Trigger}."));
+
+// A failed guard is an expected outcome: the trigger is blocked, and the result says why.
+var blocked = order.Fire(OrderTrigger.Submit);
+Console.WriteLine($"{blocked.Kind}: {string.Join(", ", blocked.FailedGuards)}");
+
+items.Add("Lamp");
+order.Fire(OrderTrigger.Submit);
+
+// A short payment fails the guard, so the fallback declines it; a full one is accepted.
+var shortPayment = new Payment(10m);
+order.Fire(pay, shortPayment);
+
+var fullPayment = new Payment(OrderTotal);
+order.Fire(pay, fullPayment);
+
+order.Fire(OrderTrigger.Ship);
+Console.WriteLine($"The order is {order.State}.");
 ```
+
+It prints:
+
+```text
+Blocked: the order has at least one item
+The order is locked with 1 item(s).
+A payment of 10 was declined.
+Received 25; the order is paid.
+Shipped after Ship.
+The order is Shipped.
+```
+
+[How transitions work](docs/explanation/transitions.md) explains what runs when a trigger is fired, in
+what order, and where the machine is left when your code throws. The [samples](samples/README.md) are
+complete programs, each with comments for a reader new to state machines; run one with
+`dotnet run --project samples/OrderLifecycle`.
 
 ## How the project is planned
 
@@ -109,8 +155,8 @@ becomes next, rather than specified up front.
 | [docs/standards/](docs/standards/README.md)             | Agreed coding and engineering conventions                                              |
 | [docs/README.md](docs/README.md)                        | Map of the documentation and where each kind of document goes                          |
 
-Project foundations (build, packaging, CI) are in place. The capabilities still to come, in no committed
-order: core transitions, the observable surface and trigger input, introspection, async and error
+Project foundations (build, packaging, CI) and core transitions are in place. The capabilities still to
+come, in no committed order: the observable surface and trigger input, introspection, async and error
 policies, timers and external state storage, hierarchical states, snapshot persistence, diagram export
 (Mermaid and D2), and an opt-in thread-safe queued mode.
 
@@ -121,7 +167,7 @@ policies, timers and external state storage, hierarchical states, snapshot persi
 .github/      The CI workflow, agent instructions, skills and the docs-check script
 .vscode/      The VS Code task that runs coverage
 benchmarks/   The BenchmarkDotNet project for the transition engine
-docs/         PRDs, ADRs, standards and the documentation map
+docs/         PRDs, ADRs, standards, explanation pages and the documentation map
 resources/    Logo, artwork and the package icon
 samples/      Runnable console samples, indexed in samples/README.md
 src/          The RxStateMachine library and its package readme

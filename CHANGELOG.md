@@ -43,7 +43,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `PermitDynamic` and `PermitDynamicIf`, which move the machine to the state a function selects when the
   trigger is fired. The function is called after the guards and before any action; when it selects the
   current state, the machine re-enters it. An exception it throws propagates and leaves the state
-  unchanged.
+  unchanged, and so does a destination of `null`, which throws `InvalidOperationException`.
 - Guarded registrations of every kind share one guard list per trigger, evaluated in registration order.
 - `StateMachine<TState, TTrigger>.SetTriggerPayload<TPayload>`, which declares a trigger's payload type once and
   returns a `TriggerWithPayload<TTrigger, TPayload>` descriptor, and `Fire(descriptor, payload)`. The result
@@ -65,5 +65,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Firing from a guard or a dynamic-destination function, or from another thread while a firing is in
   progress, throws `InvalidOperationException`. The machine is not thread-safe; calls from different threads
   that do not overlap are allowed.
+- The package readme has a getting-started example, and links to a page explaining how transitions work.
 
 [Unreleased]: https://github.com/mjfreelancing/RxStateMachine/commits/main/

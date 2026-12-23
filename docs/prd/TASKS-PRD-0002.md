@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0002-core-transitions.md`
 - Status: In Progress
 - Started: 2026-12-21
-- Progress: 36/52
+- Progress: 42/52
 
 ## Settled for delivery
 
@@ -280,16 +280,24 @@ one per file, in `src/RxStateMachine/`; tests mirror them in `tests/RxStateMachi
 - Requirements: K3, K4, K5.
 - Touches: `docs/explanation/transitions.md` (new), `docs/README.md`, `README.md`,
   `src/RxStateMachine/README.md`, XML documentation in `src/RxStateMachine/`,
-  `.github/skills/prd-discovery/SKILL.md`, `CHANGELOG.md`.
+  `.github/skills/prd-discovery/SKILL.md`, `CHANGELOG.md`, `.github/scripts/docs-check/` (the
+  readme-example check), `docs/standards/testing.md` rule 27, `docs/design-backlog.md` (OBS-19).
 - Validation: `pwsh ./build.ps1` (docs-check included).
-- Progress: 0/6 complete
+- Progress: 6/6 complete
+- Notes: the root README's illustrative quick look is replaced by the getting-started example, because
+  testing.md rule 27 forbids README code not taken from a sample; the observable example returns with the
+  observable surface (design backlog, OBS-19). docs-check now fails when a C# example in either readme is
+  not found line for line in a sample (blank lines and whole-line comments ignored), with eight Pester
+  tests; testing.md rule 27 and the docs-check README say so. Both readmes' status text now says core
+  transitions are available. The XML review corrected two statements: when configuration closes, and the
+  state after a queued trigger fails.
 
-- [ ] 9.1 **Explanation page** — a short primer (states, triggers, guards, actions, kinds of transition), then this library's order of operations, outcomes versus failures, the state after a fault, triggers fired from actions, and ignoring a trigger with an internal transition with no action; Mermaid sequence diagrams of the calls in each scenario (a permitted transition, a blocked trigger and the fallback, a fault before and after the commit, reentry, an internal transition, a dynamic destination, a trigger fired from an action), because the order is hard to follow from text alone
-- [ ] 9.2 **Getting started** — an example taken from a sample in the root README (replacing the illustrative one where it shows this feature) and in the package readme; the root README links the explanation page, the package readme links it by absolute URL
-- [ ] 9.3 **XML documentation review** — the public types and members state the order of operations, what each kind means, what throws, and that an internal transition with no action ignores a trigger
-- [ ] 9.4 **Maps and skill** — `docs/README.md` notes `docs/explanation/`; the `prd-discovery` skill's ROUND 1 list asks whether a feature extends an existing sample or adds a new one, favouring small isolated samples
-- [ ] 9.5 **Changelog** — read the `[Unreleased]` entries through as a whole
-- [ ] 9.6 Run `pwsh ./build.ps1` and format the changed files
+- [x] 9.1 **Explanation page** — a short primer (states, triggers, guards, actions, kinds of transition), then this library's order of operations, outcomes versus failures, the state after a fault, triggers fired from actions, and ignoring a trigger with an internal transition with no action; Mermaid sequence diagrams of the calls in each scenario (a permitted transition, a blocked trigger and the fallback, a fault before and after the commit, reentry, an internal transition, a dynamic destination, a trigger fired from an action), because the order is hard to follow from text alone
+- [x] 9.2 **Getting started** — an example taken from a sample in the root README (replacing the illustrative one where it shows this feature) and in the package readme; the root README links the explanation page, the package readme links it by absolute URL
+- [x] 9.3 **XML documentation review** — the public types and members state the order of operations, what each kind means, what throws, and that an internal transition with no action ignores a trigger
+- [x] 9.4 **Maps and skill** — `docs/README.md` notes `docs/explanation/`; the `prd-discovery` skill's ROUND 1 list asks whether a feature extends an existing sample or adds a new one, favouring small isolated samples
+- [x] 9.5 **Changelog** — read the `[Unreleased]` entries through as a whole
+- [x] 9.6 Run `pwsh ./build.ps1` and format the changed files
 
 ## Completion
 

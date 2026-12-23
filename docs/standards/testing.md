@@ -330,7 +330,9 @@ there is no rule that every use case gets one. The samples are indexed in
 
 Once the API exists, every code example in a README (the repository's or the package's) is taken from
 a sample, so a README never shows code that does not compile and run. Until then, examples are marked
-as illustrative.
+as illustrative. The documentation check fails when a C# example in either readme is not found, line for
+line, in a sample; blank lines and whole-line comments are ignored, so an excerpt may be commented for
+its readme.
 
 ## Assertions
 
