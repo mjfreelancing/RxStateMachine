@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0002-core-transitions.md`
 - Status: In Progress
 - Started: 2026-12-21
-- Progress: 29/52
+- Progress: 36/52
 
 ## Settled for delivery
 
@@ -261,16 +261,17 @@ one per file, in `src/RxStateMachine/`; tests mirror them in `tests/RxStateMachi
   samples step, [build.md](../standards/build.md) rule 1 step 6), `docs/standards/testing.md` rule 27,
   `docs/README.md`, `README.md` (repository layout).
 - Validation: `pwsh ./build.ps1`, which builds and runs every sample.
-- Progress: 0/7 complete
-- Notes: every behaviour a sample shows is already covered by Stages 1–6, so no new tests.
+- Progress: 7/7 complete
+- Notes: every behaviour a sample shows is already covered by Stages 1–6, so no new tests. The
+  three samples run in the build and exit 0; the CI workflow's header lists the samples step.
 
-- [ ] 8.1 **OrderLifecycle** — permits, a described guard, a blocked result, the fallback, entry and exit actions, a payload; exits 0 when it worked
-- [ ] 8.2 **ConnectionLifecycle** — reentry, internal transitions including one that ignores a trigger, a dynamic destination, a trigger fired from an action and its `Queued` result
-- [ ] 8.3 **SignupWizard** — a payload per step, trigger-specific entry actions, transition actions, guards between steps
-- [ ] 8.4 **Build step** — the samples step in `build.ps1`, between the documentation check and pack, failing the run on a non-zero exit; the script's help text updated
-- [ ] 8.5 **Index and rule 27** — `samples/README.md` (what each sample does, what it demonstrates, how to run it); [testing.md](../standards/testing.md) rule 27 gains the index
-- [ ] 8.6 **Maps** — `docs/README.md` row for the samples area; the repository layout in `README.md`
-- [ ] 8.7 Run `pwsh ./build.ps1` and format the changed files
+- [x] 8.1 **OrderLifecycle** — permits, a described guard, a blocked result, the fallback, entry and exit actions, a payload; exits 0 when it worked
+- [x] 8.2 **ConnectionLifecycle** — reentry, internal transitions including one that ignores a trigger, a dynamic destination, a trigger fired from an action and its `Queued` result
+- [x] 8.3 **SignupWizard** — a payload per step, trigger-specific entry actions, transition actions, guards between steps
+- [x] 8.4 **Build step** — the samples step in `build.ps1`, between the documentation check and pack, failing the run on a non-zero exit; the script's help text updated
+- [x] 8.5 **Index and rule 27** — `samples/README.md` (what each sample does, what it demonstrates, how to run it); [testing.md](../standards/testing.md) rule 27 gains the index
+- [x] 8.6 **Maps** — `docs/README.md` row for the samples area; the repository layout in `README.md`
+- [x] 8.7 Run `pwsh ./build.ps1` and format the changed files
 
 ## Stage 9 — Documentation
 

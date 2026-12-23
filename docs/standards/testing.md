@@ -325,7 +325,8 @@ covered by the test suite.
 
 The samples area is created with the first sample, by the PRD that ships it, together with the step
 that runs it. There is no empty placeholder before then. Each PRD says which samples it ships, if any;
-there is no rule that every use case gets one.
+there is no rule that every use case gets one. The samples are indexed in
+[samples/README.md](../../samples/README.md): what each does, what it demonstrates and how to run it.
 
 Once the API exists, every code example in a README (the repository's or the package's) is taken from
 a sample, so a README never shows code that does not compile and run. Until then, examples are marked

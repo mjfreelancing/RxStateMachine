@@ -254,3 +254,9 @@ dotnet_diagnostic.CA1034.severity = none
 [benchmarks/**.cs]
 dotnet_diagnostic.CS1591.severity = none
 dotnet_diagnostic.CA2007.severity = none
+
+#### Sample projects: the relaxations in docs/standards/build.md (rule 13), and nothing else ####
+
+[samples/**.cs]
+dotnet_diagnostic.CS1591.severity = none
+dotnet_diagnostic.CA2007.severity = none

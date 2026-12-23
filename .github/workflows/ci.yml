@@ -6,8 +6,8 @@
 #
 # What it does:
 #   - "Build (Ubuntu)" and "Build (Windows)" run ./build.ps1: restore, build, tests on every target
-#     framework, the formatting check, the documentation check and pack. These are the checks a pull
-#     request must pass before it can merge.
+#     framework, the formatting check, the documentation check, the samples and pack. These are the
+#     checks a pull request must pass before it can merge.
 #   - "Build (Ubuntu)" also measures coverage with ./coverage.ps1, shows the summary on the run's page
 #     and uploads the HTML report as the "coverage-report" artifact. No coverage number fails the run.
 #   - "Audit" runs ./build.ps1 -Audit, which fails when a package has a known vulnerability. It is

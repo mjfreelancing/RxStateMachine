@@ -154,6 +154,8 @@ Sample and benchmark projects are applications, not the library, so:
   build reports unused usings (`IDE0005`) only in a project that generates one. The test project does
   the same.
 - Benchmark classes are public and unsealed, as BenchmarkDotNet requires.
+- A sample's comments may explain what the code does as well as why: a sample teaches a reader who may
+  be new to state machines. [csharp.md](csharp.md) rule 41 still applies everywhere else.
 
 Every other C# rule applies, naming included. The `.editorconfig` section for each is added when the
 project is created.

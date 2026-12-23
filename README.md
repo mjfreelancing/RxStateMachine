@@ -123,11 +123,11 @@ policies, timers and external state storage, hierarchical states, snapshot persi
 benchmarks/   The BenchmarkDotNet project for the transition engine
 docs/         PRDs, ADRs, standards and the documentation map
 resources/    Logo, artwork and the package icon
+samples/      Runnable console samples, indexed in samples/README.md
 src/          The RxStateMachine library and its package readme
 tests/        The unit tests
 ```
 
-The samples folder arrives with the first feature that needs it.
 
 ## Building
 
