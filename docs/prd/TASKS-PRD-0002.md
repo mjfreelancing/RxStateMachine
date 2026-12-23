@@ -59,6 +59,9 @@ Choices the PRD left open, agreed before the plan was written:
 - **The descriptor.** `TriggerWithPayload<TTrigger, TPayload>` is a sealed record with a public `Trigger`
   and an internal constructor, so it comes only from `SetTriggerPayload`. A descriptor this machine has
   not declared with the same payload type throws `ArgumentException` when it is configured or fired.
+- **When configuration closes (I3).** At the first call to `Fire` that passes its argument checks. A call
+  rejected for its arguments (a null trigger, or a missing, mismatched or null payload) leaves it open; I3,
+  ADR-0002 and the XML documentation say so.
 - **A dynamic destination of `null` (G4).** Throws `InvalidOperationException` before any action and leaves
   the state unchanged.
 
@@ -181,7 +184,8 @@ one per file, in `src/RxStateMachine/`; tests mirror them in `tests/RxStateMachi
   overload casts it back, which cannot fail because a typed registration needs the machine to declare that
   payload type and a declared trigger cannot be fired without one. `PermitReentryIf` gained a second
   overload with an optional parameter, so it now has its own RS0026 pragma like the other guarded groups.
-  The payload checks run before configuration closes, so a rejected firing does not close it.
+  The payload checks run before configuration closes, so a rejected firing does not close it (settled as I3
+  above, with three tests that started green).
   `TriggerWithPayloadFixture` was not created: the descriptor has no behaviour of its own beyond record
   equality, which `StateMachineFixture` covers. The 85 new tests started red (82 on
   `NotImplementedException`, 3 on the wrong exception). All 257 tests are green on both targets, with 100%

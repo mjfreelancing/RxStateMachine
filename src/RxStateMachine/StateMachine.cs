@@ -6,8 +6,10 @@ namespace RxStateMachine;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Each state is configured through <see cref="Configure(TState)" />. Configuration closes when the first
-/// trigger is fired, after which any configuration call throws <see cref="InvalidOperationException" />.
+/// Each state is configured through <see cref="Configure(TState)" />. Configuration closes at the first call to
+/// <see cref="Fire(TTrigger)" /> or <see cref="Fire{TPayload}(TriggerWithPayload{TTrigger, TPayload}, TPayload)" /> that
+/// passes its argument checks, after which any configuration call throws <see cref="InvalidOperationException" />.
+/// A call rejected for its arguments leaves configuration open.
 /// </para>
 /// <para>
 /// States and triggers are compared with <see cref="EqualityComparer{T}.Default" />, so a state or trigger type
@@ -109,8 +111,8 @@ public sealed class StateMachine<TState, TTrigger>
         return new TriggerWithPayload<TTrigger, TPayload>(trigger);
     }
     /// <summary>
-    /// Fires a trigger in the current state, and returns what happened. The first call closes the
-    /// configuration.
+    /// Fires a trigger in the current state, and returns what happened. The first call that passes the argument
+    /// checks closes the configuration.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -156,8 +158,8 @@ public sealed class StateMachine<TState, TTrigger>
     }
 
     /// <summary>
-    /// Fires a trigger with its payload in the current state, and returns what happened. The payload is
-    /// checked before any guard runs; then the firing proceeds as <see cref="Fire(TTrigger)" /> describes, and
+    /// Fires a trigger with its payload in the current state, and returns what happened. The first call that
+    /// passes the argument checks closes the configuration. The payload is checked before any guard runs; then the firing proceeds as <see cref="Fire(TTrigger)" /> describes, and
     /// every payload-aware guard, action and destination function receives the payload.
     /// </summary>
     /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>

@@ -58,6 +58,44 @@ public class StateMachineFixture
         }
 
         [Fact]
+        public void Should_Close_Configuration_When_A_Fired_Trigger_Is_Unhandled()
+        {
+            var machine = CreateSwitchableLight();
+            Should.Throw<InvalidOperationException>(() => machine.Fire(LightTrigger.Break));
+
+            var configure = () => machine.Configure(LightState.Broken);
+
+            configure.ShouldThrow<InvalidOperationException>();
+        }
+
+        [Fact]
+        public void Should_Leave_Configuration_Open_When_A_Fire_Is_Rejected_For_A_Null_Trigger()
+        {
+            var machine = new StateMachine<string, string>("off");
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            Should.Throw<ArgumentNullException>(() => machine.Fire(null));
+#pragma warning restore CS8625
+
+            var configure = () => machine.Configure("on");
+
+            configure.ShouldNotThrow();
+        }
+
+        [Fact]
+        public void Should_Leave_Configuration_Open_When_A_Fire_Is_Rejected_For_Its_Payload()
+        {
+            var machine = CreateSwitchableLight();
+            machine.SetTriggerPayload<int>(LightTrigger.Dim);
+            Should.Throw<ArgumentException>(() => machine.Fire(LightTrigger.Dim));
+
+            var configure = () => machine.Configure(LightState.Broken);
+
+            configure.ShouldNotThrow();
+        }
+
+        [Fact]
         public void Should_Add_To_The_Existing_Configuration_When_A_State_Is_Configured_Again()
         {
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);

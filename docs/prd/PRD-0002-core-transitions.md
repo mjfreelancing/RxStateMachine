@@ -128,7 +128,7 @@ recorded in the public API files and XML documentation.
 
 - **I1.** Each configuration call checks what it can and throws at the call that made the mistake, naming the state and trigger and saying how to fix it. Any check that needs the whole configuration runs once, when configuration closes.
 - **I2.** These are configuration errors: two unguarded registrations for one state and trigger; an unguarded registration (other than the fallback) alongside guarded ones for the same state and trigger; a permit whose destination is its own source (the message says to use reentry); a trigger's payload type declared twice with different types; a null state, trigger, guard, action or function argument.
-- **I3.** Configuration closes when the first trigger is fired; any configuration call after that throws `InvalidOperationException`.
+- **I3.** Configuration closes at the first call to `Fire` that passes its argument checks; any configuration call after that throws `InvalidOperationException`. A call rejected for its arguments (a null trigger, or a missing, mismatched or null payload) leaves configuration open.
 
 ### J. Benchmarks and allocation history
 

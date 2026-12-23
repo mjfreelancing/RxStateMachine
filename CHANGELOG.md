@@ -17,7 +17,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `Fire` returns a `Transition<TState, TTrigger>` with the source, destination, trigger, kind
   (`TransitionKind.Transitioned`), payload and failed guards. A trigger the current state has no
   registration for throws `InvalidOperationException` and leaves the state unchanged.
-- Configuration closes when the first trigger is fired; configuring after that throws.
+- Configuration closes at the first trigger fired with valid arguments; configuring after that throws. A call
+  rejected for its arguments leaves configuration open.
 - `StateConfiguration<TState, TTrigger>.PermitIf`, a permit that applies only when its guard passes. A
   trigger can have several guarded permits; they are evaluated in registration order and the first that
   passes wins. A guard is described by its own source text unless a description is given.
