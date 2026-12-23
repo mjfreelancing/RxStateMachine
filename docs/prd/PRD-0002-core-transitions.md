@@ -80,7 +80,7 @@ recorded in the public API files and XML documentation.
 - **B3.** A guard may carry a description. A guard registered without one is described by its own source text, captured at compile time; a written description replaces it.
 - **B4.** A state's guarded registrations for one trigger are evaluated one at a time in registration order, and the first whose guard returns `true` decides what happens. Later guards are not evaluated.
 - **B5.** A fallback registration for a trigger applies when none of that trigger's guarded registrations pass.
-- **B6.** A dynamic permit chooses its destination with a function called when the trigger fires; the function receives the payload when the trigger has one.
+- **B6.** A dynamic permit chooses its destination with a function called when the trigger fires; the function receives the payload when the trigger has one. When the function selects the current state, the machine re-enters it as in C2, and the kind is `Reentered`.
 
 ### C. Internal and reentrant transitions
 
@@ -127,7 +127,7 @@ recorded in the public API files and XML documentation.
 ### I. Configuration validation and lifecycle
 
 - **I1.** Each configuration call checks what it can and throws at the call that made the mistake, naming the state and trigger and saying how to fix it. Any check that needs the whole configuration runs once, when configuration closes.
-- **I2.** These are configuration errors: two unguarded registrations for one state and trigger; an unguarded registration (other than the fallback) alongside guarded ones for the same state and trigger; a permit whose destination is its own source (the message says to use reentry); a trigger's payload type declared twice with different types; a null state, trigger, guard, action or function argument.
+- **I2.** These are configuration errors: two unguarded registrations for one state and trigger; an unguarded registration (other than the fallback) alongside guarded ones for the same state and trigger; a permit whose destination is its own source (the message says to use reentry); a trigger's payload type declared twice with different types; a null state, trigger, guard, action or function argument. A null argument throws `ArgumentNullException`; a permit to its own source throws `ArgumentException`, because the argument is wrong in itself; a duplicate registration or a conflicting payload type throws `InvalidOperationException`, because the call conflicts with earlier configuration.
 - **I3.** Configuration closes at the first call to `Fire` that passes its argument checks; any configuration call after that throws `InvalidOperationException`. A call rejected for its arguments (a null trigger, or a missing, mismatched or null payload) leaves configuration open.
 
 ### J. Benchmarks and allocation history

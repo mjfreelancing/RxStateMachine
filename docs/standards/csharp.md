@@ -503,6 +503,9 @@ Every timestamp and timer comes from the injected `IScheduler` (`scheduler.Now`,
 
 - Throw the most specific applicable type; prefer BCL exceptions, and add a custom exception only when a
   caller needs to catch that one specifically.
+- `ArgumentException` (or a subclass such as `ArgumentNullException`) when an argument is wrong in
+  itself; `InvalidOperationException` when the call is valid on its own but conflicts with the object's
+  current state or with earlier calls, such as a duplicate registration.
 - Never throw `Exception`, `SystemException` or `ApplicationException`.
 - The message says what went wrong, naming the state and trigger involved, and how to fix it.
 

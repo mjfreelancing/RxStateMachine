@@ -39,6 +39,7 @@ the rule document is not agreed: ask before adopting one.
 - Every timestamp and timer comes from the injected `IScheduler`; never `DateTime.Now`, `DateTime.UtcNow` or `DateTimeOffset.UtcNow`.
 - Guard arguments first, at public and internal entry points only, with the BCL throw helpers (`ArgumentNullException.ThrowIfNull` and siblings); prefer early returns.
 - Throw the most specific BCL exception, never `Exception`/`SystemException`/`ApplicationException`; the message names the state and trigger and says how to fix it.
+- `ArgumentException` (or a subclass) for an argument wrong in itself; `InvalidOperationException` for a call that conflicts with the object's state or earlier calls ([csharp.md](../../docs/standards/csharp.md) rule 37).
 - Catch only what you can act on; `throw;` not `throw ex;`; to rethrow outside the `catch`, `ExceptionDispatchInfo.Capture` then `.Throw()`; keep the inner exception; use `when` filters; never swallow silently; let `OperationCanceledException` propagate.
 - One clear responsibility per type and method; composition over inheritance; immutable by default; the simplest design that meets the requirement, with no abstraction, option or extension point for a hypothetical need.
 - Extract duplication on the third occurrence, not the second; but logic that decides one engine behaviour (such as guard evaluation) exists in one place from the start.
