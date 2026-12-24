@@ -29,6 +29,14 @@ checks that Pester 5 is installed, and if it is not, fails with the command that
 script never installs anything itself. Its only option, `-Audit`, runs the audit instead of the steps
 above (rule 10).
 
+**Why Pester 5, not 6.** CI uses the Pester that comes preinstalled on the runner images, which is
+Pester 5, so the workflow installs nothing; the `docs-check` tests are also written for Pester 5. Pester 6
+is released, but moving to it needs an install step in the workflow, a check of the tests against
+Pester 6's breaking changes, and changes to the script's version check, this rule and the READMEs that
+name Pester 5. Whether to move is reviewed each time a pinned runner image is changed (rule 2): when the
+new images provide Pester 6, or the review finds the move worth an install step, it is proposed as a
+change of its own.
+
 ## 2. CI is GitHub Actions on standard runners
 
 CI is a GitHub Actions workflow, `.github/workflows/ci.yml`, on standard GitHub-hosted runners only
@@ -38,7 +46,8 @@ script does not do, apart from the coverage report below.
 Each job names a pinned runner image version, such as `ubuntu-26.04`, never a `-latest` label, so an
 image changes only by a deliberate edit. When GitHub retires a pinned image, CI fails until the workflow
 names a newer one. The build jobs are named by operating system, `Build (Ubuntu)` and
-`Build (Windows)`, so moving to a newer image never renames a check the `main` ruleset requires.
+`Build (Windows)`, so moving to a newer image never renames a check the `main` ruleset requires. A
+change of pinned image is also when the Pester version is reviewed (rule 1).
 
 ## 3. CI shows coverage, never gates on it
 
@@ -145,6 +154,8 @@ Sample and benchmark projects are applications, not the library, so:
   build reports unused usings (`IDE0005`) only in a project that generates one. The test project does
   the same.
 - Benchmark classes are public and unsealed, as BenchmarkDotNet requires.
+- A sample's comments may explain what the code does as well as why: a sample teaches a reader who may
+  be new to state machines. [csharp.md](csharp.md) rule 41 still applies everywhere else.
 
 Every other C# rule applies, naming included. The `.editorconfig` section for each is added when the
 project is created.

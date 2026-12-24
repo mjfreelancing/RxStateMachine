@@ -600,6 +600,9 @@ _Scheduling, time, lifecycle_
 - **OBS-17** Timestamps from the injected scheduler/clock.
 - **OBS-18** Disposal per DD-10.
 
+_Documentation_
+- **OBS-19** The root README shows the observable side again: an example of a state subscription and of observable trigger input, beside the getting-started example and taken from a sample. Its "A quick look" section showed an illustrative Rx example until core transitions shipped, when it was replaced by the `Fire`-only getting-started example, because every README example must come from a sample.
+
 _Edge cases_
 - **OBS-E1** A late subscriber receives only the current state.
 - **OBS-E2** Subscribing or firing from inside a notification callback.

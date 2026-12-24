@@ -1,0 +1,418 @@
+namespace RxStateMachine;
+
+/// <summary>
+/// A state machine: it holds a current state, and moves between states when triggers are fired, as each
+/// state's configuration permits.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Each state is configured through <see cref="Configure(TState)" />. Configuration closes at the first call to
+/// <see cref="Fire(TTrigger)" /> or <see cref="Fire{TPayload}(TriggerWithPayload{TTrigger, TPayload}, TPayload)" /> that
+/// passes its argument checks, after which any configuration call throws <see cref="InvalidOperationException" />.
+/// A call rejected for its arguments leaves configuration open.
+/// </para>
+/// <para>
+/// States and triggers are compared with <see cref="EqualityComparer{T}.Default" />, so a state or trigger type
+/// needs stable equality: an enum, a string, a number or a record are suitable; a class without its own
+/// equality is compared by reference. Mutating a state object the machine holds is unsafe, because the
+/// machine may no longer find its configuration.
+/// </para>
+/// <para>
+/// A machine is not thread-safe: the caller serialises access. A call to fire a trigger from another thread
+/// while a firing is in progress throws <see cref="InvalidOperationException" />; calls from different threads
+/// that do not overlap are allowed.
+/// </para>
+/// </remarks>
+/// <typeparam name="TState">The type of the machine's states.</typeparam>
+/// <typeparam name="TTrigger">The type of the machine's triggers.</typeparam>
+public sealed class StateMachine<TState, TTrigger>
+    where TState : notnull
+    where TTrigger : notnull
+{
+    private readonly Dictionary<TState, StateConfiguration<TState, TTrigger>> _configurations = [];
+    private readonly Dictionary<TTrigger, Type> _payloadTypes = [];
+    private readonly Queue<(TTrigger Trigger, object? Payload)> _queuedTriggers = [];
+    private bool _isConfigurationClosed;
+    private int _firingThreadId;
+    private bool _isDeciding;
+
+    /// <summary>
+    /// Gets the current state.
+    /// </summary>
+    public TState State { get; private set; }
+
+    /// <summary>
+    /// Creates a machine in its initial state. Creating it runs no action.
+    /// </summary>
+    /// <param name="initialState">The state the machine starts in.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="initialState" /> is <see langword="null" />.</exception>
+    public StateMachine(TState initialState)
+    {
+        ArgumentNullException.ThrowIfNull(initialState);
+
+        State = initialState;
+    }
+
+    /// <summary>
+    /// Gets the configuration of a state, creating it the first time the state is configured. Configuring a
+    /// state again adds to its existing configuration.
+    /// </summary>
+    /// <param name="state">The state to configure.</param>
+    /// <returns>The state's configuration.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="state" /> is <see langword="null" />.</exception>
+    /// <exception cref="InvalidOperationException">The configuration is closed because a trigger has been fired.</exception>
+    public StateConfiguration<TState, TTrigger> Configure(TState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+
+        ThrowIfConfigurationClosed(state);
+
+        if (!_configurations.TryGetValue(state, out var configuration))
+        {
+            configuration = new StateConfiguration<TState, TTrigger>(this, state);
+            _configurations.Add(state, configuration);
+        }
+
+        return configuration;
+    }
+
+    /// <summary>
+    /// Declares the type of a trigger's payload, and returns the descriptor used to fire the trigger with a
+    /// payload and to register guards, actions and destination functions that receive it. Declaring the same
+    /// type again returns an equal descriptor.
+    /// </summary>
+    /// <remarks>
+    /// Once declared, the trigger must be fired with a payload, through
+    /// <see cref="Fire{TPayload}(TriggerWithPayload{TTrigger, TPayload}, TPayload)" />. Registrations that do not use
+    /// the payload may still name the trigger by its plain value.
+    /// </remarks>
+    /// <typeparam name="TPayload">The type of the trigger's payload. A payload is never <see langword="null" />.</typeparam>
+    /// <param name="trigger">The trigger that carries the payload.</param>
+    /// <returns>The descriptor for the trigger.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="trigger" /> is <see langword="null" />.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger already has a different payload type, or the configuration is closed because a trigger has
+    /// been fired.
+    /// </exception>
+    public TriggerWithPayload<TTrigger, TPayload> SetTriggerPayload<TPayload>(TTrigger trigger)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+
+        if (_isConfigurationClosed)
+        {
+            throw new InvalidOperationException(
+                $"Trigger '{trigger}' cannot have its payload type declared: configuration closed when the first trigger was fired. " +
+                "Declare payload types before firing.");
+        }
+
+        if (_payloadTypes.TryGetValue(trigger, out var declaredType) && declaredType != typeof(TPayload))
+        {
+            throw new InvalidOperationException(
+                $"Trigger '{trigger}' already has payload type '{declaredType.Name}', " +
+                $"so it cannot have payload type '{typeof(TPayload).Name}' as well. " +
+                "Declare each trigger's payload type once.");
+        }
+
+        _payloadTypes[trigger] = typeof(TPayload);
+
+        return new TriggerWithPayload<TTrigger, TPayload>(trigger);
+    }
+    /// <summary>
+    /// Fires a trigger in the current state, and returns what happened. The first call that passes the argument
+    /// checks closes the configuration.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The state's guards for the trigger are evaluated first, one at a time in registration order, before
+    /// any action runs. When none passes and there is no fallback, the trigger is blocked: the result's kind
+    /// is <see cref="TransitionKind.Blocked" />, it lists the guards that did not pass, no action runs and the
+    /// state is unchanged. A blocked trigger is returned, not thrown.
+    /// </para>
+    /// <para>
+    /// When the trigger is permitted, the machine runs, in order: the source's exit actions; the transition
+    /// action; the commit, when <see cref="State" /> becomes the destination; the destination's entry actions;
+    /// and its entry actions for this trigger. Every action receives the same transition this method returns.
+    /// When the destination is the source, the machine re-enters it: the same actions run, and the result's
+    /// kind is <see cref="TransitionKind.Reentered" />. A destination chosen by a function is selected once,
+    /// after the guards and before any action, so every action receives it.
+    /// </para>
+    /// <para>
+    /// An internal transition runs only its own action, if it has one, and leaves the state unchanged; the
+    /// result's kind is <see cref="TransitionKind.Internal" />.
+    /// </para>
+    /// <para>
+    /// An exception thrown by a guard, a destination function or an action propagates unchanged, and the rest
+    /// of the firing is skipped. Nothing that already ran is undone. When a guard, a destination function, an
+    /// exit action or the transition action throws, the state is unchanged; when an entry action throws, the
+    /// machine stays in the destination. A destination function that returns <see langword="null" /> is
+    /// treated as a fault: it throws before any action, and the state is unchanged.
+    /// </para>
+    /// <para>
+    /// Every firing runs to completion before the next starts. A trigger fired from inside an action is not run
+    /// at once: it is queued, and that call returns a result of kind <see cref="TransitionKind.Queued" />, whose
+    /// destination is the current state. Its arguments are checked when it is fired. Queued triggers run in the
+    /// order they were fired, in a loop, after the current firing's last entry action and before the outermost
+    /// call returns; the outermost call returns the transition for its own trigger. When a queued trigger is
+    /// unhandled or faults, the exception propagates out of the outermost call, with the state settled as
+    /// described above, and the triggers still queued behind it are discarded. A guard or a destination function
+    /// that fires a trigger throws <see cref="InvalidOperationException" />.
+    /// </para>
+    /// </remarks>
+    /// <param name="trigger">The trigger to fire.</param>
+    /// <returns>
+    /// The transition the trigger caused, the blocked result, or a result of kind
+    /// <see cref="TransitionKind.Queued" /> when the trigger was fired from inside an action.
+    /// </returns>
+    /// <exception cref="ArgumentNullException"><paramref name="trigger" /> is <see langword="null" />.</exception>
+    /// <exception cref="ArgumentException">
+    /// The machine declares a payload type for the trigger, so it must be fired with a payload. The state is
+    /// unchanged.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The current state has no registration for the trigger, a destination function returned
+    /// <see langword="null" />, the call was made from a guard or a destination function, or another thread is
+    /// firing a trigger on this machine. The trigger that failed leaves the state unchanged; when it was queued
+    /// from an action, what the triggers before it did stays.
+    /// </exception>
+    public Transition<TState, TTrigger> Fire(TTrigger trigger)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+
+        ThrowIfPayloadTypeDiffers(trigger, null, "was fired", "Fire it");
+
+        return FireTrigger(trigger, null);
+    }
+
+    /// <summary>
+    /// Fires a trigger with its payload in the current state, and returns what happened. The first call that
+    /// passes the argument checks closes the configuration. The payload is checked before any guard runs; then
+    /// the firing proceeds as <see cref="Fire(TTrigger)" /> describes, including queuing when it is called from
+    /// inside an action, and every payload-aware guard, action and destination function receives the payload.
+    /// </summary>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">The trigger, as the descriptor <see cref="SetTriggerPayload{TPayload}(TTrigger)" /> returned.</param>
+    /// <param name="payload">The payload.</param>
+    /// <returns>
+    /// The transition the trigger caused, the blocked result, or a result of kind
+    /// <see cref="TransitionKind.Queued" /> when the trigger was fired from inside an action; each carries the
+    /// payload.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" /> or <paramref name="payload" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// The machine does not declare <typeparamref name="TPayload" /> as the trigger's payload type. The state is
+    /// unchanged.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The current state has no registration for the trigger, a destination function returned
+    /// <see langword="null" />, the call was made from a guard or a destination function, or another thread is
+    /// firing a trigger on this machine. The trigger that failed leaves the state unchanged; when it was queued
+    /// from an action, what the triggers before it did stays.
+    /// </exception>
+    public Transition<TState, TTrigger> Fire<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger, TPayload payload)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(payload);
+
+        ThrowIfPayloadTypeDiffers(trigger.Trigger, typeof(TPayload), "was fired", "Fire it");
+
+        return FireTrigger(trigger.Trigger, payload);
+    }
+    /// <summary>
+    /// Throws when a registration names a trigger with a payload type the machine does not declare for it.
+    /// </summary>
+    /// <param name="trigger">The trigger the registration names.</param>
+    /// <param name="payloadType">The payload type the registration expects.</param>
+    /// <param name="state">The state being configured.</param>
+    internal void ThrowIfPayloadTypeIsNotDeclared(TTrigger trigger, Type payloadType, TState state)
+    {
+        ThrowIfPayloadTypeDiffers(trigger, payloadType, $"is registered in state '{state}'", "Register it");
+    }
+
+    /// <summary>
+    /// Throws when the configuration is closed.
+    /// </summary>
+    /// <param name="state">The state whose configuration was being changed.</param>
+    /// <exception cref="InvalidOperationException">The configuration is closed.</exception>
+    internal void ThrowIfConfigurationClosed(TState state)
+    {
+        if (_isConfigurationClosed)
+        {
+            throw new InvalidOperationException(
+                $"State '{state}' cannot be configured: configuration closed when the first trigger was fired. " +
+                "Configure every state before firing.");
+        }
+    }
+
+    private Transition<TState, TTrigger> FireTrigger(TTrigger trigger, object? payload)
+    {
+        var currentThreadId = Environment.CurrentManagedThreadId;
+        var firingThreadId = Interlocked.CompareExchange(ref _firingThreadId, currentThreadId, 0);
+
+        if (firingThreadId != 0)
+        {
+            return QueueTrigger(trigger, payload, firingThreadId == currentThreadId);
+        }
+
+        try
+        {
+            _isConfigurationClosed = true;
+
+            var transition = RunTrigger(trigger, payload);
+
+            // A loop, not recursion: a trigger fired from an action is queued, so a chain of any length keeps the
+            // stack at one firing.
+            while (_queuedTriggers.TryDequeue(out var queued))
+            {
+                RunTrigger(queued.Trigger, queued.Payload);
+            }
+
+            return transition;
+        }
+        finally
+        {
+            // A failure discards the triggers still queued, and the machine accepts the next call. The deciding
+            // flag needs no reset here: FindApplicableRegistration and SelectDestination clear it themselves, even
+            // when a guard or a destination function throws.
+            _queuedTriggers.Clear();
+            Volatile.Write(ref _firingThreadId, 0);
+        }
+    }
+
+    private Transition<TState, TTrigger> QueueTrigger(TTrigger trigger, object? payload, bool isFiringThread)
+    {
+        if (!isFiringThread)
+        {
+            throw new InvalidOperationException(
+                $"Trigger '{trigger}' cannot be fired: another thread is firing a trigger on this machine. " +
+                "Concurrent firing is not supported; serialise the calls to Fire.");
+        }
+
+        if (_isDeciding)
+        {
+            throw new InvalidOperationException(
+                $"Trigger '{trigger}' cannot be fired from a guard or a destination function: they decide what a trigger does " +
+                "and must not fire one. Fire it from an action, where it is queued.");
+        }
+
+        _queuedTriggers.Enqueue((trigger, payload));
+
+        return new Transition<TState, TTrigger>(State, State, trigger, TransitionKind.Queued, payload, []);
+    }
+
+    private Transition<TState, TTrigger> RunTrigger(TTrigger trigger, object? payload)
+    {
+        var source = State;
+
+        if (!_configurations.TryGetValue(source, out var sourceConfiguration) ||
+            sourceConfiguration.FindRegistrationsOrDefault(trigger) is not { } registrations)
+        {
+            throw new InvalidOperationException(
+                $"Trigger '{trigger}' is not handled in state '{source}': the state has no registration for it. " +
+                $"Permit it with Configure({source}).Permit({trigger}, destination), or another registration for the trigger.");
+        }
+
+        var registration = FindApplicableRegistration(registrations, payload, out var failedGuards);
+
+        if (registration is null)
+        {
+            return new Transition<TState, TTrigger>(source, source, trigger, TransitionKind.Blocked, payload, failedGuards);
+        }
+
+        if (registration.IsInternal)
+        {
+            var internalTransition = new Transition<TState, TTrigger>(source, source, trigger, TransitionKind.Internal, payload,
+                failedGuards);
+
+            registration.TransitionAction?.Invoke(internalTransition);
+
+            return internalTransition;
+        }
+
+        var destination = SelectDestination(registration, source, payload);
+
+        if (destination is null)
+        {
+            throw new InvalidOperationException(
+                $"Trigger '{trigger}' cannot leave state '{source}': its destination function returned null. " +
+                "Return a state from the function, or guard the registration with PermitDynamicIf so the trigger is blocked " +
+                "when there is no destination.");
+        }
+
+        var kind = EqualityComparer<TState>.Default.Equals(destination, source) ? TransitionKind.Reentered : TransitionKind.Transitioned;
+        var transition = new Transition<TState, TTrigger>(source, destination, trigger, kind, payload, failedGuards);
+
+        sourceConfiguration.RunExitActions(transition);
+        registration.TransitionAction?.Invoke(transition);
+
+        State = destination;
+
+        if (_configurations.TryGetValue(destination, out var destinationConfiguration))
+        {
+            destinationConfiguration.RunEntryActions(transition);
+        }
+
+        return transition;
+    }
+
+    // Guards decide whether a trigger applies, so a Fire from inside one throws rather than queues; the flag marks
+    // that window and is cleared however the guards finish.
+    private TriggerRegistration<TState, TTrigger>? FindApplicableRegistration(TriggerRegistrations<TState, TTrigger> registrations,
+        object? payload, out IReadOnlyList<string> failedGuards)
+    {
+        _isDeciding = true;
+
+        try
+        {
+            return registrations.FindApplicableRegistrationOrDefault(payload, out failedGuards);
+        }
+        finally
+        {
+            _isDeciding = false;
+        }
+    }
+
+    // A destination function decides where a trigger goes, so it is treated as a guard: a Fire from inside it throws.
+    private TState SelectDestination(TriggerRegistration<TState, TTrigger> registration, TState source, object? payload)
+    {
+        _isDeciding = true;
+
+        try
+        {
+            return registration.SelectDestination.Invoke(source, payload);
+        }
+        finally
+        {
+            _isDeciding = false;
+        }
+    }
+
+    private void ThrowIfPayloadTypeDiffers(TTrigger trigger, Type? payloadType, string usage, string remedy)
+    {
+        _payloadTypes.TryGetValue(trigger, out var declaredType);
+
+        var message = (declaredType, payloadType) switch
+        {
+            (null, null) => null,
+            ({ } declared, { } supplied) when declared == supplied => null,
+            (null, { } supplied) =>
+                $"Trigger '{trigger}' {usage} with a payload of type '{supplied.Name}', but it has no payload type on this machine. " +
+                $"Declare it with SetTriggerPayload<{supplied.Name}>({trigger}).",
+            ({ } declared, null) =>
+                $"Trigger '{trigger}' {usage} without a payload, but its payload type on this machine is '{declared.Name}'. " +
+                $"{remedy} with the descriptor SetTriggerPayload<{declared.Name}>({trigger}) returned.",
+            ({ } declared, { } supplied) =>
+                $"Trigger '{trigger}' {usage} with a payload of type '{supplied.Name}', " +
+                $"but its payload type on this machine is '{declared.Name}'. " +
+                $"{remedy} with the descriptor SetTriggerPayload<{declared.Name}>({trigger}) returned.",
+        };
+
+        if (message is not null)
+        {
+            throw new ArgumentException(message, nameof(trigger));
+        }
+    }
+}

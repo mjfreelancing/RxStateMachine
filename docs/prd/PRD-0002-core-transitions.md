@@ -1,8 +1,8 @@
 # Core Transitions PRD
 
-**Status:** In Progress
+**Status:** Complete
 **Priority:** High
-**Last Updated:** 2026-12-21
+**Last Updated:** 2026-12-24
 <!-- **Amended:** <yyyy-mm-dd> — <count> amendments, see [Amendments](#amendments). Uncomment only once the document is Complete and a later change has overtaken it. -->
 **Feature ID:** 0002
 **Discovery:** complete
@@ -80,7 +80,7 @@ recorded in the public API files and XML documentation.
 - **B3.** A guard may carry a description. A guard registered without one is described by its own source text, captured at compile time; a written description replaces it.
 - **B4.** A state's guarded registrations for one trigger are evaluated one at a time in registration order, and the first whose guard returns `true` decides what happens. Later guards are not evaluated.
 - **B5.** A fallback registration for a trigger applies when none of that trigger's guarded registrations pass.
-- **B6.** A dynamic permit chooses its destination with a function called when the trigger fires; the function receives the payload when the trigger has one.
+- **B6.** A dynamic permit chooses its destination with a function called when the trigger fires; the function receives the payload when the trigger has one. When the function selects the current state, the machine re-enters it as in C2, and the kind is `Reentered`.
 
 ### C. Internal and reentrant transitions
 
@@ -91,7 +91,7 @@ recorded in the public API files and XML documentation.
 
 - **D1.** A state can have entry actions, exit actions and trigger-specific entry actions (`OnEntryFrom`). Each action has an overload with no arguments and one receiving the `Transition` in progress (source, destination, trigger and kind; an empty failed-guard list). Actions registered for a typed trigger descriptor receive the payload typed.
 - **D2.** A permit (fixed or dynamic) may carry one optional transition action.
-- **D3.** Guards are evaluated before any action runs. When a trigger is permitted, the machine runs, in order: (1) the source's exit actions; (2) the transition action; (3) the commit; (4) the destination's general entry actions; (5) its trigger-specific entry actions for this trigger. Several actions of one kind run in registration order.
+- **D3.** Guards are evaluated before any action runs. A dynamic-destination function is then called once, only for the registration that applied, before any action, so every action receives the selected destination. When a trigger is permitted, the machine runs, in order: (1) the source's exit actions; (2) the transition action; (3) the commit; (4) the destination's general entry actions; (5) its trigger-specific entry actions for this trigger. Several actions of one kind run in registration order.
 
 ### E. Payloads
 
@@ -99,7 +99,7 @@ recorded in the public API files and XML documentation.
 - **E2.** A trigger carries exactly one payload value; several values are passed as a record or tuple.
 - **E3.** Registrations that do not use the payload may name a declared trigger by its plain value.
 - **E4.** Firing a declared trigger without its payload, or an undeclared trigger with a payload, throws `ArgumentException` naming the trigger, the expected payload type and the supplied one, before any guard runs and without changing the state.
-- **E5.** A payload's nullability follows its declared type: a nullable payload type accepts `null`; a non-nullable one rejects it with `ArgumentNullException`.
+- **E5.** A payload is never `null`: the payload type is `notnull`, like the state and trigger types, and firing with a `null` payload throws `ArgumentNullException`. Optional data is carried in a record. (At run time `string` and `string?` are the same type, so a nullable reference payload could not be told apart from a non-nullable one.)
 
 ### F. What `Fire` returns
 
@@ -114,20 +114,21 @@ recorded in the public API files and XML documentation.
 - **G1.** An unhandled trigger throws `InvalidOperationException` whose message names the current state and the trigger and says how to permit it. There is no setting that changes this.
 - **G2.** An exception thrown by a guard, an action or a dynamic-destination function propagates out of `Fire` unchanged: not wrapped, with its type and stack trace intact.
 - **G3.** When a guard, an exit action, the transition action or a dynamic-destination function throws, the state is unchanged. When an entry action throws, the new state stays. In both cases the remaining actions of that firing are skipped, and actions that already ran are not undone.
+- **G4.** A dynamic-destination function that returns `null` throws `InvalidOperationException` before any action runs, naming the trigger and the state; the state is unchanged.
 
 ### H. Reentrancy and threading
 
-- **H1.** A trigger fired from inside an action is queued behind the current firing; that inner `Fire` returns at once with kind `Queued`. Queued triggers run in the order they were fired, after the current firing's last entry action, before the outermost `Fire` returns.
+- **H1.** A trigger fired from inside an action is queued behind the current firing; that inner `Fire` returns at once with kind `Queued`. Queued triggers run in the order they were fired, after the current firing's last entry action, before the outermost `Fire` returns. The inner call's arguments are checked when it is made, so an argument error throws inside the action; whether the trigger is handled is decided when it runs. The outermost `Fire` returns the transition for its own trigger.
 - **H2.** Queued triggers are processed in a loop, not by recursion, so a long chain of triggers fired from actions cannot overflow the stack.
 - **H3.** When a queued trigger fails (unhandled or a fault), the exception propagates out of the outermost `Fire`, after the state is settled as in G3, and triggers still queued behind it are discarded.
-- **H4.** Firing from inside a guard throws `InvalidOperationException`.
+- **H4.** Firing from inside a guard or a dynamic-destination function throws `InvalidOperationException`.
 - **H5.** A `Fire` from another thread while a firing is in progress is detected and throws `InvalidOperationException` saying concurrent firing is not supported. Calls from different threads that do not overlap are allowed. The XML documentation states that the machine is not thread-safe and the caller serialises access.
 
 ### I. Configuration validation and lifecycle
 
 - **I1.** Each configuration call checks what it can and throws at the call that made the mistake, naming the state and trigger and saying how to fix it. Any check that needs the whole configuration runs once, when configuration closes.
-- **I2.** These are configuration errors: two unguarded registrations for one state and trigger; an unguarded registration (other than the fallback) alongside guarded ones for the same state and trigger; a permit whose destination is its own source (the message says to use reentry); a trigger's payload type declared twice with different types; a null state, trigger, guard, action or function argument.
-- **I3.** Configuration closes when the first trigger is fired; any configuration call after that throws `InvalidOperationException`.
+- **I2.** These are configuration errors: two unguarded registrations for one state and trigger; an unguarded registration (other than the fallback) alongside guarded ones for the same state and trigger; a permit whose destination is its own source (the message says to use reentry); a trigger's payload type declared twice with different types; a null state, trigger, guard, action or function argument. A null argument throws `ArgumentNullException`; a permit to its own source throws `ArgumentException`, because the argument is wrong in itself; a duplicate registration or a conflicting payload type throws `InvalidOperationException`, because the call conflicts with earlier configuration.
+- **I3.** Configuration closes at the first call to `Fire` that passes its argument checks; any configuration call after that throws `InvalidOperationException`. A call rejected for its arguments (a null trigger, or a missing, mismatched or null payload) leaves configuration open.
 
 ### J. Benchmarks and allocation history
 
@@ -138,7 +139,7 @@ recorded in the public API files and XML documentation.
 
 - **K1.** Three samples, one console project each under `samples/`, in `RxStateMachine.slnx`, referencing the library by project reference and run by the build script: **OrderLifecycle** (permits, a described guard, a blocked result, the fallback, entry and exit actions, a payload); **ConnectionLifecycle** (reentry, internal transitions including one that ignores a trigger, a dynamic destination, a trigger fired from an action and its `Queued` result); **SignupWizard** (a payload per step, trigger-specific entry actions, transition actions, guards between steps).
 - **K2.** `samples/README.md` lists each sample with what it does, what it demonstrates and how to run it.
-- **K3.** `docs/explanation/transitions.md` gives a short primer on state machines (states, triggers, guards, actions, kinds of transition) and then how this library implements them: the order of operations, outcomes versus failures, the state after a fault, triggers fired from actions, and that ignoring a trigger is done with an internal transition with no action.
+- **K3.** `docs/explanation/transitions.md` gives a short primer on state machines (states, triggers, guards, actions, kinds of transition) and then how this library implements them: the order of operations, outcomes versus failures, the state after a fault, triggers fired from actions, and that ignoring a trigger is done with an internal transition with no action. Mermaid sequence diagrams show the order of calls in each scenario: a permitted transition, a blocked trigger and the fallback, a fault before and after the commit, a reentry, an internal transition, a dynamic destination, and a trigger fired from an action.
 - **K4.** The root README and the package readme gain a getting-started example taken from a sample. The root README links to the explanation page and the package readme links to it with an absolute URL.
 - **K5.** XML documentation on the public types and members states the transition semantics, including the order of operations, what each kind means, what throws, and that an internal transition with no action ignores a trigger.
 
@@ -149,7 +150,7 @@ recorded in the public API files and XML documentation.
 - **L3.** Two registrations for one trigger with guards that would both pass — registration order decides (B4); it is not a configuration error, because guards cannot be compared.
 - **L4.** A dynamic destination returns a state that has no configuration — a valid destination (A6); the transition completes.
 - **L5.** A guarded reentry and a guarded permit for the same trigger — whichever guard passes first decides (B4).
-- **L6.** An entry action, an exit action or a transition action fires a trigger — queued (H1). A guard fires a trigger — throws (H4).
+- **L6.** An entry action, an exit action or a transition action fires a trigger — queued (H1). A guard or a dynamic-destination function fires a trigger — throws (H4).
 - **L7.** A trigger fired from an action, on a machine whose current firing then faults — the fault propagates from the outermost `Fire` and the queued trigger is discarded (H3).
 - **L8.** A chain of many thousands of triggers, each fired from the previous one's entry action — completes without stack overflow (H2).
 - **L9.** A null state passed to the constructor or `Configure`, a null trigger passed to `Fire`, or a null guard or action — `ArgumentNullException` (A1, I2).
@@ -158,12 +159,68 @@ recorded in the public API files and XML documentation.
 
 ## Requirement Coverage
 
-Filled in during delivery. Every requirement and edge case above gets a row naming the test fixture,
-sample or manual scenario that fails if it stops holding.
+Every requirement and edge case above, with the test fixture, sample or manual scenario that fails if it
+stops holding. SM is `StateMachineFixture` and SC is `StateConfigurationFixture`, both in
+`tests/RxStateMachine.Tests/`; the name after each is the nested test class.
 
 | Requirement | Verified by |
 | ----------- | ----------- |
-| A1–L11 | To be completed in delivery |
+| A1 | SM.Equality (string, integer, record and class states); enums throughout |
+| A2 | SM.Constructor.Should_Start_In_The_Initial_State; SM.Actions.Should_Run_No_Entry_Action_When_The_Machine_Is_Created |
+| A3 | SM.Constructor and SM.Fire, reading `State` |
+| A4 | SM.Equality.Should_Treat_Equal_Records_As_The_Same_State and …Distinct_Class_Instances…; the `StateMachine` XML remarks |
+| A5 | SM.Configure: adding to an existing configuration, keeping earlier registrations |
+| A6 | SM.Fire.Should_Move_To_A_State_That_Has_No_Configuration |
+| B1 | SM.Fire.Should_Move_To_The_Destination_When_The_Trigger_Is_Permitted |
+| B2 | SM.Guards; SM.Reentry, SM.InternalTransitions and SM.DynamicDestinations guarded tests; SM.Payloads.Should_Pass_The_Payload_To_The_Guard |
+| B3 | SM.Guards: the source text, a guard passed as a variable, a written description |
+| B4 | SM.Guards.Should_Use_The_First_Registration_Whose_Guard_Passes, …Not_Evaluate_Guards_After… |
+| B5 | SM.Fallback |
+| B6 | SM.DynamicDestinations (selection, timing, reentry when the function selects the current state); SM.Payloads, the destination function |
+| C1 | SM.InternalTransitions, including an internal transition with no action; SM.Payloads, the internal action |
+| C2 | SM.Reentry.Should_Run_The_Exit_Actions_Then_The_Entry_Actions |
+| D1 | SM.Actions (exit, entry, trigger-specific entry, the transition in progress); SM.Payloads, entry actions for the trigger |
+| D2 | SM.Actions, the transition action of a permit, a guarded permit and a fallback; SM.DynamicDestinations.Should_Run_The_Transition_Action |
+| D3 | SM.Actions.Should_Run_The_Actions_In_Order_Around_The_Commit, …Several_Actions_Of_One_Kind…; SM.DynamicDestinations, before the exit actions and once per firing |
+| E1 | SM.Payloads: the descriptor, a declaration after the trigger is registered, a declaration after the first `Fire` |
+| E2 | The API shape: `Fire<TPayload>(descriptor, payload)` takes one value, held by the public API files |
+| E3 | SM.Payloads.Should_Allow_A_Plain_Registration_On_A_Declared_Trigger |
+| E4 | SM.Payloads: fired without a payload, an undeclared trigger with one, another type, no guard run |
+| E5 | SM.Payloads.Should_Throw_When_The_Payload_Is_Null; the `notnull` constraint |
+| F1 | SM.Fire.Should_Describe_The_Transition…; SM.Payloads.Should_Carry_The_Payload_In_The_Result |
+| F2, F3 | The result-kind tests in SM.Fire, SM.Reentry, SM.InternalTransitions, SM.Guards and SM.RunToCompletion, each asserting the destination |
+| F4 | SM.Guards: every failed guard in evaluation order, the state unchanged, the list empty otherwise; SM.Actions, no action when blocked |
+| F5 | The API shape: `Transition` has no timestamp member, held by the public API files |
+| G1 | SM.Fire: a state with no configuration, a trigger not registered (whole message), the state unchanged |
+| G2 | SM.Guards, SM.ActionFaults and SM.DynamicDestinations, each exception propagated unchanged |
+| G3 | SM.ActionFaults; SM.Guards, SM.DynamicDestinations and SM.InternalTransitions fault tests |
+| G4 | SM.DynamicDestinations, a function that returns null |
+| H1 | SM.RunToCompletion: queueing from entry, exit, transition and internal actions, firing order, the outermost result, argument checks at the call |
+| H2 | SM.RunToCompletion.Should_Complete_A_Long_Chain… |
+| H3 | SM.RunToCompletion: an unhandled queued trigger, a faulting one discarding the rest, firing again after a failure |
+| H4 | SM.RunToCompletion: a guard and a destination function that fire a trigger |
+| H5 | SM.RunToCompletion: another thread firing during a firing, calls from different threads that do not overlap; the XML remarks |
+| I1 | SC: every check throws at the call that made the mistake, naming the state and trigger. No check needs the whole configuration, so none runs when configuration closes |
+| I2 | SC.Permit, SC.PermitIf and the other registration fixtures, duplicate and conflicting registrations and a permit to its own source; SM.Payloads, a different payload type; the SC null-argument tests |
+| I3 | SM.Configure: closing at the first `Fire`, also when unhandled, staying open after an argument error; each SC `…When_Configuration_Is_Closed` test |
+| J1 | `benchmarks/RxStateMachine.Benchmarks`: simple, guarded and payload benchmarks with allocated bytes, built by `build.ps1` |
+| J2 | `docs/allocation-history.md`, with the first entry |
+| K1 | The three samples, run by the build's "Run the samples" step |
+| K2 | `samples/README.md`; manual test B2 |
+| K3 | `docs/explanation/transitions.md`; manual test B1 |
+| K4 | The getting-started sections of both readmes; the `docs-check` readme-example check; manual test A1 |
+| K5 | The XML documentation; manual test A2 |
+| L1 | SM.Fire.Should_Throw_When_The_State_Has_No_Configuration |
+| L2 | SM.Guards: a blocked result against a guard exception, later guards not evaluated |
+| L3 | SM.Guards.Should_Use_The_First_Registration_Whose_Guard_Passes |
+| L4 | SM.DynamicDestinations, a selected state that has no configuration |
+| L5 | SM.Reentry, a guarded reentry before a guarded permit, and the reverse |
+| L6 | SM.RunToCompletion: the queueing tests, and the guard and destination-function tests |
+| L7 | SM.RunToCompletion.Should_Discard_Queued_Triggers_When_The_Current_Firing_Faults |
+| L8 | SM.RunToCompletion.Should_Complete_A_Long_Chain… |
+| L9 | SM.Constructor, SM.Configure and SM.Fire null tests; the SC null guard and action tests |
+| L10 | SM.Equality.Should_Treat_Equal_Records_As_The_Same_State |
+| L11 | SM.Fallback.Should_Not_Use_The_Fallback_When_A_Guard_Throws |
 
 ## Out of Scope
 
@@ -217,7 +274,7 @@ sample or manual scenario that fails if it stops holding.
 | Transition actions | One optional action per permit | — |
 | Machine-level transition callbacks | None; streams arrive with the observable surface | — |
 | Initial state's entry actions | Not run on creation; activation belongs to snapshot persistence | — |
-| Payload mismatch and null payloads | `ArgumentException` before any guard; nullability follows the declared type | — |
+| Payload mismatch and null payloads | `ArgumentException` before any guard; a payload is never `null` | — |
 | Result type | Immutable `Transition` record class, allocating once per firing | — |
 | Result kinds | `Transitioned`, `Reentered`, `Internal`, `Blocked`, `Queued`; `Unhandled` arrives with the `Observe` policy | — |
 | Destination when nothing moves | Equals the source for `Blocked`, `Internal` and `Queued` | — |
@@ -238,8 +295,11 @@ sample or manual scenario that fails if it stops holding.
 | -------- | ------------ | --------- |
 | [testing.md](../standards/testing.md) rule 26 | Adds the allocation history: an entry recorded at the end of delivering each PRD that touches a hot path, in `docs/allocation-history.md`, kept for reference and never a baseline or a gate | (rewrite) |
 | [testing.md](../standards/testing.md) rule 27 | Adds `samples/README.md`, listing each sample with what it does, what it demonstrates and how to run it, updated in the same change that adds or changes a sample | (rewrite) |
-| [docs/README.md](../README.md) | Rows for the allocation history and for the samples area (`samples/`, listed in `samples/README.md`); `docs/explanation/` exists | (rewrite) |
+| [docs/README.md](../README.md) | Rows for the allocation history and for the samples area (`samples/`, listed in `samples/README.md`); `docs/explanation/` exists. During delivery it became a reader's map, and its placement table and rules moved to [documentation.md](../standards/documentation.md), which adds that a new document outside `docs/prd/`, `docs/adr/` and `docs/standards/` gets a line in the map | (rewrite) |
 | `prd-discovery` skill | The ROUND 1 coverage list says to ask whether a feature extends an existing sample or adds a new one, favouring small samples that show one thing in isolation | (rewrite) |
+| [build.md](../standards/build.md) rule 13 | A sample's comments may explain what the code does as well as why | (rewrite) |
+| [testing.md](../standards/testing.md) rule 27 | The documentation check fails when a part of a readme's C# example is not found in a sample | (rewrite) |
+| [csharp.md](../standards/csharp.md) rule 37 | `ArgumentException` when an argument is wrong in itself; `InvalidOperationException` when a call conflicts with the object's state or earlier calls | (rewrite) |
 | [PRD-0001](PRD-0001-project-foundations.md) | Nothing it states becomes wrong: it anticipated that Core transitions starts the public API | None |
 
 ## Manual Test Plan
@@ -248,10 +308,11 @@ sample or manual scenario that fails if it stops holding.
 
 1. Run `pwsh ./build.ps1` on the delivery branch and note the packed `RxStateMachine` package in the build output.
 2. Create a new console project outside the repository, named **the consumer** below, with a local package source pointing at that output.
+3. The package keeps version `0.1.0` between builds, so delete `rxstatemachine` from the global NuGet cache (`%USERPROFILE%\.nuget\packages\rxstatemachine`) before adding it; otherwise restore uses an earlier build. A lingering MSBuild node can lock files there; `dotnet build-server shutdown` releases them.
 
 ### A. Consuming the package
 
-- **A1 — Install and use.** Add the packed package to the consumer and paste the getting-started example from the package readme.
+- **A1 — Install and use.** Add the packed package to the consumer and paste the getting-started example from the package readme (`src/RxStateMachine/README.md`, also packed in the package): the program, then the types it uses, into one `Program.cs`.
   Expected: it builds with no warnings and prints what the readme says.
 - **A2 — IntelliSense.** In an editor, hover over `StateMachine`, `Fire`, `PermitIf`, `InternalTransition` and the transition kind values.
   Expected: each shows XML documentation stating its semantics: the order of operations on `Fire`, what each kind means, what throws, and that an internal transition with no action ignores a trigger.
@@ -271,13 +332,16 @@ sample or manual scenario that fails if it stops holding.
 
 ### Results
 
+Run on 2026-12-24 by the maintainer, on Windows with the .NET 11.0.101 SDK, against a package built
+from the delivery branch after the two fixes below.
+
 | ID | Scenario | Result | Notes |
 | -- | -------- | ------ | ----- |
-| A1 | Consuming the package | | |
-| A2 | Consuming the package | | |
-| A3 | Consuming the package | | |
-| B1 | Documentation | | |
-| B2 | Documentation | | |
+| A1 | Consuming the package | Pass after a fix | The first run failed: the example did not build when pasted, because `OrderState`, `OrderTrigger` and `Payment` live in separate sample files and the readmes only described them. Both readmes now show the types in a second block, and `docs-check` checks each part of an example against the samples. The re-run built with no warnings and printed what the readme says |
+| A2 | Consuming the package | Pass | |
+| A3 | Consuming the package | Pass | |
+| B1 | Documentation | Pass after a fix | The first run found three sequence diagrams that did not render: their notes held a `;`, which Mermaid reads as the end of a statement. Reworded; all nine diagrams render. The package readme's link is absolute, to `main`, so it resolves once this branch is merged |
+| B2 | Documentation | Pass | |
 
 ## Amendments
 
@@ -289,13 +353,35 @@ None.
 
 ## Verification Evidence
 
-Filled in by the delivery skill at close-out.
+Each fault was injected on 2026-12-24 against the finished change (`80ad371`), one at a time, and the
+test project was run on `net10.0` (`dotnet test -c Release -f net10.0`), or `docs-check` for the readme
+fault; each was reverted from a byte copy and the working tree checked clean after. The full suite of
+280 tests passes unbroken.
 
 ### Deliberately broken, one at a time
 
 | Fault introduced | What the suite answered | Verdict |
 | ---------------- | ----------------------- | ------- |
+| The last passing guard decides instead of the first | 5 fail, among them Guards.Should_Not_Evaluate_Guards_After_The_One_That_Passes and the guarded reentry-before-permit test | Proved (B4, L3, L5) |
+| The fallback is never used | 6 fail, among them Fallback.Should_Use_The_Fallback_When_No_Guard_Passes | Proved (B5) |
+| A blocked result lists only the first failed guard | 1 fails: Guards.Should_List_Every_Failed_Guard_In_Evaluation_Order | Proved (F4) |
+| The commit happens before the exit actions | 4 fail, among them the order-around-the-commit test and both before-the-commit fault tests | Proved (D3, G3) |
+| The transition action runs after the commit | 2 fail: the order-around-the-commit test and the transition-action fault test | Proved (D3, G3) |
+| Trigger-specific entry actions run before the general ones | 8 fail, among them reentry, the entry-action fault test and several-actions-of-one-kind | Proved (C2, D1, D3) |
+| A destination equal to the source is reported as `Transitioned` | 5 fail, among them Reentry.Should_Reenter_When_The_Guard_Passes and the dynamic reentry test | Proved (B6, F2) |
+| An unhandled trigger returns `Blocked` instead of throwing | 7 fail, among them Fire.Should_Throw_When_The_State_Has_No_Configuration | Proved (G1, L1) |
+| Triggers still queued survive a failed firing | 1 fails: RunToCompletion.Should_Fire_Again_After_A_Firing_Failed | Proved (H3, L7) |
+| A guard or a destination function may fire a trigger, which is queued | 2 fail: the guard and destination-function tests | Proved (H4, L6) |
+| Configuration never closes | 17 fail: every `…When_Configuration_Is_Closed` test | Proved (I3) |
+| A null payload is accepted | 1 fails: Payloads.Should_Throw_When_The_Payload_Is_Null | Proved (E5) |
+| A null destination re-enters the source instead of throwing | 2 fail: both null-destination tests | Proved (G4) |
+| The readme's types block differs from the sample | `docs-check` fails, naming the package readme's line where the part starts | Proved (K4) |
 
 ### What the evidence cannot show
 
-- To be completed at close-out.
+- The faults were run on Windows and on `net10.0` only. The full suite passes on `net10.0` and `net11.0` and CI runs it on Ubuntu as well, but no fault was injected there.
+- The faults were run through the test project, not the whole `build.ps1`; the build, formatting and pack steps were proven green, not broken.
+- No fault was injected for concurrent firing (H5), the long chain's stack depth (H2), payload type mismatches (E4), the configuration errors other than closing (I2), or the benchmarks and samples (J1, J2, K1). Each has tests or a build step, but those tests were not shown to fail.
+- Two first attempts (configuration never closing, a null destination committed) were rejected by the compiler (`CS0649`, `CS8604`) and were rewritten so they compiled; the compiler, not the suite, answered those forms.
+- The stage-by-stage red runs were not recorded; this loop was run once, at close-out.
+- The allocation history's figures are one machine's, and no allocation requirement applies.

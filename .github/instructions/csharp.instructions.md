@@ -19,10 +19,13 @@ the rule document is not agreed: ask before adopting one.
 - `const` only for values that can never change; otherwise `static readonly`.
 - Never use the null-forgiving `!`; restructure or guard. Use `required`, never `= null!`. Annotate `Try…` `out` parameters with `[NotNullWhen(true)]`, throw helpers with `[DoesNotReturn]`, and use `nameof` in attributes. Public state/trigger type parameters take `notnull`.
 - `var` unless the explicit type changes the meaning: a bare numeric literal, an interface or base type, or a nullable-oblivious source.
+- A check through `?.` is a property pattern (`existing is { HasUnguardedRegistration: true }`, `existing is { Fallback: not null }`), never `?.… == true` or `?.… is not null`.
+- Call a delegate with `.Invoke(...)` (`exitAction.Invoke(transition)`, `guard.Invoke()`), never as if it were a method.
 - No nested ternaries; use a switch expression (on a tuple when the conditions differ). Never add a `_` arm to a switch over an enum.
 - Assign a data-carrying object to a named variable before passing it; `new Uri(text)`-style conversions are exempt.
 - New extension members go in a C# 14 `extension` block; one form per class; the class is `<ExtendedType>Extensions`.
 - Lines within 140 characters. Parameters start on the method's line and wrap only past 140, after a comma, several per line; never one per line or at the opening parenthesis.
+- A configuration chain with more than one registration puts `Configure(state)` on its own line and each registration on its own line below it, indented once; a single registration that fits stays on one line.
 - In a wrapped condition, `&&` / `||` end the line.
 - Member order: nested types, constants, static readonly fields, readonly dependency fields, other fields, properties, constructors, then methods public → protected → internal → private.
 - Chain constructor overloads to one main constructor; declare backing fields in parameter order.
@@ -36,10 +39,11 @@ the rule document is not agreed: ask before adopting one.
 - Every timestamp and timer comes from the injected `IScheduler`; never `DateTime.Now`, `DateTime.UtcNow` or `DateTimeOffset.UtcNow`.
 - Guard arguments first, at public and internal entry points only, with the BCL throw helpers (`ArgumentNullException.ThrowIfNull` and siblings); prefer early returns.
 - Throw the most specific BCL exception, never `Exception`/`SystemException`/`ApplicationException`; the message names the state and trigger and says how to fix it.
+- `ArgumentException` (or a subclass) for an argument wrong in itself; `InvalidOperationException` for a call that conflicts with the object's state or earlier calls ([csharp.md](../../docs/standards/csharp.md) rule 37).
 - Catch only what you can act on; `throw;` not `throw ex;`; to rethrow outside the `catch`, `ExceptionDispatchInfo.Capture` then `.Throw()`; keep the inner exception; use `when` filters; never swallow silently; let `OperationCanceledException` propagate.
 - One clear responsibility per type and method; composition over inheritance; immutable by default; the simplest design that meets the requirement, with no abstraction, option or extension point for a hypothetical need.
 - Extract duplication on the third occurrence, not the second; but logic that decides one engine behaviour (such as guard evaluation) exists in one place from the start.
-- Comments explain why. No commented-out or unused code, and no `TODO`: deferred work goes in the PRD's Out of Scope or deferred list, never in code.
+- Comments explain why; a sample's may also explain what ([build.md](../../docs/standards/build.md) rule 13). No commented-out or unused code, and no `TODO`: deferred work goes in the PRD's Out of Scope or deferred list, never in code.
 - Library code: no static mutable state, no dynamic code loading, no deserialization of untrusted input. The library is `IsAotCompatible`; fix trimming/AOT warnings, never suppress them without a justification.
 
 ## XML documentation

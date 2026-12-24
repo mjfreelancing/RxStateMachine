@@ -10,7 +10,10 @@
       - a broken relative link in Markdown under docs/ or .github/, or in the root README.md or AGENTS.md;
       - an instruction file (.github/instructions/ or AGENTS.md) citing an ADR that
         does not exist or is not accepted;
-      - a PRD or ADR identifier written into code or configuration anywhere outside the documentation.
+      - a PRD or ADR identifier written into code or configuration anywhere outside the documentation;
+      - a part of a C# example (the lines between blank lines) in the root README.md or the package readme
+        that is not found, line for line, in a file under samples/ (whole-line comments are ignored on
+        both sides).
 
     Front matter is limited to flat key: value pairs and simple lists. This script parses it itself
     rather than depending on a YAML module, and rejects anything else.
@@ -62,6 +65,13 @@ $script:LinkScopeFiles = @('README.md', 'AGENTS.md')
 # Instruction files whose ADR citations must name an accepted record.
 $script:InstructionDirectory = '.github/instructions'
 $script:InstructionFiles = @('AGENTS.md')
+
+# Readmes whose C# examples must be taken from a sample, and where the samples live.
+$script:ExampleReadmeFiles = @('README.md', 'src/RxStateMachine/README.md')
+$script:SamplesDirectory = 'samples'
+
+# The info strings that mark a fenced block as C#.
+$script:CSharpFenceLanguages = @('csharp', 'cs', 'c#')
 
 # The code scan covers the whole repository except these top-level folders (git's own store, the
 # documentation itself, and the agent configuration) ...
@@ -711,6 +721,170 @@ function Test-BannedReferences {
     return $checked
 }
 
+function Get-ComparableCodeLines {
+    param([string[]] $Lines)
+
+    # Only the code has to match: a readme may comment an example differently from its sample, or leave
+    # out a sample's comments and the blank lines between them.
+    return @(
+        foreach ($line in $Lines) {
+            $trimmed = $line.TrimEnd()
+            if ($trimmed.Trim().Length -eq 0 -or $trimmed.TrimStart().StartsWith('//')) {
+                continue
+            }
+
+            $trimmed
+        }
+    )
+}
+
+function Get-CSharpExamples {
+    param([string] $Path)
+
+    $examples = @()
+    $lines = @([IO.File]::ReadAllLines($Path))
+    $inFence = $false
+    $fenceMarker = ''
+    $isCSharp = $false
+    $startLine = 0
+    $body = [System.Collections.Generic.List[string]]::new()
+
+    for ($index = 0; $index -lt $lines.Count; $index++) {
+        $trimmed = $lines[$index].TrimStart()
+
+        if ($trimmed.StartsWith('```') -or $trimmed.StartsWith('~~~')) {
+            $marker = $trimmed.Substring(0, 3)
+
+            if (-not $inFence) {
+                $inFence = $true
+                $fenceMarker = $marker
+                $isCSharp = $script:CSharpFenceLanguages -contains $trimmed.Substring(3).Trim().ToLowerInvariant()
+                $startLine = $index + 1
+                $body.Clear()
+                continue
+            }
+
+            if ($marker -eq $fenceMarker) {
+                if ($isCSharp) {
+                    $examples += [pscustomobject]@{ Line = $startLine; Lines = $body.ToArray() }
+                }
+
+                $inFence = $false
+                $fenceMarker = ''
+                continue
+            }
+        }
+
+        if ($inFence) {
+            $body.Add($lines[$index])
+        }
+    }
+
+    return $examples
+}
+
+function Get-ExampleParts {
+    param($Example)
+
+    # An example is checked part by part, a part being the lines between blank lines, so one block can show
+    # code from several sample files, such as a program and the types it uses.
+    $parts = @()
+    $partStart = 0
+    $partLines = [System.Collections.Generic.List[string]]::new()
+
+    for ($index = 0; $index -le $Example.Lines.Count; $index++) {
+        $isBoundary = $index -eq $Example.Lines.Count -or $Example.Lines[$index].Trim().Length -eq 0
+        if (-not $isBoundary) {
+            if ($partLines.Count -eq 0) {
+                $partStart = $Example.Line + $index + 1
+            }
+
+            $partLines.Add($Example.Lines[$index])
+            continue
+        }
+
+        $code = @(Get-ComparableCodeLines -Lines $partLines.ToArray())
+        if ($code.Count -gt 0) {
+            $parts += [pscustomobject]@{ Line = $partStart; Code = $code }
+        }
+
+        $partLines.Clear()
+    }
+
+    return $parts
+}
+
+function Test-ContainsLineRun {
+    param([string[]] $Haystack, [string[]] $Needle)
+
+    # A sample with no code arrives as $null, which StrictMode would trip over below.
+    if ($null -eq $Haystack) {
+        return $false
+    }
+
+    for ($start = 0; $start -le $Haystack.Count - $Needle.Count; $start++) {
+        $matched = $true
+        for ($offset = 0; $offset -lt $Needle.Count; $offset++) {
+            if ($Haystack[$start + $offset] -cne $Needle[$offset]) {
+                $matched = $false
+                break
+            }
+        }
+
+        if ($matched) {
+            return $true
+        }
+    }
+
+    return $false
+}
+
+function Test-ReadmeExamples {
+    param($Errors)
+
+    $samplesPath = Join-RepoPath -Root $script:Root -RelativePath $script:SamplesDirectory
+    $sampleFiles = @()
+    if (Test-Path -LiteralPath $samplesPath -PathType Container) {
+        $sampleFiles = @(
+            Get-ChildItem -Path $samplesPath -Filter '*.cs' -File -Recurse |
+            Where-Object {
+                $relativePath = Get-RelativeDisplayPath -Root $script:Root -Path $_.FullName
+                -not ($relativePath -match '(^|/)(bin|obj)/')
+            } |
+            ForEach-Object { , (Get-ComparableCodeLines -Lines ([IO.File]::ReadAllLines($_.FullName))) }
+        )
+    }
+
+    $checked = 0
+
+    foreach ($relativePath in $script:ExampleReadmeFiles) {
+        $readmePath = Join-RepoPath -Root $script:Root -RelativePath $relativePath
+        if (-not (Test-Path -LiteralPath $readmePath -PathType Leaf)) {
+            continue
+        }
+
+        foreach ($example in (Get-CSharpExamples -Path $readmePath)) {
+            $checked++
+
+            foreach ($part in (Get-ExampleParts -Example $example)) {
+                $found = $false
+                foreach ($sampleLines in $sampleFiles) {
+                    if (Test-ContainsLineRun -Haystack $sampleLines -Needle $part.Code) {
+                        $found = $true
+                        break
+                    }
+                }
+
+                if (-not $found) {
+                    $Errors.Add("${relativePath}:$($part.Line): the C# example is not taken from a sample; no file under $($script:SamplesDirectory)/ contains this part of it, line for line")
+                }
+            }
+        }
+    }
+
+    return $checked
+}
+
 function Invoke-DocsCheck {
     param([string] $RepositoryRoot, [switch] $UpdateIndex)
 
@@ -723,6 +897,7 @@ function Invoke-DocsCheck {
     $linkCount = Test-MarkdownLinks -Errors $errors
     $citationCount = Test-InstructionCitations -Records $records -Errors $errors
     $fileCount = Test-BannedReferences -Errors $errors
+    $exampleCount = Test-ReadmeExamples -Errors $errors
 
     if ($errors.Count -gt 0) {
         foreach ($message in $errors) {
@@ -733,7 +908,7 @@ function Invoke-DocsCheck {
         return 1
     }
 
-    Write-Host "docs-check: OK ($($records.Count) ADRs, ${linkCount} links, ${citationCount} ADR citations in instruction files, ${fileCount} code files scanned)"
+    Write-Host "docs-check: OK ($($records.Count) ADRs, ${linkCount} links, ${citationCount} ADR citations in instruction files, ${fileCount} code files scanned, ${exampleCount} readme examples)"
     return 0
 }
 

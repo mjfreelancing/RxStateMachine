@@ -7,4 +7,64 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `StateMachine<TState, TTrigger>`, created in an initial state, with `State`, `Configure` and `Fire`. Any
+  non-nullable type can be a state or a trigger; both are compared with their default equality.
+- `StateConfiguration<TState, TTrigger>.Permit`, which moves the machine to a fixed state when a trigger is
+  fired. A permit to the state's own source, or a second permit for the same trigger, throws when it is
+  configured.
+- `Fire` returns a `Transition<TState, TTrigger>` with the source, destination, trigger, kind
+  (`TransitionKind.Transitioned`), payload and failed guards. A trigger the current state has no
+  registration for throws `InvalidOperationException` and leaves the state unchanged.
+- Configuration closes at the first trigger fired with valid arguments; configuring after that throws. A call
+  rejected for its arguments leaves configuration open.
+- `StateConfiguration<TState, TTrigger>.PermitIf`, a permit that applies only when its guard passes. A
+  trigger can have several guarded permits; they are evaluated in registration order and the first that
+  passes wins. A guard is described by its own source text unless a description is given.
+- `StateConfiguration<TState, TTrigger>.PermitOtherwise`, the fallback used when none of a trigger's guards
+  passes.
+- A trigger whose guards all fail, with no fallback, returns a `TransitionKind.Blocked` result listing the
+  failed guards and leaves the state unchanged. An exception thrown by a guard propagates unchanged.
+- A trigger with an unguarded permit cannot also have a guarded permit or a fallback; configuring one
+  throws.
+- `OnEntry`, `OnExit` and `OnEntryFrom` actions on a state, and a transition action on `Permit`, `PermitIf`
+  and `PermitOtherwise`. Each takes an `Action`, or an `Action<Transition<TState, TTrigger>>` that receives
+  the transition in progress.
+- A permitted trigger runs the source's exit actions, the transition action, the commit, the destination's
+  entry actions and then its entry actions for that trigger, each kind in registration order. An action
+  that throws propagates unchanged and skips the rest: before the commit the state is unchanged, after it
+  the machine stays in the destination. Creating a machine runs no entry action.
+- `PermitReentry` and `PermitReentryIf`, which leave a state and enter it again: the exit and entry actions
+  run, and the result's kind is `TransitionKind.Reentered`.
+- `InternalTransition` and `InternalTransitionIf`, which handle a trigger without leaving the state: only
+  the registration's own action runs, if it has one, and the result's kind is `TransitionKind.Internal`.
+  With no action, the trigger is accepted and ignored.
+- `PermitDynamic` and `PermitDynamicIf`, which move the machine to the state a function selects when the
+  trigger is fired. The function is called after the guards and before any action; when it selects the
+  current state, the machine re-enters it. An exception it throws propagates and leaves the state
+  unchanged, and so does a destination of `null`, which throws `InvalidOperationException`.
+- Guarded registrations of every kind share one guard list per trigger, evaluated in registration order.
+- `StateMachine<TState, TTrigger>.SetTriggerPayload<TPayload>`, which declares a trigger's payload type once and
+  returns a `TriggerWithPayload<TTrigger, TPayload>` descriptor, and `Fire(descriptor, payload)`. The result
+  carries the payload. A payload is never `null`.
+- Overloads of `Permit`, `PermitIf`, `PermitOtherwise`, `PermitReentryIf`, `InternalTransition`,
+  `InternalTransitionIf`, `PermitDynamic`, `PermitDynamicIf` and `OnEntryFrom` that take the descriptor and
+  give guards, actions and destination functions the payload typed. Each action has an `Action<TPayload>`
+  form and one that also receives the transition. A registration that ignores the payload names the plain
+  trigger.
+- Firing a declared trigger without its payload, or with a payload of another type, or an undeclared one with
+  a payload, throws `ArgumentException` before any guard runs and leaves the state unchanged. Declaring a
+  trigger's payload type again with a different type, or after the first trigger is fired, throws
+  `InvalidOperationException`.
+- Triggers run to completion. A trigger fired from inside an action is queued and returns a
+  `TransitionKind.Queued` result; queued triggers run in firing order, in a loop, after the current firing's
+  last entry action and before the outermost `Fire` returns, which returns the transition for its own
+  trigger. A queued trigger that is unhandled or faults throws from the outermost `Fire` and discards the
+  triggers queued behind it.
+- Firing from a guard or a dynamic-destination function, or from another thread while a firing is in
+  progress, throws `InvalidOperationException`. The machine is not thread-safe; calls from different threads
+  that do not overlap are allowed.
+- The package readme has a getting-started example, and links to a page explaining how transitions work.
+
 [Unreleased]: https://github.com/mjfreelancing/RxStateMachine/commits/main/

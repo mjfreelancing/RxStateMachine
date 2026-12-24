@@ -1,7 +1,7 @@
 ---
 id: ADR-0005
 title: Triggers run to completion, one at a time
-status: proposed
+status: accepted
 date: 2026-12-17
 area: core
 related-prds: [PRD-0002]
@@ -31,19 +31,21 @@ See [PRD-0002](../prd/PRD-0002-core-transitions.md), group H.
 2. Reject any trigger fired from inside an action.
 3. Run a trigger fired from an action immediately, nested inside the current transition.
 4. Serialise all calls with a lock, making the machine safe for concurrent callers now.
+5. As option 1, but a dynamic-destination function that fires a trigger has it queued, like an action.
 
 ## Decision Outcome
 
 Chosen option: 1, because every transition then has a clean start and end, the order consumers see is
 the order triggers were fired, and stack depth stays constant. Concurrency is left to an explicit queued
-mode rather than an implicit lock.
+mode rather than an implicit lock. A dynamic-destination function is treated as a guard (option 5
+rejected): both run before any action and only decide, so neither may fire.
 
 The rules this imposes:
 
 - A trigger fired from inside an action is queued behind the current firing; its `Fire` returns at once with a `Queued` result, and queued triggers run in firing order before the outermost `Fire` returns.
 - Queued triggers are processed by a loop, never by recursion.
 - When a queued trigger fails, the failure propagates out of the outermost `Fire` after the state is settled, and triggers still queued behind it are discarded.
-- A guard that fires a trigger throws: guards decide and have no side effects.
+- A guard or a dynamic-destination function that fires a trigger throws: they decide and have no side effects.
 - A `Fire` from another thread while a firing is in progress throws; non-overlapping calls from different threads are allowed. Concurrent firing is only ever enabled explicitly.
 
 ### Consequences
@@ -55,5 +57,5 @@ The rules this imposes:
 
 ### Confirmation
 
-- Test: the tests proving a trigger fired from an entry action returns `Queued` and runs after the current firing, a long chain completes without stack overflow, a guard that fires throws, and an overlapping call from another thread throws.
+- Test: the tests proving a trigger fired from an entry action returns `Queued` and runs after the current firing, a long chain completes without stack overflow, a guard or a dynamic-destination function that fires throws, and an overlapping call from another thread throws.
 - Review: running a trigger nested inside another, or making concurrency implicit, needs a new ADR.

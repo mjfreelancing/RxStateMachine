@@ -1,40 +1,30 @@
 # Documentation
 
-This file is the map, and the rule that keeps the documentation from sprawling: **every kind of document
-has exactly one home.** Place a document by this table before writing it. A document that fits no row is
-a reason to ask, not to invent a folder.
+Everything written about RxStateMachine, grouped by what you want to do.
 
-## The rule
+## Use the library
 
-- **Never restate** what the code, a project file or a package manifest already says. Version numbers belong in the manifests.
-- **Rationale lives once**, in an ADR. Every other document links to it.
+| Document                                                        | What it gives you                                                       |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| [README.md](../README.md)                                       | What the library is, a getting-started example and how to build it      |
+| [How transitions work](explanation/transitions.md)              | The concepts, the kinds of transition, the order of operations, failures and threading, with diagrams |
+| [Samples](../samples/README.md)                                 | Small runnable programs, each showing one thing                          |
+| [Changelog](../CHANGELOG.md)                                    | What changed in each release                                            |
+| [Security policy](../SECURITY.md)                               | How to report a vulnerability, and which versions receive fixes         |
 
-## Where does X go?
+The API reference is the XML documentation in the code: your editor shows it on hover.
 
-| If you are writing…                                       | It goes in                                                                                         |
-| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| What the library is and why, for a first-time reader      | the root [README.md](../README.md)                                                                  |
-| What a package consumer reads on nuget.org                | the package readme, [src/RxStateMachine/README.md](../src/RxStateMachine/README.md); every link in it absolute ([packaging.md](standards/packaging.md) rule 1) |
-| What a feature must do, and for whom                      | `docs/prd/` — see [prd/README.md](prd/README.md)                                                    |
-| A later change to a Complete PRD                          | that PRD's `## Amendments`                                                                          |
-| A significant technical decision, and why                 | `docs/adr/` — see [adr/README.md](adr/README.md)                                                    |
-| A binding coding or engineering convention                | `docs/standards/` — see [standards/README.md](standards/README.md)                                  |
-| How a concept works as a whole (the observable model, …)  | `docs/explanation/` (created when the first page is written)                                        |
-| A rule an agent must follow                               | `.github/instructions/` — the condensed rule plus a citation of its ADR or rule document            |
-| A term with a precise meaning                             | the Terms section of the PRD that introduces it; a shared glossary is created when terms repeat     |
+## Understand the design
 
-API reference is the XML documentation in the code; there is no separate reference folder.
+| Document                                         | What it gives you                                                         |
+| ------------------------------------------------ | ------------------------------------------------------------------------- |
+| [Decisions (ADRs)](adr/README.md)                | The significant technical decisions and why they were made                 |
+| [Features (PRDs)](prd/README.md)                 | What each feature must do and for whom, and its status                     |
+| [Allocation history](allocation-history.md)      | Allocated bytes per benchmark, recorded as the engine changes              |
 
-## How to write a document
+## Contribute
 
-- **A requirement** → the `prd-discovery` skill produces a PRD; a later change is an amendment, not an edit.
-- **A decision** → the `adr` skill, following [adr/README.md](adr/README.md).
-- **A convention** → a rule document under [standards/](standards/README.md), agreed with the maintainer before it is written.
-- **A document you touch for another reason** → correct it as part of that change. There is no separate documentation pass.
-
-## Checking the set
-
-`.github/scripts/docs-check/docs-check.ps1` validates ADR front matter, regenerates the ADR index, fails on
-a broken relative link, checks that instruction files cite only accepted ADRs, and rejects `PRD-`/`ADR-`
-identifiers in code. The build script runs it on every build, locally and in CI. Run it on its own from
-the repository root; add `-Update` to regenerate the ADR index.
+| Document                                         | What it gives you                                                         |
+| ------------------------------------------------ | ------------------------------------------------------------------------- |
+| [Standards](standards/README.md)                 | The agreed coding, testing, build, packaging, release and workflow conventions |
+| [Documentation conventions](standards/documentation.md) | Where each kind of document goes, how it is written and how it is checked |

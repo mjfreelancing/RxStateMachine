@@ -15,6 +15,7 @@ decision lives in that ADR, not here.
 | [packaging.md](packaging.md) | What ships: the package, its dependencies, the tracked public API, versioning, validation |
 | [release.md](release.md) | How a release is published, the changelog, the security policy                              |
 | [workflow.md](workflow.md) | How a change is made: pull requests, commit messages, definition of done, review          |
+| [documentation.md](documentation.md) | Where each kind of document goes, how it is written, how the set is checked     |
 
 Conventions are agreed one topic at a time, when the work that needs them arrives.
 

@@ -1,7 +1,7 @@
 ---
 id: ADR-0006
 title: A trigger's payload type is declared once
-status: proposed
+status: accepted
 date: 2026-12-17
 area: api
 related-prds: [PRD-0002]
@@ -29,19 +29,22 @@ described. See [PRD-0002](../prd/PRD-0002-core-transitions.md), group E.
 2. No declaration: generic overloads such as `Fire<TPayload>(trigger, payload)`.
 3. A wrapper value pairing trigger and payload, built for each firing.
 4. As option 1, but with up to three typed payload values per trigger.
+5. As option 1, but a payload's nullability follows its declared type, so a nullable payload type accepts `null`.
 
 ## Decision Outcome
 
 Chosen option: 1, because the payload type is fixed in one place, so every guard and action that uses
 the descriptor gets the payload typed, and a mismatch is caught at the call that fires. One value keeps
-one overload per method; several values are a record or a tuple.
+one overload per method; several values are a record or a tuple. A payload is never `null` (option 5
+rejected): at run time `string` and `string?` are the same type, so a declared nullability could be
+enforced only for value types, and the rule would differ by kind of type.
 
 The rules this imposes:
 
 - A trigger's payload type is declared once per machine; declaring it again with a different type is a configuration error.
 - Firing a declared trigger requires its payload, through the descriptor; firing it without one, or an undeclared trigger with one, throws before any guard runs.
 - Registrations that do not use the payload may name the trigger by its plain value.
-- A trigger carries exactly one payload value, whose nullability follows its declared type.
+- A trigger carries exactly one payload value, which is never `null`: the payload type is `notnull`, and a `null` payload throws `ArgumentNullException`.
 - Later features that carry payloads (observable input, async firing, persistence) take the typed descriptor rather than introducing another payload model.
 
 ### Consequences

@@ -6,7 +6,8 @@ on System.Reactive. The product overview is in the root `README.md`.
 
 Layout: the library is in `src/RxStateMachine/` (with its package readme) and its tests in
 `tests/RxStateMachine.Tests/`, both in `RxStateMachine.slnx`; repository-wide build settings are in
-`Directory.Build.props`, `Directory.Packages.props` and `global.json`. The library has no public API yet.
+`Directory.Build.props`, `Directory.Packages.props` and `global.json`. The library's public API is tracked in
+`src/RxStateMachine/PublicAPI.Shipped.txt` and `PublicAPI.Unshipped.txt`.
 Requirements live in `docs/prd/`, decisions in `docs/adr/`, binding conventions in `docs/standards/`, and
 the map of every document in `docs/README.md`. Scoped rules live in `.github/instructions/`, multi-step
 workflows in `.github/skills/` and the CI workflow in `.github/workflows/ci.yml`.
@@ -85,7 +86,7 @@ The definition of done is in `docs/standards/workflow.md` (rule 3):
 
 ## References
 
-- The documentation map and where each kind of document goes: `docs/README.md`
+- The documentation map: `docs/README.md`; where each kind of document goes: `docs/standards/documentation.md`
 - Decisions (ADRs): `docs/adr/README.md`
-- Coding conventions: `docs/standards/` (C#: `docs/standards/csharp.md`; tool-checked rules in `.editorconfig`; tests: `docs/standards/testing.md`; build and CI: `docs/standards/build.md`; packaging: `docs/standards/packaging.md`; releases: `docs/standards/release.md`; working practice: `docs/standards/workflow.md`)
+- Coding conventions: `docs/standards/` (C#: `docs/standards/csharp.md`; tool-checked rules in `.editorconfig`; tests: `docs/standards/testing.md`; build and CI: `docs/standards/build.md`; packaging: `docs/standards/packaging.md`; releases: `docs/standards/release.md`; working practice: `docs/standards/workflow.md`; documentation: `docs/standards/documentation.md`)
 - PRDs: `docs/prd/README.md`

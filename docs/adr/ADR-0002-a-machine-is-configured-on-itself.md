@@ -1,7 +1,7 @@
 ---
 id: ADR-0002
 title: A machine is configured on itself and its configuration closes at the first trigger
-status: proposed
+status: accepted
 date: 2026-12-17
 area: api
 related-prds: [PRD-0002]
@@ -13,7 +13,7 @@ related-prds: [PRD-0002]
 and actions, facing a choice between configuring each machine directly and building a shared definition
 that many machines are created from, we decided that a machine is configured on itself
 (`machine.Configure(state).Permit(...)`) and that its configuration closes when the first trigger is
-fired, to keep configuration simple and let guards and actions reach per-instance data through ordinary
+fired with valid arguments, to keep configuration simple and let guards and actions reach per-instance data through ordinary
 closures, accepting that every instance repeats its configuration and that a definition cannot be shared
 between instances.
 
@@ -36,18 +36,20 @@ See [PRD-0002](../prd/PRD-0002-core-transitions.md), groups A and I.
 1. Configure each machine on itself; configuration closes at the first trigger.
 2. A builder produces an immutable, validated definition; many machines are created from it.
 3. Option 1 now, with option 2 added later if a need appears.
+4. As option 1, but any call to `Fire` closes configuration, even one rejected for its arguments.
 
 ## Decision Outcome
 
 Chosen option: 1, because it is the shortest path from intent to a working machine and closures give
 guards and actions their instance's data for free. Configuring per instance is one-time work, not
 per-transition work. Option 3 was not chosen because a second configuration model is a new decision to
-make when a real need appears, not one to promise now.
+make when a real need appears, not one to promise now. A call to `Fire` rejected for its arguments does not
+close configuration (option 4): it was refused before anything ran, so it does not start the machine.
 
 The rules this imposes:
 
 - Configuration is written through the machine's own `Configure(state)`; there is no separate definition type.
-- Configuration closes when the first trigger is fired, and any configuration call after that throws.
+- Configuration closes at the first call to `Fire` that passes its argument checks, and any configuration call after that throws. A call rejected for its arguments leaves configuration open.
 - A configuration mistake throws at the call that made it, where the call can tell; a check that needs the whole configuration runs once, when configuration closes.
 - Later features add their configuration to the same per-state configuration object, under the same closing rule.
 

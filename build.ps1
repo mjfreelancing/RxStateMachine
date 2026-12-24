@@ -10,7 +10,8 @@
       3. the test suite on every target framework;
       4. the formatting check (dotnet format --verify-no-changes);
       5. docs-check, then its Pester tests;
-      6. pack, with package validation.
+      6. every sample, run; a sample that exits non-zero fails the step;
+      7. pack, with package validation.
 
     The script stops at the first step that fails, names it, and exits with code 1. Pester 5 must be
     installed; the script checks for it before the first step and never installs anything itself.
@@ -39,6 +40,7 @@ $ErrorActionPreference = 'Stop'
 $script:Solution = Join-Path $PSScriptRoot 'RxStateMachine.slnx'
 $script:Configuration = 'Release'
 $script:DocsCheckFolder = Join-Path $PSScriptRoot '.github/scripts/docs-check'
+$script:SamplesFolder = Join-Path $PSScriptRoot 'samples'
 
 # Runs one named step. Any failure inside it stops the script with the step's name and exit code 1.
 function Invoke-Step {
@@ -140,6 +142,16 @@ try {
 
     Invoke-Step 'Test the documentation check' {
         Invoke-DocsCheckTests -Pester $script:Pester
+    }
+
+    # The samples are built with the solution; each runs to completion and exits 0 when it worked
+    # (docs/standards/testing.md, rule 27).
+    Invoke-Step 'Run the samples' {
+        $samples = Get-ChildItem -Path $script:SamplesFolder -Filter '*.csproj' -Recurse | Sort-Object -Property FullName
+        foreach ($sample in $samples) {
+            Write-Host "--- $($sample.BaseName)"
+            Invoke-ExternalCommand 'dotnet' @('run', '--project', $sample.FullName, '--configuration', $script:Configuration, '--no-build')
+        }
     }
 
     Invoke-Step 'Pack' {
