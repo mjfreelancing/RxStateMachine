@@ -6,7 +6,8 @@ on System.Reactive. The product overview is in the root `README.md`.
 
 Layout: the library is in `src/RxStateMachine/` (with its package readme) and its tests in
 `tests/RxStateMachine.Tests/`, both in `RxStateMachine.slnx`; repository-wide build settings are in
-`Directory.Build.props`, `Directory.Packages.props` and `global.json`. The library has no public API yet.
+`Directory.Build.props`, `Directory.Packages.props` and `global.json`. The library's public API is tracked in
+`src/RxStateMachine/PublicAPI.Shipped.txt` and `PublicAPI.Unshipped.txt`.
 Requirements live in `docs/prd/`, decisions in `docs/adr/`, binding conventions in `docs/standards/`, and
 the map of every document in `docs/README.md`. Scoped rules live in `.github/instructions/`, multi-step
 workflows in `.github/skills/` and the CI workflow in `.github/workflows/ci.yml`.

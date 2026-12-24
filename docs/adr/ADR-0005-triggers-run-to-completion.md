@@ -1,7 +1,7 @@
 ---
 id: ADR-0005
 title: Triggers run to completion, one at a time
-status: proposed
+status: accepted
 date: 2026-12-17
 area: core
 related-prds: [PRD-0002]

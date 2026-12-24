@@ -1,7 +1,7 @@
 ---
 id: ADR-0006
 title: A trigger's payload type is declared once
-status: proposed
+status: accepted
 date: 2026-12-17
 area: api
 related-prds: [PRD-0002]

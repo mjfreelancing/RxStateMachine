@@ -1,7 +1,7 @@
 ---
 id: ADR-0002
 title: A machine is configured on itself and its configuration closes at the first trigger
-status: proposed
+status: accepted
 date: 2026-12-17
 area: api
 related-prds: [PRD-0002]

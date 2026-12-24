@@ -1,7 +1,7 @@
 ---
 id: ADR-0003
 title: Transitions run in a fixed order around the commit, and a fault keeps the state reached
-status: proposed
+status: accepted
 date: 2026-12-17
 area: core
 related-prds: [PRD-0002]

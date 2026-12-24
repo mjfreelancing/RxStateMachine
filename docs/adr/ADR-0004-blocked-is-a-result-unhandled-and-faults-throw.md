@@ -1,7 +1,7 @@
 ---
 id: ADR-0004
 title: A blocked trigger is a result; an unhandled trigger and a fault throw
-status: proposed
+status: accepted
 date: 2026-12-17
 area: core
 related-prds: [PRD-0002]
