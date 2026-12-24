@@ -143,7 +143,7 @@ sequenceDiagram
     Caller->>Machine: Fire(trigger)
     Machine->>Source: evaluate guards, in registration order
     Source-->>Machine: none passes, and there is no fallback
-    Note over Machine: no action runs; State is unchanged
+    Note over Machine: no action runs, and State is unchanged
     Machine-->>Caller: Transition (Blocked, FailedGuards)
 ```
 
@@ -209,7 +209,7 @@ sequenceDiagram
     Note over Machine: commit: State = destination
     Machine->>Destination: entry actions
     Destination--xMachine: an entry action throws
-    Note over Machine: State stays the destination; later entry actions are skipped
+    Note over Machine: State stays the destination, and later entry actions are skipped
     Machine--xCaller: the exception, unchanged
 ```
 
@@ -252,7 +252,7 @@ sequenceDiagram
     Caller->>Machine: Fire(trigger)
     Machine->>State: evaluate guards
     Machine->>Machine: the internal transition's action, if any
-    Note over Machine: no exit, entry or commit; State is unchanged
+    Note over Machine: no exit, entry or commit, and State is unchanged
     Machine-->>Caller: Transition (Internal)
 ```
 
