@@ -1,6 +1,6 @@
 # Observable Surface and Trigger Input PRD
 
-**Status:** Planning
+**Status:** Planned
 **Priority:** High
 **Last Updated:** 2026-12-30
 <!-- **Amended:** <yyyy-mm-dd> — <count> amendments, see [Amendments](#amendments). Uncomment only once the document is Complete and a later change has overtaken it. -->
