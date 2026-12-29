@@ -93,18 +93,20 @@ _Generated from the ADR front matter by `.github/scripts/docs-check/docs-check.p
 
 ### Core
 
-| ADR                                                                        | Title                                                                                   | Status   |
-| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | -------- |
-| [ADR-0003](ADR-0003-transitions-run-in-a-fixed-order-around-the-commit.md) | Transitions run in a fixed order around the commit, and a fault keeps the state reached | accepted |
-| [ADR-0004](ADR-0004-blocked-is-a-result-unhandled-and-faults-throw.md)     | A blocked trigger is a result; an unhandled trigger and a fault throw                   | accepted |
-| [ADR-0005](ADR-0005-triggers-run-to-completion.md)                         | Triggers run to completion, one at a time                                               | accepted |
+| ADR                                                                               | Title                                                                                              | Status   |
+| --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | -------- |
+| [ADR-0003](ADR-0003-transitions-run-in-a-fixed-order-around-the-commit.md)        | Transitions run in a fixed order around the commit, and a fault keeps the state reached            | accepted |
+| [ADR-0004](ADR-0004-blocked-is-a-result-unhandled-and-faults-throw.md)            | A blocked trigger is a result; an unhandled trigger and a fault throw                              | accepted |
+| [ADR-0005](ADR-0005-triggers-run-to-completion.md)                                | Triggers run to completion, one at a time                                                          | accepted |
+| [ADR-0007](ADR-0007-notifications-are-delivered-synchronously-at-fixed-points.md) | Notifications are delivered synchronously at fixed points, and a subscriber's exception propagates | proposed |
 
 ### API
 
-| ADR                                                              | Title                                                                               | Status   |
-| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------- | -------- |
-| [ADR-0002](ADR-0002-a-machine-is-configured-on-itself.md)        | A machine is configured on itself and its configuration closes at the first trigger | accepted |
-| [ADR-0006](ADR-0006-a-triggers-payload-type-is-declared-once.md) | A trigger's payload type is declared once                                           | accepted |
+| ADR                                                                                    | Title                                                                                                           | Status   |
+| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | -------- |
+| [ADR-0002](ADR-0002-a-machine-is-configured-on-itself.md)                              | A machine is configured on itself and its configuration closes at the first trigger                             | accepted |
+| [ADR-0006](ADR-0006-a-triggers-payload-type-is-declared-once.md)                       | A trigger's payload type is declared once                                                                       | accepted |
+| [ADR-0008](ADR-0008-observable-trigger-input-is-a-subscription-made-by-the-machine.md) | Observable trigger input is a subscription made by the machine, and its failures never reach the caller of Fire | proposed |
 
 ### Build
 
@@ -113,6 +115,11 @@ _Generated from the ADR front matter by `.github/scripts/docs-check/docs-check.p
 | [ADR-0001](ADR-0001-the-library-targets-net10-and-above.md) | The library targets net10.0 and above | accepted |
 
 ## By status
+
+### Proposed (2)
+
+- [ADR-0007](ADR-0007-notifications-are-delivered-synchronously-at-fixed-points.md) — Notifications are delivered synchronously at fixed points, and a subscriber's exception propagates
+- [ADR-0008](ADR-0008-observable-trigger-input-is-a-subscription-made-by-the-machine.md) — Observable trigger input is a subscription made by the machine, and its failures never reach the caller of Fire
 
 ### Accepted (6)
 
@@ -128,5 +135,6 @@ _Generated from the ADR front matter by `.github/scripts/docs-check/docs-check.p
 | PRD      | ADRs                                                                                                                                                                                                                                                                                                                                |
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | PRD-0002 | [ADR-0002](ADR-0002-a-machine-is-configured-on-itself.md), [ADR-0003](ADR-0003-transitions-run-in-a-fixed-order-around-the-commit.md), [ADR-0004](ADR-0004-blocked-is-a-result-unhandled-and-faults-throw.md), [ADR-0005](ADR-0005-triggers-run-to-completion.md), [ADR-0006](ADR-0006-a-triggers-payload-type-is-declared-once.md) |
+| PRD-0003 | [ADR-0007](ADR-0007-notifications-are-delivered-synchronously-at-fixed-points.md), [ADR-0008](ADR-0008-observable-trigger-input-is-a-subscription-made-by-the-machine.md)                                                                                                                                                           |
 
 <!-- END GENERATED INDEX -->

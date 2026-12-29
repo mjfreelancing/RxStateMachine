@@ -27,9 +27,10 @@ Status legend:
 | -- | ------- | ------ | -------- | ------------ | -------- | ------- |
 | PRD-0001 | Project foundations | Complete | High | 2026-12-11 | [PRD-0001](PRD-0001-project-foundations.md) | The library and test projects with no API yet, the build and coverage scripts, the CI workflow on Ubuntu and Windows, the `RxStateMachine` package setup, `CHANGELOG.md`, `SECURITY.md` and the `main` ruleset: every agreed gate checked by tools from the first change |
 | PRD-0002 | Core transitions | Complete | High | 2026-12-24 | [PRD-0002](PRD-0002-core-transitions.md) | The synchronous transition engine and the library's first public API: a `StateMachine<TState, TTrigger>` configured per state with fixed, guarded and dynamic permits, a fallback, internal and reentrant transitions, entry, exit and transition actions and typed payloads, driven by `Fire`, which returns a `Transition` and runs triggers fired from actions to completion; with benchmarks and an allocation history, three samples, an explanation page and readme examples checked against the samples |
+| PRD-0003 | Observable surface and trigger input | Planning | High | 2026-12-30 | [PRD-0003](PRD-0003-observable-surface.md) | The machine as a reactive producer and consumer: `States`, `Transitioned`, `TransitionCompleted` and `Errors` delivered synchronously at fixed points, `FireFrom` for plain and payload triggers, disposal that completes the streams, behaviour aligned with Stateless, Rx.NET and ReactiveUI; two samples, explanation pages on the observable surface and on error handling, and the readmes' Rx examples |
 
 ## Notes
 
 - Keep one row per feature; detail belongs in the feature's own document and the Summary column carries one line.
-- Next free PRD number: PRD-0003. ADRs are numbered separately, from the highest number in `docs/adr/`.
-- Current date of this index update: 2026-12-24.
+- Next free PRD number: PRD-0004. ADRs are numbered separately, from the highest number in `docs/adr/`.
+- Current date of this index update: 2026-12-30.
