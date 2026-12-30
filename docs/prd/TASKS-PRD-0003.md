@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0003-observable-surface.md`
 - Status: In Progress
 - Started: 2026-12-30
-- Progress: 23/59
+- Progress: 27/59
 
 ## Settled for delivery
 
@@ -174,14 +174,27 @@ namespace, one per file. Test classes named below are nested in `StateMachineFix
 - Requirements: G1.
 - Touches: `benchmarks/RxStateMachine.Benchmarks/`, `docs/allocation-history.md`.
 - Validation: `dotnet run -c Release --project benchmarks/RxStateMachine.Benchmarks --framework <each target> -- --filter *`
-- Progress: 0/4 complete
+- Progress: 4/4 complete
 - Notes: no tests; the benchmarks are infrastructure. If engine code changes after this stage, the entry is
   re-run before close-out.
 
-- [ ] 6.1 **Benchmarks** — a transition with one subscriber to `States`, and one with a subscriber to each of `States`, `Transitioned` and `TransitionCompleted`, reporting allocated bytes
-- [ ] 6.2 **Compare** — run on both targets, and report the existing benchmarks against the baseline from 1.1
-- [ ] 6.3 **History** — a new entry at the top of `docs/allocation-history.md`
-- [ ] 6.4 Run `pwsh ./build.ps1` and format the changed files
+  Mean times, 2026-12-30, on the machine of the 1.1 baseline. Timings from different runs are not comparable, so
+  the engine from before this PRD was timed again, back to back with the new one:
+
+  | Benchmark                            | .NET 10.0 before | .NET 10.0 after | .NET 11.0 before | .NET 11.0 after |
+  | ------------------------------------ | ---------------: | --------------: | ---------------: | --------------: |
+  | SimpleTransition                     |         35.80 ns |        46.23 ns |         36.40 ns |        46.15 ns |
+  | GuardedTransition                    |         39.06 ns |        49.18 ns |         37.13 ns |        49.07 ns |
+  | TransitionWithPayload                |         33.31 ns |        38.76 ns |         32.14 ns |        38.02 ns |
+  | TransitionWithStatesSubscriber       |                — |        46.37 ns |                — |        45.94 ns |
+  | TransitionWithSubscriberToEachStream |                — |        51.37 ns |                — |        51.54 ns |
+
+  Allocated bytes did not change.
+
+- [x] 6.1 **Benchmarks** — a transition with one subscriber to `States`, and one with a subscriber to each of `States`, `Transitioned` and `TransitionCompleted`, reporting allocated bytes
+- [x] 6.2 **Compare** — run on both targets, and report the existing benchmarks against the baseline from 1.1
+- [x] 6.3 **History** — a new entry at the top of `docs/allocation-history.md`
+- [x] 6.4 Run `pwsh ./build.ps1` and format the changed files
 
 ## Stage 7 — Samples: the basics
 
