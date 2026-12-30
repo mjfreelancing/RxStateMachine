@@ -30,4 +30,5 @@ dotnet run --project samples/OrderLifecycle
 ## Read more
 
 - [How transitions work](../../docs/explanation/transitions.md)
+- [How failures surface](../../docs/explanation/error-handling.md#calling-fire), for blocked triggers and other outcomes
 - [All samples](../README.md)

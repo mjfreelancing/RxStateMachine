@@ -28,6 +28,7 @@ dotnet run --project samples/AuditLog
 
 ## Read more
 
-- [How transitions work](../../docs/explanation/transitions.md)
+- [Disposal](../../docs/explanation/observable-surface.md#disposal)
+- [How failures surface](../../docs/explanation/error-handling.md#a-subscriber-that-throws-while-completing), for a subscriber that throws while completing
 - [OrderProgress](../OrderProgress/README.md), for a first example of the streams
 - [All samples](../README.md)

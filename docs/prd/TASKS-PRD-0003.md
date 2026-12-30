@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0003-observable-surface.md`
 - Status: In Progress
 - Started: 2026-12-30
-- Progress: 39/60
+- Progress: 44/60
 
 ## Settled for delivery
 
@@ -248,13 +248,16 @@ namespace, one per file. Test classes named below are nested in `StateMachineFix
   `docs/explanation/faq.md` (new), `docs/explanation/transitions.md`, `docs/README.md`, `README.md` and the sample readmes (links),
   `docs/standards/documentation.md`.
 - Validation: `pwsh ./.github/scripts/docs-check/docs-check.ps1`
-- Progress: 0/5 complete
+- Progress: 5/5 complete
+- Notes: each statement about Stateless and Rx.NET was checked against its source on GitHub, and each about ReactiveUI
+  against its documentation; all were confirmed. The behaviour described for this library, and for Rx's subjects, was
+  also run in a scratch program, and every C# example in the three pages was compiled against the library.
 
-- [ ] 9.1 **Observable surface** — when each stream is notified, the thread, what a subscriber may do, inputs with a shared `Synchronize` lock, `Merge` and `ObserveOn`, disposal, the comparison with Rx's subjects; Mermaid sequence diagrams of a transition with its notifications and of an input with its failure paths
-- [ ] 9.2 **Error handling** — every way a failure surfaces, each with a short example, including a handler that throws on completion after `Buffer` or `ToList`, with Mermaid diagrams where they help
-- [ ] 9.3 **FAQ and known differences** — every entry H6 lists, each short and linking to the page that explains it, and to a sample where one shows it; check each statement about Stateless, Rx.NET and ReactiveUI against its documentation or source, and report any that cannot be confirmed
-- [ ] 9.4 **Links** — `transitions.md` links to the new pages rather than repeating them, and what it says about failures and threading still holds; `docs/README.md` and the root README link all three; each sample's readme links to the page that explains what it shows; rule 1 of [documentation.md](../standards/documentation.md) gains a row giving a common question, or a known difference from another library, its home in `docs/explanation/faq.md`
-- [ ] 9.5 Run `docs-check`
+- [x] 9.1 **Observable surface** — when each stream is notified, the thread, what a subscriber may do, inputs with a shared `Synchronize` lock, `Merge` and `ObserveOn`, disposal, the comparison with Rx's subjects; Mermaid sequence diagrams of a transition with its notifications and of an input with its failure paths
+- [x] 9.2 **Error handling** — every way a failure surfaces, each with a short example, including a handler that throws on completion after `Buffer` or `ToList`, with Mermaid diagrams where they help
+- [x] 9.3 **FAQ and known differences** — every entry H6 lists, each short and linking to the page that explains it, and to a sample where one shows it; check each statement about Stateless, Rx.NET and ReactiveUI against its documentation or source, and report any that cannot be confirmed
+- [x] 9.4 **Links** — `transitions.md` links to the new pages rather than repeating them, and what it says about failures and threading still holds; `docs/README.md` and the root README link all three; each sample's readme links to the page that explains what it shows; rule 1 of [documentation.md](../standards/documentation.md) gains a row giving a common question, or a known difference from another library, its home in `docs/explanation/faq.md`
+- [x] 9.5 Run `docs-check`
 
 ## Stage 10 — Readmes and API documentation
 

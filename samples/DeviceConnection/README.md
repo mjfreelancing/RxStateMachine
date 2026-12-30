@@ -30,6 +30,7 @@ dotnet run --project samples/DeviceConnection
 
 ## Read more
 
-- [How transitions work](../../docs/explanation/transitions.md)
+- [Triggers from observables](../../docs/explanation/observable-surface.md#triggers-from-observables)
+- [How failures surface](../../docs/explanation/error-handling.md#triggers-from-observables), for what `Errors` reports
 - [StreamComparison](../StreamComparison/README.md), for what each stream reports
 - [All samples](../README.md)

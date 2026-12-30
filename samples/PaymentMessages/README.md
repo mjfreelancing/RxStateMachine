@@ -28,6 +28,6 @@ dotnet run --project samples/PaymentMessages
 
 ## Read more
 
-- [How transitions work](../../docs/explanation/transitions.md)
+- [How failures surface](../../docs/explanation/error-handling.md#triggers-from-observables), for triggers that fail and sources that fail
 - [DeviceConnection](../DeviceConnection/README.md), for a first example of `FireFrom` and `Errors`
 - [All samples](../README.md)

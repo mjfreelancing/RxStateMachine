@@ -3,7 +3,8 @@
 This page explains what a state machine is, and then exactly what RxStateMachine does when a trigger is
 fired: what runs, in what order, what you get back, and where the machine is left when your code
 throws. The API reference is the XML documentation on each type; the
-[samples](../../samples/README.md) show the same ideas as programs you can run.
+[samples](../../samples/README.md) show the same ideas as programs you can run. Watching a machine, and driving it
+from an observable, are explained in [How the observable surface works](observable-surface.md).
 
 ## A short primer
 
@@ -22,9 +23,10 @@ it is never "paid" and "draft" at once, and it cannot be shipped before it is pa
 - A **guard** is a condition on a registration: it applies only when the guard returns `true`. A guard
   can carry a description, which is what a blocked result reports when it fails. A **fallback**
   (`PermitOtherwise`) applies when none of a trigger's guards passes.
-- An **action** is code that runs as the machine moves: **exit** actions when it leaves a state,
-  a **transition action** on the way, **entry** actions when it arrives, and entry actions that run
-  only for one trigger (`OnEntryFrom`).
+- An **action** is code that runs as the machine moves. **Exit** actions (`OnExit`) run whenever it leaves a
+  state, and a **transition action** runs on the way. There are two kinds of **entry** action: `OnEntry` runs
+  every time a state is entered, whichever trigger caused it, and `OnEntryFrom` runs only when the state is
+  entered by the trigger it names.
 - A **payload** is one typed value a trigger carries, such as the payment that came with `Pay`. Its
   type is declared once with `SetTriggerPayload<TPayload>(trigger)`.
 
@@ -49,7 +51,7 @@ called), the destination, the trigger, the payload and the **kind**:
 | `Reentered`    | The machine left its state and entered it again: exit, then entry actions ran     | the source       |
 | `Internal`     | The trigger was handled without leaving the state: no exit or entry action ran    | the source       |
 | `Blocked`      | The trigger has registrations here, but no guard passed and there is no fallback  | the source       |
-| `Queued`       | Fired from inside an action, the trigger runs once the current firing ends        | the source       |
+| `Queued`       | Fired from inside an action or a subscriber, it runs once the current firing ends | the source       |
 
 For `Blocked`, `FailedGuards` lists every guard that failed, in the order they were evaluated, each by its
 description. A guard registered without one is described by its own source text, so
@@ -57,7 +59,8 @@ description. A guard registered without one is described by its own source text,
 
 ## Outcomes and failures
 
-RxStateMachine separates what your program should expect from what is a mistake:
+RxStateMachine separates what your program should expect from what is a mistake.
+[How failures surface](error-handling.md) covers every case, with examples:
 
 - **A blocked trigger is an outcome.** It is returned, not thrown: nothing runs, the state is unchanged,
   and the result says which guards failed so you can tell the user why.
@@ -99,15 +102,32 @@ When a trigger is fired, the machine:
    fallback applies; with no fallback, the trigger is blocked and `Fire` returns.
 2. **Selects the destination**, when the registration that applied is dynamic: its function is called
    once, so every action below sees the same destination.
-3. Runs the **source's exit actions**.
+3. Runs the **source's exit actions** (`OnExit`).
 4. Runs the **transition action**, if the registration has one.
-5. **Commits**: `State` becomes the destination.
-6. Runs the **destination's entry actions**.
-7. Runs the destination's **entry actions for this trigger** (`OnEntryFrom`).
+5. **Commits**: `State` becomes the destination, and subscribers to `Transitioned` and then `States` are notified.
+6. Runs the **destination's entry actions** (`OnEntry`), which run whichever trigger was fired.
+7. Runs the destination's **entry actions for this trigger** (`OnEntryFrom`). Those registered for other triggers
+   are skipped. Subscribers to `TransitionCompleted` are then notified.
+
+Steps 6 and 7 are not two entries. The destination is entered once, at the commit, and both steps run code for
+that one entry. For example, an order can be paid for or have its payment waived:
+
+```csharp
+order.Configure(OrderState.Paid)
+    .OnEntry(() => Console.WriteLine("The order is paid."))
+    .OnEntryFrom(OrderTrigger.Pay, () => Console.WriteLine("Send a receipt."))
+    .OnEntryFrom(OrderTrigger.WaivePayment, () => Console.WriteLine("Tell accounts."));
+```
+
+| Entered by     | What runs, in order                       |
+| -------------- | ----------------------------------------- |
+| `Pay`          | "The order is paid.", "Send a receipt."   |
+| `WaivePayment` | "The order is paid.", "Tell accounts."    |
 
 Several actions of one kind run in the order they were registered. Every action that takes a
 `Transition` receives the same instance `Fire` returns. Creating a machine runs no entry action: the
-initial state is simply where the machine starts.
+initial state is simply where the machine starts. The diagrams on this page leave out the subscribers;
+[When subscribers are notified](observable-surface.md#when-subscribers-are-notified) shows them.
 
 ### A permitted transition
 
@@ -121,11 +141,11 @@ sequenceDiagram
     Caller->>Machine: Fire(trigger)
     Machine->>Source: evaluate guards, in registration order
     Source-->>Machine: the first that passes applies
-    Machine->>Source: exit actions
+    Machine->>Source: run its OnExit actions
     Machine->>Machine: transition action
     Note over Machine: commit: State = destination
-    Machine->>Destination: entry actions
-    Machine->>Destination: entry actions for this trigger
+    Machine->>Destination: run its OnEntry actions
+    Machine->>Destination: run its OnEntryFrom actions for this trigger
     Machine-->>Caller: Transition (Transitioned)
 ```
 
@@ -160,10 +180,10 @@ sequenceDiagram
     Caller->>Machine: Fire(trigger)
     Machine->>Source: evaluate guards, in registration order
     Source-->>Machine: none passes, so the fallback applies
-    Machine->>Source: exit actions
+    Machine->>Source: run its OnExit actions
     Machine->>Machine: the fallback's transition action
     Note over Machine: commit: State = fallback destination
-    Machine->>Fallback: entry actions, then entry actions for this trigger
+    Machine->>Fallback: run its OnEntry actions, then its OnEntryFrom actions for this trigger
     Machine-->>Caller: Transition (Transitioned)
 ```
 
@@ -178,8 +198,8 @@ fault happened:
 
 - **Before the commit** (a guard, a dynamic-destination function, an exit action or the transition
   action): the state is unchanged, still the source.
-- **After the commit** (an entry action): the machine stays in the destination, because it has already
-  arrived.
+- **After the commit** (an entry action, or a [subscriber](error-handling.md#subscribers-that-throw)): the machine
+  stays in the destination, because it has already arrived.
 
 ```mermaid
 sequenceDiagram
@@ -189,7 +209,7 @@ sequenceDiagram
     participant Source as Source state
     Caller->>Machine: Fire(trigger)
     Machine->>Source: evaluate guards
-    Machine->>Source: exit actions
+    Machine->>Source: run its OnExit actions
     Source--xMachine: an exit action throws
     Note over Machine: no commit: State is still the source
     Machine--xCaller: the exception, unchanged
@@ -204,10 +224,10 @@ sequenceDiagram
     participant Destination as Destination state
     Caller->>Machine: Fire(trigger)
     Machine->>Source: evaluate guards
-    Machine->>Source: exit actions
+    Machine->>Source: run its OnExit actions
     Machine->>Machine: transition action
     Note over Machine: commit: State = destination
-    Machine->>Destination: entry actions
+    Machine->>Destination: run its OnEntry actions
     Destination--xMachine: an entry action throws
     Note over Machine: State stays the destination, and later entry actions are skipped
     Machine--xCaller: the exception, unchanged
@@ -215,8 +235,8 @@ sequenceDiagram
 
 ## Reentry
 
-A reentry leaves a state and enters it again. Its exit actions run, then its entry actions, including the
-entry actions for the reentry trigger. Use it when arriving should happen again: restarting a timer,
+A reentry leaves a state and enters it again. Its exit actions run, then its `OnEntry` actions, then its
+`OnEntryFrom` actions for the reentry trigger. Use it when arriving should happen again: restarting a timer,
 refreshing a session, retrying an attempt.
 
 ```mermaid
@@ -227,10 +247,10 @@ sequenceDiagram
     participant State as The current state
     Caller->>Machine: Fire(trigger)
     Machine->>State: evaluate guards
-    Machine->>State: exit actions
+    Machine->>State: run its OnExit actions
     Machine->>Machine: transition action
     Note over Machine: commit: State is the same state
-    Machine->>State: entry actions, then entry actions for this trigger
+    Machine->>State: run its OnEntry actions, then its OnEntryFrom actions for this trigger
     Machine-->>Caller: Transition (Reentered)
 ```
 
@@ -275,10 +295,10 @@ sequenceDiagram
     Caller->>Machine: Fire(trigger)
     Machine->>Source: evaluate guards
     Machine->>Machine: call the destination function, once
-    Machine->>Source: exit actions
+    Machine->>Source: run its OnExit actions
     Machine->>Machine: transition action
     Note over Machine: commit: State = chosen destination
-    Machine->>Destination: entry actions, then entry actions for this trigger
+    Machine->>Destination: run its OnEntry actions, then its OnEntryFrom actions for this trigger
     Machine-->>Caller: Transition (Transitioned, or Reentered when it chose the source)
 ```
 
@@ -286,7 +306,7 @@ sequenceDiagram
 
 Actions often need to fire another trigger: an entry action that starts a handshake and reports how it
 went, for example. RxStateMachine **runs each trigger to completion** before the next starts, so a
-trigger fired from inside an action is not run at once:
+trigger fired from inside an action, or from a subscriber, is not run at once:
 
 - The inner `Fire` checks its arguments, queues the trigger and returns at once with the kind `Queued`.
   Its destination is the current state, because nothing has happened yet.
@@ -305,19 +325,20 @@ sequenceDiagram
     participant Connected as Connected state
     Caller->>Machine: Fire(Connect)
     Note over Machine: commit: State = Connecting
-    Machine->>Connecting: entry actions
+    Machine->>Connecting: run its OnEntry actions
     Connecting->>Machine: Fire(HandshakeSucceeded)
     Machine-->>Connecting: Transition (Queued)
     Note over Machine: Connect's firing finishes, then the queue runs
-    Machine->>Connecting: exit actions
+    Machine->>Connecting: run its OnExit actions
     Note over Machine: commit: State = Connected
-    Machine->>Connected: entry actions
+    Machine->>Connected: run its OnEntry actions
     Machine-->>Caller: Transition for Connect (Transitioned)
 ```
 
 When a queued trigger fails, because it is unhandled or a fault, its exception propagates out of the
 outermost `Fire`, with the state settled as described in [The state after a fault](#the-state-after-a-fault),
-and any triggers still queued behind it are discarded.
+and any triggers still queued behind it are discarded. A trigger that came from an observable may be reported on
+`Errors` instead ([Triggers from observables](error-handling.md#triggers-from-observables)).
 
 Two places cannot fire a trigger: a guard and a dynamic-destination function. They decide what a firing
 does, so firing from one throws `InvalidOperationException`.
@@ -326,7 +347,9 @@ does, so firing from one throws `InvalidOperationException`.
 
 A machine is not thread-safe; the caller serialises access to it. Calls from different threads that do
 not overlap are allowed. A `Fire` from another thread while a firing is in progress is detected and
-throws `InvalidOperationException`, rather than corrupting the machine.
+throws `InvalidOperationException`, rather than corrupting the machine. Subscribing and unsubscribing are
+safe from any thread. [Sources that emit on several threads](observable-surface.md#sources-that-emit-on-several-threads)
+shows how to make threads take turns.
 
 ## Where the rules are decided
 
@@ -342,3 +365,5 @@ The reasoning behind each rule on this page is recorded in the decision records:
   calls are rejected.
 - [ADR-0006](../adr/ADR-0006-a-triggers-payload-type-is-declared-once.md): a trigger's payload type is
   declared once.
+- [ADR-0007](../adr/ADR-0007-notifications-are-delivered-synchronously-at-fixed-points.md): when subscribers are
+  notified.

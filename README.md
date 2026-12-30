@@ -157,7 +157,10 @@ The order is Shipped.
 ```
 
 [How transitions work](docs/explanation/transitions.md) explains what runs when a trigger is fired, in
-what order, and where the machine is left when your code throws. The [samples](samples/README.md) are
+what order, and where the machine is left when your code throws.
+[How the observable surface works](docs/explanation/observable-surface.md) covers the streams and triggers from
+observables, [How failures surface](docs/explanation/error-handling.md) every way something can go wrong, and the
+[FAQ](docs/explanation/faq.md) what may surprise you if you know another library. The [samples](samples/README.md) are
 complete programs, each with comments for a reader new to state machines; run one with
 `dotnet run --project samples/OrderLifecycle`.
 

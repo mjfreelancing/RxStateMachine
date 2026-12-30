@@ -28,5 +28,5 @@ dotnet run --project samples/OrderProgress
 
 ## Read more
 
-- [How transitions work](../../docs/explanation/transitions.md)
+- [How the observable surface works](../../docs/explanation/observable-surface.md)
 - [All samples](../README.md)

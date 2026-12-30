@@ -29,7 +29,7 @@ dotnet run --project samples/StreamComparison
 
 ## Read more
 
-- [How transitions work](../../docs/explanation/transitions.md)
+- [How the observable surface works](../../docs/explanation/observable-surface.md#the-four-streams), for what each stream carries
 - [OrderProgress](../OrderProgress/README.md), for a first example of the streams
 - [DeviceConnection](../DeviceConnection/README.md), for an example of `Errors`
 - [All samples](../README.md)

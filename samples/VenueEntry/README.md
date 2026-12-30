@@ -28,6 +28,6 @@ dotnet run --project samples/VenueEntry
 
 ## Read more
 
-- [How transitions work](../../docs/explanation/transitions.md)
+- [Sources that emit on several threads](../../docs/explanation/observable-surface.md#sources-that-emit-on-several-threads)
 - [DeviceConnection](../DeviceConnection/README.md), for a source on a single thread
 - [All samples](../README.md)

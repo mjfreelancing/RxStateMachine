@@ -28,6 +28,6 @@ dotnet run --project samples/SlowDisplay
 
 ## Read more
 
-- [How transitions work](../../docs/explanation/transitions.md)
+- [Slow subscribers](../../docs/explanation/observable-surface.md#slow-subscribers)
 - [OrderProgress](../OrderProgress/README.md), for a first example of the streams
 - [All samples](../README.md)
