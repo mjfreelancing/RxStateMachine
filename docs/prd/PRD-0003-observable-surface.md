@@ -116,7 +116,7 @@ recorded in the public API files and XML documentation.
 
 - **F1.** The machine implements `IDisposable`. Disposing it completes every stream (existing subscribers receive `OnCompleted` and no further state) and ends every input. A second `Dispose` does nothing.
 - **F2.** After disposal, `Fire`, `FireFrom`, `Configure`, `SetTriggerPayload` and reading `State` throw `ObjectDisposedException`, and so does subscribing to any stream, as a disposed Rx subject's `Subscribe` and `BehaviorSubject.Value` do.
-- **F3.** `Dispose` never throws. Called from inside a firing (an action or a subscriber), or from another thread while a firing is in progress, it takes effect when the current trigger finishes; triggers still queued are discarded. An exception thrown while a subscriber is completing is ignored, and the remaining subscribers still complete.
+- **F3.** `Dispose` never throws. Called from inside a firing (an action or a subscriber), or from another thread while a firing is in progress, it takes effect when the current trigger finishes; triggers still queued are discarded. An exception thrown while a subscriber is completing is ignored, and the remaining subscribers still complete. An exception a source throws while it is being unsubscribed is ignored too, and the remaining inputs still end.
 
 ### G. Benchmarks and allocation history
 

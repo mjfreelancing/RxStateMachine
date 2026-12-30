@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0003-observable-surface.md`
 - Status: In Progress
 - Started: 2026-12-30
-- Progress: 49/60
+- Progress: 55/60
 
 ## Settled for delivery
 
@@ -276,12 +276,12 @@ namespace, one per file. Test classes named below are nested in `StateMachineFix
 
 ## Completion
 
-- [ ] C.1 Cross-reference every PRD requirement and edge case and record where each is met
-- [ ] C.2 Full build of every target framework with warnings cleared in touched code
-- [ ] C.3 Full test suite on every target framework
-- [ ] C.4 Every agreed quality gate in `AGENTS.md`
-- [ ] C.5 Coverage of every new or changed line and branch
-- [ ] C.6 Decisions taken in delivery: ADR raised, or the reason none is needed
+- [x] C.1 Cross-reference every PRD requirement and edge case and record where each is met
+- [x] C.2 Full build of every target framework with warnings cleared in touched code
+- [x] C.3 Full test suite on every target framework
+- [x] C.4 Every agreed quality gate in `AGENTS.md`
+- [x] C.5 Coverage of every new or changed line and branch
+- [x] C.6 Decisions taken in delivery: ADR raised, or the reason none is needed
 - [ ] C.7 Manual test plan (A1, A2, B1, B2), run by the human
 - [ ] C.8 PRD bookkeeping: requirement table, verification evidence, `Complete`, index row
 - [ ] C.9 Flip ADR-0007 and ADR-0008 to `accepted`, add the dated clarification to ADR-0004, run `docs-check -Update`

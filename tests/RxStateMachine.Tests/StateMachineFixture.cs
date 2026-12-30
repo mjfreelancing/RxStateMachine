@@ -3573,6 +3573,32 @@ public class StateMachineFixture
         }
 
         [Fact]
+        public void Should_Report_A_Trigger_That_Arrives_From_Inside_A_Destination_Function()
+        {
+            var errors = new List<StateMachineError<LightState, LightTrigger>>();
+            using var buttons = new Subject<LightTrigger>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off).PermitDynamic(LightTrigger.SwitchOn, () =>
+            {
+                buttons.OnNext(LightTrigger.Flicker);
+                return LightState.On;
+            });
+
+            using var watching = machine.Errors.Subscribe(errors.Add);
+            using var input = machine.FireFrom(buttons);
+
+            var transition = machine.Fire(LightTrigger.SwitchOn);
+
+            transition.Kind.ShouldBe(TransitionKind.Transitioned);
+
+            var error = errors.ShouldHaveSingleItem();
+            error.Trigger.ShouldBe(LightTrigger.Flicker);
+            error.State.ShouldBe(LightState.Off);
+            error.Exception.ShouldBeOfType<InvalidOperationException>();
+        }
+
+        [Fact]
         public void Should_Keep_The_Input_Connected_After_A_Reported_Failure()
         {
             var machine = CreateSwitchableLight();
