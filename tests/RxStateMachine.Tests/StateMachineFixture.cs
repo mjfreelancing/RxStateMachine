@@ -285,11 +285,11 @@ public class StateMachineFixture
         public void Should_Describe_A_Guard_By_Its_Written_Description()
         {
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
-            machine.Configure(LightState.Off).PermitIf(LightTrigger.SwitchOn, LightState.On, () => false, "the light has power");
+            machine.Configure(LightState.Off).PermitIf(LightTrigger.SwitchOn, LightState.On, () => false, "the light must have power");
 
             var transition = machine.Fire(LightTrigger.SwitchOn);
 
-            transition.FailedGuards.ShouldBe(["the light has power"]);
+            transition.FailedGuards.ShouldBe(["the light must have power"]);
         }
 
         [Fact]
@@ -298,12 +298,12 @@ public class StateMachineFixture
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
 
             machine.Configure(LightState.Off)
-                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => false, "the light has power")
-                .PermitIf(LightTrigger.SwitchOn, LightState.Broken, () => false, "the bulb has failed");
+                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => false, "the light must have power")
+                .PermitIf(LightTrigger.SwitchOn, LightState.Broken, () => false, "the bulb must have failed");
 
             var transition = machine.Fire(LightTrigger.SwitchOn);
 
-            transition.FailedGuards.ShouldBe(["the light has power", "the bulb has failed"]);
+            transition.FailedGuards.ShouldBe(["the light must have power", "the bulb must have failed"]);
         }
 
         [Fact]
@@ -312,9 +312,9 @@ public class StateMachineFixture
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
 
             machine.Configure(LightState.Off)
-                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => false, "the light has power")
-                .PermitIf(LightTrigger.SwitchOn, LightState.Broken, () => true, "the bulb has failed")
-                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => true, "the switch works");
+                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => false, "the light must have power")
+                .PermitIf(LightTrigger.SwitchOn, LightState.Broken, () => true, "the bulb must have failed")
+                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => true, "the switch must work");
 
             var transition = machine.Fire(LightTrigger.SwitchOn);
 
@@ -327,8 +327,8 @@ public class StateMachineFixture
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
 
             machine.Configure(LightState.Off)
-                .PermitIf(LightTrigger.SwitchOn, LightState.Broken, () => false, "the bulb has failed")
-                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => true, "the light has power");
+                .PermitIf(LightTrigger.SwitchOn, LightState.Broken, () => false, "the bulb must have failed")
+                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => true, "the light must have power");
 
             var transition = machine.Fire(LightTrigger.SwitchOn);
 
@@ -357,7 +357,8 @@ public class StateMachineFixture
         {
             var failure = new InvalidOperationException("The power sensor is offline.");
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
-            machine.Configure(LightState.Off).PermitIf(LightTrigger.SwitchOn, LightState.On, () => throw failure, "the light has power");
+            machine.Configure(LightState.Off).PermitIf(LightTrigger.SwitchOn, LightState.On, () => throw failure,
+                "the light must have power");
 
             var fire = () => machine.Fire(LightTrigger.SwitchOn);
 
@@ -370,7 +371,7 @@ public class StateMachineFixture
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
 
             machine.Configure(LightState.Off)
-                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => throw new TimeoutException(), "the light has power");
+                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => throw new TimeoutException(), "the light must have power");
 
             Should.Throw<TimeoutException>(() => machine.Fire(LightTrigger.SwitchOn));
 
@@ -408,7 +409,7 @@ public class StateMachineFixture
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
 
             machine.Configure(LightState.Off)
-                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => false, "the light has power")
+                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => false, "the light must have power")
                 .PermitOtherwise(LightTrigger.SwitchOn, LightState.Broken);
 
             var transition = machine.Fire(LightTrigger.SwitchOn);
@@ -425,7 +426,7 @@ public class StateMachineFixture
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
 
             machine.Configure(LightState.Off)
-                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => true, "the light has power")
+                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => true, "the light must have power")
                 .PermitOtherwise(LightTrigger.SwitchOn, LightState.Broken);
 
             var transition = machine.Fire(LightTrigger.SwitchOn);
@@ -440,7 +441,7 @@ public class StateMachineFixture
 
             machine.Configure(LightState.Off)
                 .PermitOtherwise(LightTrigger.SwitchOn, LightState.Broken)
-                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => true, "the light has power");
+                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => true, "the light must have power");
 
             var transition = machine.Fire(LightTrigger.SwitchOn);
 
@@ -464,7 +465,7 @@ public class StateMachineFixture
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
 
             machine.Configure(LightState.Off)
-                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => throw new TimeoutException(), "the light has power")
+                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => throw new TimeoutException(), "the light must have power")
                 .PermitOtherwise(LightTrigger.SwitchOn, LightState.Broken);
 
             Should.Throw<TimeoutException>(() => machine.Fire(LightTrigger.SwitchOn));
@@ -556,7 +557,7 @@ public class StateMachineFixture
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
 
             machine.Configure(LightState.Off)
-                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => true, () => log.Add("switching on"), "the light has power");
+                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => true, () => log.Add("switching on"), "the light must have power");
 
             machine.Fire(LightTrigger.SwitchOn);
 
@@ -570,7 +571,7 @@ public class StateMachineFixture
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
 
             machine.Configure(LightState.Off)
-                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => false, "the light has power")
+                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => false, "the light must have power")
                 .PermitOtherwise(LightTrigger.SwitchOn, LightState.Broken, () => log.Add("breaking"));
 
             machine.Fire(LightTrigger.SwitchOn);
@@ -585,8 +586,8 @@ public class StateMachineFixture
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
 
             machine.Configure(LightState.Off)
-                .PermitIf(LightTrigger.SwitchOn, LightState.Broken, () => false, () => log.Add("breaking"), "the bulb has failed")
-                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => true, () => log.Add("switching on"), "the light has power");
+                .PermitIf(LightTrigger.SwitchOn, LightState.Broken, () => false, () => log.Add("breaking"), "the bulb must have failed")
+                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => true, () => log.Add("switching on"), "the light must have power");
 
             machine.Fire(LightTrigger.SwitchOn);
 
@@ -625,7 +626,7 @@ public class StateMachineFixture
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
 
             machine.Configure(LightState.Off)
-                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => true, received.Add, "the light has power");
+                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => true, received.Add, "the light must have power");
 
             var transition = machine.Fire(LightTrigger.SwitchOn);
 
@@ -707,7 +708,7 @@ public class StateMachineFixture
 
             machine.Configure(LightState.Off)
                 .OnExit(() => log.Add("exit Off"))
-                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => false, () => log.Add("switching on"), "the light has power");
+                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => false, () => log.Add("switching on"), "the light must have power");
 
             machine.Configure(LightState.On).OnEntry(() => log.Add("entry On"));
 
@@ -850,7 +851,7 @@ public class StateMachineFixture
         public void Should_Reenter_When_The_Guard_Passes()
         {
             var machine = new StateMachine<LightState, LightTrigger>(LightState.On);
-            machine.Configure(LightState.On).PermitReentryIf(LightTrigger.Reset, () => true, "the light can be reset");
+            machine.Configure(LightState.On).PermitReentryIf(LightTrigger.Reset, () => true, "a reset must be allowed");
 
             var transition = machine.Fire(LightTrigger.Reset);
 
@@ -865,12 +866,12 @@ public class StateMachineFixture
 
             machine.Configure(LightState.On)
                 .OnExit(() => log.Add("exit"))
-                .PermitReentryIf(LightTrigger.Reset, () => false, "the light can be reset");
+                .PermitReentryIf(LightTrigger.Reset, () => false, "a reset must be allowed");
 
             var transition = machine.Fire(LightTrigger.Reset);
 
             transition.Kind.ShouldBe(TransitionKind.Blocked);
-            transition.FailedGuards.ShouldBe(["the light can be reset"]);
+            transition.FailedGuards.ShouldBe(["a reset must be allowed"]);
             log.ShouldBeEmpty();
         }
 
@@ -880,8 +881,8 @@ public class StateMachineFixture
             var machine = new StateMachine<LightState, LightTrigger>(LightState.On);
 
             machine.Configure(LightState.On)
-                .PermitReentryIf(LightTrigger.Reset, () => true, "the light can be reset")
-                .PermitIf(LightTrigger.Reset, LightState.Off, () => true, "the light can be switched off");
+                .PermitReentryIf(LightTrigger.Reset, () => true, "a reset must be allowed")
+                .PermitIf(LightTrigger.Reset, LightState.Off, () => true, "switching off must be allowed");
 
             var transition = machine.Fire(LightTrigger.Reset);
 
@@ -894,8 +895,8 @@ public class StateMachineFixture
             var machine = new StateMachine<LightState, LightTrigger>(LightState.On);
 
             machine.Configure(LightState.On)
-                .PermitReentryIf(LightTrigger.Reset, () => false, "the light can be reset")
-                .PermitIf(LightTrigger.Reset, LightState.Off, () => true, "the light can be switched off");
+                .PermitReentryIf(LightTrigger.Reset, () => false, "a reset must be allowed")
+                .PermitIf(LightTrigger.Reset, LightState.Off, () => true, "switching off must be allowed");
 
             var transition = machine.Fire(LightTrigger.Reset);
 
@@ -976,7 +977,7 @@ public class StateMachineFixture
             var machine = new StateMachine<LightState, LightTrigger>(LightState.On);
 
             machine.Configure(LightState.On)
-                .InternalTransitionIf(LightTrigger.Flicker, () => true, () => log.Add("flicker"), "the bulb is loose");
+                .InternalTransitionIf(LightTrigger.Flicker, () => true, () => log.Add("flicker"), "the bulb must be loose");
 
             var transition = machine.Fire(LightTrigger.Flicker);
 
@@ -989,7 +990,7 @@ public class StateMachineFixture
         {
             var received = new List<Transition<LightState, LightTrigger>>();
             var machine = new StateMachine<LightState, LightTrigger>(LightState.On);
-            machine.Configure(LightState.On).InternalTransitionIf(LightTrigger.Flicker, () => true, received.Add, "the bulb is loose");
+            machine.Configure(LightState.On).InternalTransitionIf(LightTrigger.Flicker, () => true, received.Add, "the bulb must be loose");
 
             var transition = machine.Fire(LightTrigger.Flicker);
 
@@ -1000,7 +1001,7 @@ public class StateMachineFixture
         public void Should_Accept_The_Trigger_When_A_Guarded_Registration_Without_An_Action_Passes()
         {
             var machine = new StateMachine<LightState, LightTrigger>(LightState.On);
-            machine.Configure(LightState.On).InternalTransitionIf(LightTrigger.Flicker, () => true, "the bulb is loose");
+            machine.Configure(LightState.On).InternalTransitionIf(LightTrigger.Flicker, () => true, "the bulb must be loose");
 
             var transition = machine.Fire(LightTrigger.Flicker);
 
@@ -1014,12 +1015,12 @@ public class StateMachineFixture
             var machine = new StateMachine<LightState, LightTrigger>(LightState.On);
 
             machine.Configure(LightState.On)
-                .InternalTransitionIf(LightTrigger.Flicker, () => false, () => log.Add("flicker"), "the bulb is loose");
+                .InternalTransitionIf(LightTrigger.Flicker, () => false, () => log.Add("flicker"), "the bulb must be loose");
 
             var transition = machine.Fire(LightTrigger.Flicker);
 
             transition.Kind.ShouldBe(TransitionKind.Blocked);
-            transition.FailedGuards.ShouldBe(["the bulb is loose"]);
+            transition.FailedGuards.ShouldBe(["the bulb must be loose"]);
             log.ShouldBeEmpty();
         }
 
@@ -1157,7 +1158,8 @@ public class StateMachineFixture
         public void Should_Move_When_The_Guard_Passes()
         {
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
-            machine.Configure(LightState.Off).PermitDynamicIf(LightTrigger.Toggle, () => LightState.On, () => true, "the light has power");
+            machine.Configure(LightState.Off).PermitDynamicIf(LightTrigger.Toggle, () => LightState.On, () => true,
+                "the light must have power");
 
             var transition = machine.Fire(LightTrigger.Toggle);
 
@@ -1172,10 +1174,11 @@ public class StateMachineFixture
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
 
             machine.Configure(LightState.Off)
-                .PermitDynamicIf(LightTrigger.Toggle, () => LightState.On, () => true, () => log.Add("toggling"), "the light has power");
+                .PermitDynamicIf(LightTrigger.Toggle, () => LightState.On, () => true, () => log.Add("toggling"),
+                    "the light must have power");
 
             machine.Configure(LightState.On)
-                .PermitDynamicIf(LightTrigger.Toggle, () => LightState.Off, () => true, received.Add, "the light has power");
+                .PermitDynamicIf(LightTrigger.Toggle, () => LightState.Off, () => true, received.Add, "the light must have power");
 
             machine.Fire(LightTrigger.Toggle);
             var transition = machine.Fire(LightTrigger.Toggle);
@@ -1191,7 +1194,7 @@ public class StateMachineFixture
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
 
             machine.Configure(LightState.Off)
-                .PermitDynamicIf(LightTrigger.Toggle, () => SelectOn(calls), () => false, "the light has power");
+                .PermitDynamicIf(LightTrigger.Toggle, () => SelectOn(calls), () => false, "the light must have power");
 
             var transition = machine.Fire(LightTrigger.Toggle);
 
