@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0003-observable-surface.md`
 - Status: In Progress
 - Started: 2026-12-30
-- Progress: 27/59
+- Progress: 27/60
 
 ## Settled for delivery
 
@@ -277,7 +277,8 @@ namespace, one per file. Test classes named below are nested in `StateMachineFix
 - [ ] C.7 Manual test plan (A1, A2, B1, B2), run by the human
 - [ ] C.8 PRD bookkeeping: requirement table, verification evidence, `Complete`, index row
 - [ ] C.9 Flip ADR-0007 and ADR-0008 to `accepted`, add the dated clarification to ADR-0004, run `docs-check -Update`
-- [ ] C.10 Offer any remaining README update, then delete this file
+- [ ] C.10 Representative timings: run every benchmark on both targets on the final engine, add the section to the top of `docs/allocation-history.md` as rule 26 of [testing.md](../standards/testing.md) describes, and update that page's introduction and its row in [documentation.md](../standards/documentation.md) to mention it
+- [ ] C.11 Offer any remaining README update, including a link to the timings, then delete this file
 
 ## Deferred / follow-up
 

@@ -120,7 +120,7 @@ recorded in the public API files and XML documentation.
 
 ### G. Benchmarks and allocation history
 
-- **G1.** The benchmark project gains benchmarks for a transition observed by subscribers, reporting allocated bytes. No allocation or latency requirement applies. The end of delivery records an entry in `docs/allocation-history.md`, and the before/after comparison of `testing.md` rule 26 is made.
+- **G1.** The benchmark project gains benchmarks for a transition observed by subscribers, reporting allocated bytes. No allocation or latency requirement applies. The end of delivery records an entry in `docs/allocation-history.md`, and the before/after comparison of `testing.md` rule 26 is made. The same page gains one set of representative timings, measured on the final engine, with the hardware and runtime they came from and a note that readers should run the benchmarks themselves.
 
 ### H. Samples and documentation
 
@@ -186,7 +186,7 @@ name after each is the nested test class to be added.
 | D1–D5 | SM.Errors: each kind of input failure, nothing from `Fire`, the rethrow with no subscriber, a throwing `Errors` subscriber, queued triggers of mixed origin |
 | E1–E9 | SM.FireFrom: plain and payload sources, processing as `Fire`, dropped results, staying connected, source errors and completion, another thread, a fast source, disposing mid-firing, several sources |
 | F1–F3 | SM.Disposal: completion, a subscriber that throws while completing, idempotence, every member afterwards, disposing from an action, a subscriber and another thread |
-| G1 | The benchmark project, built by `build.ps1`; the allocation-history entry |
+| G1 | The benchmark project, built by `build.ps1`; the allocation-history entry and the representative timings |
 | H1 | The seven samples, run by the build's "Run the samples" step; `samples/README.md` |
 | H2 | Both readmes; the `docs-check` readme-example check; manual test A1 |
 | H3, H4 | The two pages and `docs/README.md`; manual test B1 |

@@ -314,6 +314,12 @@ dated section saying what changed that may affect the results, then a table of a
 benchmark with one column per runtime tested that day. It is kept for reference, never a baseline or a
 gate.
 
+The same page opens with one set of representative timings: the mean time of every benchmark, with the
+processor, operating system, SDK and date. It is replaced, never added to, whenever an entry is recorded,
+because timings from different runs are not comparable. It shows the order of magnitude only, is never a
+baseline or a gate, and tells readers to run the benchmarks themselves, because results depend on the
+hardware, the runtime and the load.
+
 ## Samples
 
 ### 27. Samples run as smoke checks, never as the only test
