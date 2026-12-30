@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0003-observable-surface.md`
 - Status: In Progress
 - Started: 2026-12-30
-- Progress: 44/60
+- Progress: 49/60
 
 ## Settled for delivery
 
@@ -265,13 +265,14 @@ namespace, one per file. Test classes named below are nested in `StateMachineFix
 - Requirements: H2, H5.
 - Touches: `README.md`, `src/RxStateMachine/README.md`, XML documentation in `src/RxStateMachine/`, `CHANGELOG.md`.
 - Validation: `pwsh ./build.ps1` (`docs-check` included).
-- Progress: 0/5 complete
+- Progress: 5/5 complete
+- Notes: both excerpts come from DeviceConnection, so that together they make one program a reader can run.
 
-- [ ] 10.1 **Readmes** — after the `Fire` example, a short subsection in each with the same two sample excerpts: a state subscription and observable trigger input
-- [ ] 10.2 **Status text** — both readmes stop describing the observable streams as still to come
-- [ ] 10.3 **XML documentation review** — every new member against H5: hot or cold, replay, completion, thread and exceptions; what `States` carries, and that the `Transitioned` stream includes reentries
-- [ ] 10.4 **Changelog** — read the `[Unreleased]` entries through as a whole
-- [ ] 10.5 Run `pwsh ./build.ps1` and format the changed files
+- [x] 10.1 **Readmes** — after the `Fire` example, a short subsection in each with the same two sample excerpts: a state subscription and observable trigger input
+- [x] 10.2 **Status text** — both readmes stop describing the observable streams as still to come
+- [x] 10.3 **XML documentation review** — every new member against H5: hot or cold, replay, completion, thread and exceptions; what `States` carries, and that the `Transitioned` stream includes reentries
+- [x] 10.4 **Changelog** — read the `[Unreleased]` entries through as a whole
+- [x] 10.5 Run `pwsh ./build.ps1` and format the changed files
 
 ## Completion
 

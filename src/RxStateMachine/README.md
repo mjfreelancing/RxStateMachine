@@ -8,9 +8,9 @@ can be fired directly or wired from any other observable.
 
 ## Status
 
-**In development.** This version provides core transitions: states, triggers, guards, entry, exit and
-transition actions, typed payloads, and triggers fired with `Fire`. The observable streams arrive in a
-later version. Follow the [repository](https://github.com/mjfreelancing/RxStateMachine) for progress.
+**In development.** This version provides core transitions (states, triggers, guards, entry, exit and
+transition actions, and typed payloads), streams of the state, transitions and errors, and triggers from
+observables. Follow the [repository](https://github.com/mjfreelancing/RxStateMachine) for progress.
 
 ## Install
 
@@ -106,8 +106,77 @@ Shipped after Ship.
 The order is Shipped.
 ```
 
+### Watching a machine, and driving it from an observable
+
+A machine's state is a stream you can subscribe to. This example, from the
+[DeviceConnection sample](https://github.com/mjfreelancing/RxStateMachine/blob/main/samples/DeviceConnection/Program.cs), prints each state a device is in:
+
+```csharp
+using System.Reactive.Linq;
+
+using RxStateMachine;
+
+using var device = new StateMachine<DeviceState, DeviceEvent>(DeviceState.Offline);
+
+device.Configure(DeviceState.Offline).Permit(DeviceEvent.Connected, DeviceState.Online);
+device.Configure(DeviceState.Online).Permit(DeviceEvent.Dropped, DeviceState.Offline);
+
+// A new subscriber receives the current state at once, and then every change.
+using var status = device.States.Subscribe(state => Console.WriteLine($"The device is {state}."));
+```
+
+Triggers can come from any observable. Here it is an array; it could as well be a message queue or a timer. A trigger
+that fails is reported on `Errors`, and the ones after it are still processed:
+
+```csharp
+var events = new[]
+{
+    DeviceEvent.Connected,
+    DeviceEvent.Dropped,
+    DeviceEvent.Dropped,
+    DeviceEvent.Connected
+}.ToObservable();
+
+// The second Dropped makes no sense while the device is Offline. Subscribe before connecting the events.
+using var failures = device.Errors.Subscribe(error =>
+    Console.WriteLine($"{error.Trigger} could not be processed while {error.State}."));
+
+// Every event is fired as a trigger, in order.
+using var input = device.FireFrom(events);
+```
+
+These are the types it uses:
+
+```csharp
+internal enum DeviceState
+{
+    Offline,
+    Online
+}
+
+internal enum DeviceEvent
+{
+    Connected,
+    Dropped
+}
+```
+
+It prints:
+
+```text
+The device is Offline.
+The device is Online.
+The device is Offline.
+Dropped could not be processed while Offline.
+The device is Online.
+```
+
 [How transitions work](https://github.com/mjfreelancing/RxStateMachine/blob/main/docs/explanation/transitions.md) explains what runs when a
-trigger is fired, in what order, and where the machine is left when your code throws. The
+trigger is fired, in what order, and where the machine is left when your code throws.
+[How the observable surface works](https://github.com/mjfreelancing/RxStateMachine/blob/main/docs/explanation/observable-surface.md) covers the
+streams and triggers from observables, [How failures surface](https://github.com/mjfreelancing/RxStateMachine/blob/main/docs/explanation/error-handling.md)
+every way something can go wrong, and the [FAQ](https://github.com/mjfreelancing/RxStateMachine/blob/main/docs/explanation/faq.md)
+what may surprise you if you know another library. The
 [samples](https://github.com/mjfreelancing/RxStateMachine/tree/main/samples) are complete programs, each with comments for a reader new to state
 machines.
 

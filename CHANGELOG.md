@@ -79,12 +79,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `StateMachine<TState, TTrigger>.Errors`, an observable of `StateMachineError<TState, TTrigger>`: the trigger,
   payload, state and exception of each failure of a trigger that came from a connected source. While it has a
   subscriber the source stays connected; while it has none, the exception is thrown back into the source. A
-  failure of `Fire` is thrown to its caller, as before.
+  failure of `Fire` is thrown to its caller.
 - `StateMachine<TState, TTrigger>` is `IDisposable`. Disposing it ends every input and completes every stream, and
   never throws; during a firing it takes effect when the current trigger finishes, and discards the triggers
   still queued. Firing, connecting a source, configuring, reading `State` and subscribing to a stream then
   throw `ObjectDisposedException`.
 - `Transition<TState, TTrigger>.IsReentry`, `true` exactly when the kind is `TransitionKind.Reentered`.
-- The package readme has a getting-started example, and links to a page explaining how transitions work.
+- The package readme has a getting-started example and an example of watching a machine and driving it from an
+  observable. It links to pages that explain transitions, the observable surface and failures, and to an FAQ.
 
 [Unreleased]: https://github.com/mjfreelancing/RxStateMachine/commits/main/

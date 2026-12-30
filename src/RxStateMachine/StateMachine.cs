@@ -143,9 +143,9 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
     /// <para>
     /// A trigger fails when the state does not handle it, when a guard, an action, a destination function or a
     /// subscriber throws, when another thread is firing, or when a call to <see cref="Fire(TTrigger)" /> would reject
-    /// its arguments. A trigger queued while a source's trigger is the outermost one is reported in the same way. A
-    /// blocked trigger is not a failure. A failure of a call to <see cref="Fire(TTrigger)" /> is thrown to its caller
-    /// and never appears here.
+    /// its arguments. When an action or a subscriber fires a trigger that fails, it is reported here too if a source's
+    /// trigger started it all. A blocked trigger is not a failure. A failure of a call to
+    /// <see cref="Fire(TTrigger)" /> is thrown to its caller and never appears here.
     /// </para>
     /// <para>
     /// The notification arrives on the thread the trigger failed on, after the triggers queued behind it are
@@ -366,9 +366,9 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
     /// </para>
     /// <para>
     /// Several sources can feed one machine, and each is disposed on its own. Disposing the result while one of its
-    /// triggers is being processed lets that trigger, and what it queued, finish. The machine does not serialise its
-    /// sources: a trigger that arrives while another thread is firing fails, as an overlapping call to
-    /// <see cref="Fire(TTrigger)" /> does.
+    /// triggers is being processed lets that trigger, and what it queued, finish. Disposing the machine ends every input.
+    /// The machine does not serialise its sources: a trigger that arrives while another thread is firing fails, as an
+    /// overlapping call to <see cref="Fire(TTrigger)" /> does.
     /// </para>
     /// <para>
     /// A trigger that fails is notified on <see cref="Errors" />, and the input stays connected. While

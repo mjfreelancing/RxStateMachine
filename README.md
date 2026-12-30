@@ -23,11 +23,12 @@ and later, built on System.Reactive (Rx.NET).
 </tr>
 </table>
 
-> **Status: in development.** Core transitions are available: states, triggers, guards, actions and
-> typed payloads, driven with `Fire` ([Getting started](#getting-started)). The observable streams and
-> the other capabilities below are still being worked out one feature at a time (see
-> [How the project is planned](#how-the-project-is-planned)), so where this README describes them it
-> describes intent, not a shipped API. This README is updated as each feature is agreed and delivered.
+> **Status: in development.** Core transitions (states, triggers, guards, actions and typed payloads) and
+> the observable surface (streams of the state, transitions and errors, and triggers from observables) are
+> available ([Getting started](#getting-started)). The other capabilities below are still being worked out
+> one feature at a time (see [How the project is planned](#how-the-project-is-planned)), so where this
+> README describes them it describes intent, not a shipped API. This README is updated as each feature is
+> agreed and delivered.
 
 ## What it is
 
@@ -156,6 +157,71 @@ Shipped after Ship.
 The order is Shipped.
 ```
 
+### Watching a machine, and driving it from an observable
+
+A machine's state is a stream you can subscribe to. This example, from the
+[DeviceConnection sample](samples/DeviceConnection/Program.cs), prints each state a device is in:
+
+```csharp
+using System.Reactive.Linq;
+
+using RxStateMachine;
+
+using var device = new StateMachine<DeviceState, DeviceEvent>(DeviceState.Offline);
+
+device.Configure(DeviceState.Offline).Permit(DeviceEvent.Connected, DeviceState.Online);
+device.Configure(DeviceState.Online).Permit(DeviceEvent.Dropped, DeviceState.Offline);
+
+// A new subscriber receives the current state at once, and then every change.
+using var status = device.States.Subscribe(state => Console.WriteLine($"The device is {state}."));
+```
+
+Triggers can come from any observable. Here it is an array; it could as well be a message queue or a timer. A trigger
+that fails is reported on `Errors`, and the ones after it are still processed:
+
+```csharp
+var events = new[]
+{
+    DeviceEvent.Connected,
+    DeviceEvent.Dropped,
+    DeviceEvent.Dropped,
+    DeviceEvent.Connected
+}.ToObservable();
+
+// The second Dropped makes no sense while the device is Offline. Subscribe before connecting the events.
+using var failures = device.Errors.Subscribe(error =>
+    Console.WriteLine($"{error.Trigger} could not be processed while {error.State}."));
+
+// Every event is fired as a trigger, in order.
+using var input = device.FireFrom(events);
+```
+
+These are the types it uses:
+
+```csharp
+internal enum DeviceState
+{
+    Offline,
+    Online
+}
+
+internal enum DeviceEvent
+{
+    Connected,
+    Dropped
+}
+```
+
+It prints:
+
+```text
+The device is Offline.
+The device is Online.
+The device is Offline.
+Dropped could not be processed while Offline.
+The device is Online.
+```
+
 [How transitions work](docs/explanation/transitions.md) explains what runs when a trigger is fired, in
 what order, and where the machine is left when your code throws.
 [How the observable surface works](docs/explanation/observable-surface.md) covers the streams and triggers from
@@ -179,8 +245,8 @@ becomes next, rather than specified up front.
 | [docs/standards/](docs/standards/README.md)             | Agreed coding and engineering conventions                                              |
 | [docs/README.md](docs/README.md)                        | Map of all the documentation                                                           |
 
-Project foundations (build, packaging, CI) and core transitions are in place. The capabilities still to
-come, in no committed order: the observable surface and trigger input, introspection, async and error
+Project foundations (build, packaging, CI), core transitions, and the observable surface and trigger input
+are in place. The capabilities still to come, in no committed order: introspection, async and error
 policies, timers and external state storage, hierarchical states, snapshot persistence, diagram export
 (Mermaid and D2), and an opt-in thread-safe queued mode.
 

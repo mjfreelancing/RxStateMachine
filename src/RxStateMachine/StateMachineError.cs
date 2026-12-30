@@ -2,8 +2,8 @@ namespace RxStateMachine;
 
 /// <summary>
 /// The failure of a trigger that has no caller to throw to, because it came from a source connected with
-/// <see cref="StateMachine{TState, TTrigger}.FireFrom(IObservable{TTrigger})" /> or was queued while such a trigger
-/// was processed.
+/// <see cref="StateMachine{TState, TTrigger}.FireFrom(IObservable{TTrigger})" />, or because an action or a
+/// subscriber fired it and a source's trigger started it all.
 /// </summary>
 /// <typeparam name="TState">The type of the machine's states.</typeparam>
 /// <typeparam name="TTrigger">The type of the machine's triggers.</typeparam>
