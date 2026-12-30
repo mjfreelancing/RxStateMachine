@@ -12,14 +12,14 @@ thrown back into the source when nobody is subscribed. Nothing is swallowed, wit
 ```mermaid
 flowchart TD
     Failure[A trigger fails] --> Origin{"Where did the trigger come from?"}
-    Origin -- "a call to Fire" --> Caller["The exception leaves the outermost Fire"]
     Origin -- "an observable" --> Watched{"Does Errors have a subscriber?"}
     Origin -- "an action or a subscriber fired it" --> First["Ask the same about the trigger that started it all"]
     First --> Origin
     Watched -- yes --> Errors["It is reported on Errors, and the source stays connected"]
     Watched -- no --> Queued{"Was a call to Fire already running?"}
     Queued -- no --> Source["The exception is thrown back into the source"]
-    Queued -- yes --> Caller
+    Queued -- yes --> Caller["The exception leaves the outermost Fire"]
+    Origin -- "a call to Fire" --> Caller
 ```
 
 | What went wrong | Where you see it |
