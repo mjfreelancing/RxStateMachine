@@ -65,6 +65,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Firing from a guard or a dynamic-destination function, or from another thread while a firing is in
   progress, throws `InvalidOperationException`. The machine is not thread-safe; calls from different threads
   that do not overlap are allowed.
+- `StateMachine<TState, TTrigger>.States`, an observable that gives a new subscriber the current state and then
+  each change, and `Transitioned` and `TransitionCompleted`, observables of the transitions that changed or
+  re-entered a state. Subscribers are notified on the firing thread before `Fire` returns: `Transitioned` and
+  then `States` when the state becomes the destination, and `TransitionCompleted` after the last entry action.
+- `Transition<TState, TTrigger>.IsReentry`, `true` exactly when the kind is `TransitionKind.Reentered`.
 - The package readme has a getting-started example, and links to a page explaining how transitions work.
 
 [Unreleased]: https://github.com/mjfreelancing/RxStateMachine/commits/main/

@@ -57,11 +57,15 @@ RxStateMachine.StateMachine<TState, TTrigger>.Fire<TPayload>(RxStateMachine.Trig
 RxStateMachine.StateMachine<TState, TTrigger>.SetTriggerPayload<TPayload>(TTrigger trigger) -> RxStateMachine.TriggerWithPayload<TTrigger, TPayload>!
 RxStateMachine.StateMachine<TState, TTrigger>.State.get -> TState
 RxStateMachine.StateMachine<TState, TTrigger>.StateMachine(TState initialState) -> void
+RxStateMachine.StateMachine<TState, TTrigger>.States.get -> System.IObservable<TState>!
+RxStateMachine.StateMachine<TState, TTrigger>.TransitionCompleted.get -> System.IObservable<RxStateMachine.Transition<TState, TTrigger>!>!
+RxStateMachine.StateMachine<TState, TTrigger>.Transitioned.get -> System.IObservable<RxStateMachine.Transition<TState, TTrigger>!>!
 RxStateMachine.Transition<TState, TTrigger>
 RxStateMachine.Transition<TState, TTrigger>.<Clone>$() -> RxStateMachine.Transition<TState, TTrigger>!
 RxStateMachine.Transition<TState, TTrigger>.Destination.get -> TState
 RxStateMachine.Transition<TState, TTrigger>.Equals(RxStateMachine.Transition<TState, TTrigger>? other) -> bool
 RxStateMachine.Transition<TState, TTrigger>.FailedGuards.get -> System.Collections.Generic.IReadOnlyList<string!>!
+RxStateMachine.Transition<TState, TTrigger>.IsReentry.get -> bool
 RxStateMachine.Transition<TState, TTrigger>.Kind.get -> RxStateMachine.TransitionKind
 RxStateMachine.Transition<TState, TTrigger>.Payload.get -> object?
 RxStateMachine.Transition<TState, TTrigger>.Source.get -> TState

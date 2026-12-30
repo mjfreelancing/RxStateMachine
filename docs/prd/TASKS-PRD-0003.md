@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0003-observable-surface.md`
 - Status: In Progress
 - Started: 2026-12-30
-- Progress: 0/59
+- Progress: 5/59
 
 ## Settled for delivery
 
@@ -66,15 +66,27 @@ namespace, one per file. Test classes named below are nested in `StateMachineFix
 - Touches: `src/RxStateMachine/` (`StateMachine.cs`, `Transition.cs`, new internal stream types);
   `tests/RxStateMachine.Tests/StateMachineFixture.cs`.
 - Validation: `dotnet test RxStateMachine.slnx --filter "FullyQualifiedName~StateMachineFixture"`
-- Progress: 0/5 complete
+- Progress: 5/5 complete
 - Notes: 1.1 comes first because the engine changes here, and the before/after comparison
   ([testing.md](../standards/testing.md) rule 26) needs the old engine on the same machine.
 
-- [ ] 1.1 **Baseline** — run the existing benchmarks on both targets before any engine change, and record the results in this stage's notes
-- [ ] 1.2 **Tests (red)** — `States`: current state on subscribing, then each change, silent on reentry, blocked, internal and queued results; `Transitioned` and `TransitionCompleted`: no replay, `Transitioned` and `Reentered` results only; `Notifications`: delivered on the firing thread before `Fire` returns, `Transitioned` then `States` between the transition action and the entry actions, completed after the last trigger-specific entry action, queued triggers in firing order, a slow subscriber leaves the order unchanged, action faults before and after the commit; `IsReentry` for every kind; standard Rx operators compose
-- [ ] 1.3 **Green** — the stream types, the three properties, `IsReentry`, and the notifications in the firing pipeline
-- [ ] 1.4 Public API file, XML documentation and `CHANGELOG.md` updated
-- [ ] 1.5 Run the targeted tests and format the changed files
+  Baseline (2026-12-30, before any engine change; AMD Ryzen 5 220, Windows 11, SDK 11.0.101, BenchmarkDotNet
+  0.16.0-preview.2):
+
+  | Benchmark             | .NET 10.0 mean | .NET 10.0 allocated | .NET 11.0 mean | .NET 11.0 allocated |
+  | --------------------- | -------------: | ------------------: | -------------: | ------------------: |
+  | SimpleTransition      |       36.85 ns |                48 B |       37.65 ns |                48 B |
+  | GuardedTransition     |       36.83 ns |                48 B |       37.71 ns |                48 B |
+  | TransitionWithPayload |       33.58 ns |                72 B |       32.34 ns |                72 B |
+
+  26 tests were added. 20 started red against streams that never emit; 6 started green against the same stubs
+  (`IsReentry` false for the four other kinds, and the two null-observer checks).
+
+- [x] 1.1 **Baseline** — run the existing benchmarks on both targets before any engine change, and record the results in this stage's notes
+- [x] 1.2 **Tests (red)** — `States`: current state on subscribing, then each change, silent on reentry, blocked, internal and queued results; `Transitioned` and `TransitionCompleted`: no replay, `Transitioned` and `Reentered` results only; `Notifications`: delivered on the firing thread before `Fire` returns, `Transitioned` then `States` between the transition action and the entry actions, completed after the last trigger-specific entry action, queued triggers in firing order, a slow subscriber leaves the order unchanged, action faults before and after the commit; `IsReentry` for every kind; standard Rx operators compose
+- [x] 1.3 **Green** — the stream types, the three properties, `IsReentry`, and the notifications in the firing pipeline
+- [x] 1.4 Public API file, XML documentation and `CHANGELOG.md` updated
+- [x] 1.5 Run the targeted tests and format the changed files
 
 ## Stage 2 — Subscribers that throw, fire, and come and go
 

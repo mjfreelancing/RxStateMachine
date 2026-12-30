@@ -1,3 +1,4 @@
+using System.Reactive.Linq;
 using Shouldly;
 
 namespace RxStateMachine.Tests;
@@ -2146,6 +2147,458 @@ public class StateMachineFixture
         }
     }
 
+    public class IsReentry : StateMachineFixture
+    {
+        [Fact]
+        public void Should_Be_True_When_The_Machine_Reentered_Its_State()
+        {
+            var machine = CreateLightWithEveryOutcome();
+
+            var transition = machine.Fire(LightTrigger.Reset);
+
+            transition.Kind.ShouldBe(TransitionKind.Reentered);
+            transition.IsReentry.ShouldBeTrue();
+        }
+
+        [Fact]
+        public void Should_Be_False_When_The_State_Changed()
+        {
+            var machine = CreateLightWithEveryOutcome();
+
+            var transition = machine.Fire(LightTrigger.SwitchOn);
+
+            transition.Kind.ShouldBe(TransitionKind.Transitioned);
+            transition.IsReentry.ShouldBeFalse();
+        }
+
+        [Fact]
+        public void Should_Be_False_For_An_Internal_Transition()
+        {
+            var machine = CreateLightWithEveryOutcome();
+
+            var transition = machine.Fire(LightTrigger.Flicker);
+
+            transition.Kind.ShouldBe(TransitionKind.Internal);
+            transition.IsReentry.ShouldBeFalse();
+        }
+
+        [Fact]
+        public void Should_Be_False_For_A_Blocked_Trigger()
+        {
+            var machine = CreateLightWithEveryOutcome();
+
+            var transition = machine.Fire(LightTrigger.Break);
+
+            transition.Kind.ShouldBe(TransitionKind.Blocked);
+            transition.IsReentry.ShouldBeFalse();
+        }
+
+        [Fact]
+        public void Should_Be_False_For_A_Queued_Trigger()
+        {
+            var queued = new List<Transition<LightState, LightTrigger>>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .InternalTransition(LightTrigger.Flicker, () => queued.Add(machine.Fire(LightTrigger.Reset)))
+                .PermitReentry(LightTrigger.Reset);
+
+            machine.Fire(LightTrigger.Flicker);
+
+            queued.Count.ShouldBe(1);
+            queued[0].Kind.ShouldBe(TransitionKind.Queued);
+            queued[0].IsReentry.ShouldBeFalse();
+        }
+    }
+
+    public class States : StateMachineFixture
+    {
+        [Fact]
+        public void Should_Throw_When_The_Observer_Is_Null()
+        {
+            var machine = CreateSwitchableLight();
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var subscribe = () => machine.States.Subscribe(null);
+#pragma warning restore CS8625
+
+            subscribe.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("observer");
+        }
+
+        [Fact]
+        public void Should_Give_A_New_Subscriber_The_Initial_State()
+        {
+            var states = new List<LightState>();
+            var machine = CreateSwitchableLight();
+
+            using var subscription = machine.States.Subscribe(states.Add);
+
+            states.ShouldBe([LightState.Off]);
+        }
+
+        [Fact]
+        public void Should_Give_A_Late_Subscriber_Only_The_Current_State()
+        {
+            var states = new List<LightState>();
+            var machine = CreateSwitchableLight();
+            machine.Fire(LightTrigger.SwitchOn);
+            machine.Fire(LightTrigger.SwitchOff);
+            machine.Fire(LightTrigger.SwitchOn);
+
+            using var subscription = machine.States.Subscribe(states.Add);
+
+            states.ShouldBe([LightState.On]);
+        }
+
+        [Fact]
+        public void Should_Notify_Every_Subscriber_Of_Each_Change()
+        {
+            var first = new List<LightState>();
+            var second = new List<LightState>();
+            var machine = CreateSwitchableLight();
+            using var firstSubscription = machine.States.Subscribe(first.Add);
+            using var secondSubscription = machine.States.Subscribe(second.Add);
+
+            machine.Fire(LightTrigger.SwitchOn);
+            machine.Fire(LightTrigger.SwitchOff);
+
+            first.ShouldBe([LightState.Off, LightState.On, LightState.Off]);
+            second.ShouldBe([LightState.Off, LightState.On, LightState.Off]);
+        }
+
+        [Fact]
+        public void Should_Not_Notify_When_The_State_Did_Not_Change()
+        {
+            var states = new List<LightState>();
+            var machine = CreateLightWithEveryOutcome();
+            using var subscription = machine.States.Subscribe(states.Add);
+
+            machine.Fire(LightTrigger.Reset);
+            machine.Fire(LightTrigger.Flicker);
+            machine.Fire(LightTrigger.Break);
+            machine.Fire(LightTrigger.SwitchOn);
+
+            // The last trigger changes the state, which proves the subscription was live throughout.
+            states.ShouldBe([LightState.Off, LightState.On]);
+        }
+
+        [Fact]
+        public void Should_Stop_Notifying_When_The_Subscription_Is_Disposed()
+        {
+            var disposed = new List<LightState>();
+            var remaining = new List<LightState>();
+            var machine = CreateSwitchableLight();
+            var subscription = machine.States.Subscribe(disposed.Add);
+            using var remainingSubscription = machine.States.Subscribe(remaining.Add);
+            machine.Fire(LightTrigger.SwitchOn);
+
+            subscription.Dispose();
+            subscription.Dispose();
+            machine.Fire(LightTrigger.SwitchOff);
+
+            disposed.ShouldBe([LightState.Off, LightState.On]);
+            remaining.ShouldBe([LightState.Off, LightState.On, LightState.Off]);
+        }
+
+        [Fact]
+        public void Should_Compose_With_Standard_Operators()
+        {
+            var descriptions = new List<string>();
+            var machine = CreateSwitchableLight();
+
+            using var subscription = machine.States
+                .Skip(1)
+                .Where(state => state == LightState.On)
+                .Select(state => $"now {state}")
+                .Subscribe(descriptions.Add);
+
+            machine.Fire(LightTrigger.SwitchOn);
+            machine.Fire(LightTrigger.SwitchOff);
+            machine.Fire(LightTrigger.SwitchOn);
+
+            descriptions.ShouldBe(["now On", "now On"]);
+        }
+    }
+
+    public class Transitioned : StateMachineFixture
+    {
+        [Fact]
+        public void Should_Throw_When_The_Observer_Is_Null()
+        {
+            var machine = CreateSwitchableLight();
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var subscribe = () => machine.Transitioned.Subscribe(null);
+#pragma warning restore CS8625
+
+            subscribe.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("observer");
+        }
+
+        [Fact]
+        public void Should_Notify_With_The_Transition_Fire_Returns()
+        {
+            var transitions = new List<Transition<LightState, LightTrigger>>();
+            var machine = CreateSwitchableLight();
+            using var subscription = machine.Transitioned.Subscribe(transitions.Add);
+
+            var transition = machine.Fire(LightTrigger.SwitchOn);
+
+            transitions.Count.ShouldBe(1);
+            transitions[0].ShouldBeSameAs(transition);
+        }
+
+        [Fact]
+        public void Should_Not_Replay_Earlier_Transitions()
+        {
+            var triggers = new List<LightTrigger>();
+            var machine = CreateSwitchableLight();
+            machine.Fire(LightTrigger.SwitchOn);
+
+            using var subscription = machine.Transitioned.Select(transition => transition.Trigger).Subscribe(triggers.Add);
+            machine.Fire(LightTrigger.SwitchOff);
+
+            triggers.ShouldBe([LightTrigger.SwitchOff]);
+        }
+
+        [Fact]
+        public void Should_Notify_Only_Of_Changes_Of_State_And_Reentries()
+        {
+            var kinds = new List<TransitionKind>();
+            var machine = CreateLightWithEveryOutcome();
+            using var subscription = machine.Transitioned.Select(transition => transition.Kind).Subscribe(kinds.Add);
+
+            machine.Fire(LightTrigger.Flicker);
+            machine.Fire(LightTrigger.Break);
+            machine.Fire(LightTrigger.Reset);
+            machine.Fire(LightTrigger.SwitchOn);
+
+            kinds.ShouldBe([TransitionKind.Reentered, TransitionKind.Transitioned]);
+        }
+
+        [Fact]
+        public void Should_Stop_Notifying_When_The_Subscription_Is_Disposed()
+        {
+            var triggers = new List<LightTrigger>();
+            var machine = CreateSwitchableLight();
+            var subscription = machine.Transitioned.Subscribe(transition => triggers.Add(transition.Trigger));
+            machine.Fire(LightTrigger.SwitchOn);
+
+            subscription.Dispose();
+            machine.Fire(LightTrigger.SwitchOff);
+
+            triggers.ShouldBe([LightTrigger.SwitchOn]);
+        }
+    }
+
+    public class TransitionCompleted : StateMachineFixture
+    {
+        [Fact]
+        public void Should_Notify_With_The_Transition_Fire_Returns()
+        {
+            var transitions = new List<Transition<LightState, LightTrigger>>();
+            var machine = CreateSwitchableLight();
+            using var subscription = machine.TransitionCompleted.Subscribe(transitions.Add);
+
+            var transition = machine.Fire(LightTrigger.SwitchOn);
+
+            transitions.Count.ShouldBe(1);
+            transitions[0].ShouldBeSameAs(transition);
+        }
+
+        [Fact]
+        public void Should_Not_Replay_Earlier_Transitions()
+        {
+            var triggers = new List<LightTrigger>();
+            var machine = CreateSwitchableLight();
+            machine.Fire(LightTrigger.SwitchOn);
+
+            using var subscription = machine.TransitionCompleted.Select(transition => transition.Trigger).Subscribe(triggers.Add);
+            machine.Fire(LightTrigger.SwitchOff);
+
+            triggers.ShouldBe([LightTrigger.SwitchOff]);
+        }
+
+        [Fact]
+        public void Should_Notify_Only_Of_Changes_Of_State_And_Reentries()
+        {
+            var kinds = new List<TransitionKind>();
+            var machine = CreateLightWithEveryOutcome();
+            using var subscription = machine.TransitionCompleted.Select(transition => transition.Kind).Subscribe(kinds.Add);
+
+            machine.Fire(LightTrigger.Flicker);
+            machine.Fire(LightTrigger.Break);
+            machine.Fire(LightTrigger.Reset);
+            machine.Fire(LightTrigger.SwitchOn);
+
+            kinds.ShouldBe([TransitionKind.Reentered, TransitionKind.Transitioned]);
+        }
+    }
+
+    public class Notifications : StateMachineFixture
+    {
+        [Fact]
+        public void Should_Arrive_At_Fixed_Points_In_The_Transition_Order()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .OnExit(() => log.Add("exit"))
+                .Permit(LightTrigger.SwitchOn, LightState.On, () => log.Add("transition action"));
+
+            machine.Configure(LightState.On)
+                .OnEntry(() => log.Add("entry"))
+                .OnEntryFrom(LightTrigger.SwitchOn, () => log.Add("entry from SwitchOn"));
+
+            // Subscribed in the reverse of the order they are notified in, so the order cannot come from subscribing.
+            using var completed = machine.TransitionCompleted.Subscribe(_ => log.Add("TransitionCompleted"));
+            using var states = machine.States.Skip(1).Subscribe(state => log.Add($"States {state}"));
+            using var transitioned = machine.Transitioned.Subscribe(_ => log.Add($"Transitioned in {machine.State}"));
+
+            machine.Fire(LightTrigger.SwitchOn);
+
+            log.ShouldBe([
+                "exit", "transition action", "Transitioned in On", "States On", "entry", "entry from SwitchOn", "TransitionCompleted"]);
+        }
+
+        [Fact]
+        public void Should_Arrive_On_The_Thread_That_Is_Firing()
+        {
+            var threadIds = new List<int>();
+            var machine = CreateSwitchableLight();
+            using var transitioned = machine.Transitioned.Subscribe(_ => threadIds.Add(Environment.CurrentManagedThreadId));
+            using var states = machine.States.Skip(1).Subscribe(_ => threadIds.Add(Environment.CurrentManagedThreadId));
+            using var completed = machine.TransitionCompleted.Subscribe(_ => threadIds.Add(Environment.CurrentManagedThreadId));
+
+            var firingThreadId = 0;
+
+            var firing = new Thread(() =>
+            {
+                firingThreadId = Environment.CurrentManagedThreadId;
+                machine.Fire(LightTrigger.SwitchOn);
+            });
+
+            firing.Start();
+            firing.Join();
+
+            firingThreadId.ShouldNotBe(Environment.CurrentManagedThreadId);
+            threadIds.ShouldBe([firingThreadId, firingThreadId, firingThreadId]);
+        }
+
+        [Fact]
+        public void Should_Follow_The_Firing_Order_Of_Queued_Triggers()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On);
+
+            machine.Configure(LightState.On)
+                .OnEntry(() =>
+                {
+                    machine.Fire(LightTrigger.Break);
+                    machine.Fire(LightTrigger.Reset);
+                })
+                .Permit(LightTrigger.Break, LightState.Broken);
+
+            machine.Configure(LightState.Broken).Permit(LightTrigger.Reset, LightState.Off);
+
+            using var transitioned = machine.Transitioned.Subscribe(transition => log.Add($"{transition.Trigger} {transition.Kind}"));
+            using var states = machine.States.Skip(1).Subscribe(state => log.Add($"{state}"));
+            using var completed = machine.TransitionCompleted.Subscribe(transition => log.Add($"{transition.Trigger} completed"));
+
+            machine.Fire(LightTrigger.SwitchOn);
+
+            log.ShouldBe([
+                "SwitchOn Transitioned", "On", "SwitchOn completed",
+                "Break Transitioned", "Broken", "Break completed",
+                "Reset Transitioned", "Off", "Reset completed"]);
+        }
+
+        [Fact]
+        public async Task Should_Wait_For_A_Slow_Subscriber_Before_Continuing()
+        {
+            var cancellationToken = TestContext.Current.CancellationToken;
+            var entered = new TaskCompletionSource();
+            using var release = new ManualResetEventSlim();
+            var log = new List<string>();
+            var machine = CreateSwitchableLight();
+
+            using var slow = machine.Transitioned.Subscribe(_ =>
+            {
+                entered.SetResult();
+                release.Wait(cancellationToken);
+                log.Add("slow");
+            });
+
+            using var next = machine.Transitioned.Subscribe(_ => log.Add("next"));
+            using var states = machine.States.Skip(1).Subscribe(state => log.Add($"{state}"));
+
+            var firing = Task.Run(() => machine.Fire(LightTrigger.SwitchOn), cancellationToken);
+
+            // Waiting for either means a missing notification fails the test instead of hanging it.
+            var reached = await Task.WhenAny(entered.Task, firing);
+
+            try
+            {
+                reached.ShouldBeSameAs(entered.Task);
+                firing.IsCompleted.ShouldBeFalse();
+                log.ShouldBeEmpty();
+            }
+            finally
+            {
+                release.Set();
+            }
+
+            await firing;
+
+            log.ShouldBe(["slow", "next", "On"]);
+        }
+
+        [Fact]
+        public void Should_Not_Arrive_When_An_Action_Throws_Before_The_Commit()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .Permit(LightTrigger.SwitchOn, LightState.On, () => throw new TimeoutException())
+                .Permit(LightTrigger.Break, LightState.Broken);
+
+            using var transitioned = machine.Transitioned.Subscribe(transition => log.Add($"{transition.Trigger}"));
+            using var states = machine.States.Skip(1).Subscribe(state => log.Add($"{state}"));
+            using var completed = machine.TransitionCompleted.Subscribe(transition => log.Add($"{transition.Trigger} completed"));
+
+            Should.Throw<TimeoutException>(() => machine.Fire(LightTrigger.SwitchOn));
+            machine.Fire(LightTrigger.Break);
+
+            // The second trigger is notified in full, which proves the first one's silence is not a dead subscription.
+            log.ShouldBe(["Break", "Broken", "Break completed"]);
+        }
+
+        [Fact]
+        public void Should_Not_Report_Completion_When_An_Entry_Action_Throws()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On);
+
+            machine.Configure(LightState.On)
+                .OnEntry(() => throw new TimeoutException())
+                .Permit(LightTrigger.SwitchOff, LightState.Off);
+
+            using var transitioned = machine.Transitioned.Subscribe(transition => log.Add($"{transition.Trigger}"));
+            using var states = machine.States.Skip(1).Subscribe(state => log.Add($"{state}"));
+            using var completed = machine.TransitionCompleted.Subscribe(transition => log.Add($"{transition.Trigger} completed"));
+
+            Should.Throw<TimeoutException>(() => machine.Fire(LightTrigger.SwitchOn));
+            machine.Fire(LightTrigger.SwitchOff);
+
+            log.ShouldBe(["SwitchOn", "On", "SwitchOff", "Off", "SwitchOff completed"]);
+        }
+    }
+
     public class Equality : StateMachineFixture
     {
         private sealed record Step(string Name);
@@ -2219,6 +2672,20 @@ public class StateMachineFixture
         var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
         machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On);
         machine.Configure(LightState.On).Permit(LightTrigger.SwitchOff, LightState.Off);
+        return machine;
+    }
+
+    // From Off: Reset re-enters, Flicker is internal, Break is blocked and SwitchOn moves to On.
+    private static StateMachine<LightState, LightTrigger> CreateLightWithEveryOutcome()
+    {
+        var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+        machine.Configure(LightState.Off)
+            .PermitReentry(LightTrigger.Reset)
+            .InternalTransition(LightTrigger.Flicker)
+            .PermitIf(LightTrigger.Break, LightState.Broken, () => false)
+            .Permit(LightTrigger.SwitchOn, LightState.On);
+
         return machine;
     }
 }

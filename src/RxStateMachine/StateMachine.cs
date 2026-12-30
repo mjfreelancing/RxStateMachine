@@ -22,6 +22,12 @@ namespace RxStateMachine;
 /// while a firing is in progress throws <see cref="InvalidOperationException" />; calls from different threads
 /// that do not overlap are allowed.
 /// </para>
+/// <para>
+/// The machine can be observed through <see cref="States" />, <see cref="Transitioned" /> and
+/// <see cref="TransitionCompleted" />. Subscribers are notified synchronously, on the thread that is firing and
+/// before the call that fired the trigger returns, so a slow subscriber delays the firing. Subscribing and
+/// unsubscribing are safe from any thread, including while another thread is firing.
+/// </para>
 /// </remarks>
 /// <typeparam name="TState">The type of the machine's states.</typeparam>
 /// <typeparam name="TTrigger">The type of the machine's triggers.</typeparam>
@@ -32,6 +38,9 @@ public sealed class StateMachine<TState, TTrigger>
     private readonly Dictionary<TState, StateConfiguration<TState, TTrigger>> _configurations = [];
     private readonly Dictionary<TTrigger, Type> _payloadTypes = [];
     private readonly Queue<(TTrigger Trigger, object? Payload)> _queuedTriggers = [];
+    private readonly StateStream<TState> _states;
+    private readonly NotificationStream<Transition<TState, TTrigger>> _transitioned = new();
+    private readonly NotificationStream<Transition<TState, TTrigger>> _transitionCompleted = new();
     private bool _isConfigurationClosed;
     private int _firingThreadId;
     private bool _isDeciding;
@@ -40,6 +49,47 @@ public sealed class StateMachine<TState, TTrigger>
     /// Gets the current state.
     /// </summary>
     public TState State { get; private set; }
+
+    /// <summary>
+    /// Gets the stream of the machine's state: the current state, then each change. It is not the list of
+    /// configured states.
+    /// </summary>
+    /// <remarks>
+    /// The stream is hot, and replays one value: a new subscriber receives the current state while it subscribes,
+    /// on the subscribing thread, and then every later change. A change is notified on the thread that is firing,
+    /// after <see cref="Transitioned" /> and before the destination's entry actions. A reentry is not notified,
+    /// because the state did not change. The stream never calls <see cref="IObserver{T}.OnError" />.
+    /// </remarks>
+    public IObservable<TState> States => _states;
+
+    /// <summary>
+    /// Gets the stream of transitions, each notified when the machine's state becomes the destination.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The stream is hot and replays nothing: a subscriber receives only the transitions after it subscribes. Each
+    /// is notified on the thread that is firing, after the transition action and before the destination's entry
+    /// actions, so <see cref="State" /> is already the destination. The stream never calls
+    /// <see cref="IObserver{T}.OnError" />.
+    /// </para>
+    /// <para>
+    /// The stream carries results of kind <see cref="TransitionKind.Transitioned" /> and
+    /// <see cref="TransitionKind.Reentered" />; the kind <see cref="TransitionKind.Transitioned" /> alone excludes
+    /// reentries, which <see cref="Transition{TState, TTrigger}.IsReentry" /> identifies. A blocked, internal or
+    /// queued result is returned to the caller that fired the trigger, and never appears here.
+    /// </para>
+    /// </remarks>
+    public IObservable<Transition<TState, TTrigger>> Transitioned => _transitioned;
+
+    /// <summary>
+    /// Gets the stream of finished transitions, each notified after the destination's last entry action.
+    /// </summary>
+    /// <remarks>
+    /// The stream is hot and replays nothing. It carries the same transitions as <see cref="Transitioned" />, on
+    /// the thread that is firing, except one whose entry action threw, because that transition did not finish. The
+    /// stream never calls <see cref="IObserver{T}.OnError" />.
+    /// </remarks>
+    public IObservable<Transition<TState, TTrigger>> TransitionCompleted => _transitionCompleted;
 
     /// <summary>
     /// Creates a machine in its initial state. Creating it runs no action.
@@ -51,6 +101,7 @@ public sealed class StateMachine<TState, TTrigger>
         ArgumentNullException.ThrowIfNull(initialState);
 
         State = initialState;
+        _states = new StateStream<TState>(initialState);
     }
 
     /// <summary>
@@ -131,8 +182,9 @@ public sealed class StateMachine<TState, TTrigger>
     /// </para>
     /// <para>
     /// When the trigger is permitted, the machine runs, in order: the source's exit actions; the transition
-    /// action; the commit, when <see cref="State" /> becomes the destination; the destination's entry actions;
-    /// and its entry actions for this trigger. Every action receives the same transition this method returns.
+    /// action; the commit, when <see cref="State" /> becomes the destination and <see cref="Transitioned" /> and
+    /// then <see cref="States" /> are notified; the destination's entry actions; its entry actions for this trigger;
+    /// and the notification of <see cref="TransitionCompleted" />. Every action receives the same transition this method returns.
     /// When the destination is the source, the machine re-enters it: the same actions run, and the result's
     /// kind is <see cref="TransitionKind.Reentered" />. A destination chosen by a function is selected once,
     /// after the guards and before any action, so every action receives it.
@@ -349,11 +401,21 @@ public sealed class StateMachine<TState, TTrigger>
         registration.TransitionAction?.Invoke(transition);
 
         State = destination;
+        var stateSubscribers = _states.Commit(destination);
+
+        _transitioned.Notify(transition);
+
+        if (kind is TransitionKind.Transitioned)
+        {
+            SubscriptionList<TState>.Notify(stateSubscribers, destination);
+        }
 
         if (_configurations.TryGetValue(destination, out var destinationConfiguration))
         {
             destinationConfiguration.RunEntryActions(transition);
         }
+
+        _transitionCompleted.Notify(transition);
 
         return transition;
     }

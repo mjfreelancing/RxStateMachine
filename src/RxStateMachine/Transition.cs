@@ -42,6 +42,16 @@ public sealed record Transition<TState, TTrigger>
     public IReadOnlyList<string> FailedGuards { get; }
 
     /// <summary>
+    /// Gets whether the machine left its state and entered it again: <see langword="true" /> exactly when
+    /// <see cref="Kind" /> is <see cref="TransitionKind.Reentered" />.
+    /// </summary>
+    /// <remarks>
+    /// A reentry runs the state's exit and entry actions without changing the state. The kind
+    /// <see cref="TransitionKind.Transitioned" /> means that the state changed, so it excludes a reentry.
+    /// </remarks>
+    public bool IsReentry => Kind is TransitionKind.Reentered;
+
+    /// <summary>
     /// Creates a result.
     /// </summary>
     /// <param name="source">The state the machine was in when the trigger was fired.</param>
