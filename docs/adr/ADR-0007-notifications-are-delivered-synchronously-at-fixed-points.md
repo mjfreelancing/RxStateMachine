@@ -45,7 +45,7 @@ The rules this imposes:
 
 - Notifications are delivered synchronously on the thread that is firing, before `Fire` returns.
 - At the commit, the transition stream is notified first, then the state stream; the transition-completed stream is notified after the last trigger-specific entry action.
-- An exception from a subscriber propagates unwrapped, with the state left as ADR-0003 says for a fault at that point: later subscribers miss that notification, the remaining actions are skipped and the transition-completed stream is not notified. The subscriber that threw stays subscribed.
+- An exception from a subscriber propagates unwrapped, with the state left as ADR-0003 says for a fault at that point: later subscribers miss that notification, a stream not yet notified is not notified, the remaining actions are skipped and the transition-completed stream is not notified. The subscriber that threw stays subscribed.
 - A trigger fired from inside a notification is queued, as one fired from an action is ([ADR-0005](ADR-0005-triggers-run-to-completion.md)).
 - No stream calls `OnError`; streams complete only when the machine is disposed.
 

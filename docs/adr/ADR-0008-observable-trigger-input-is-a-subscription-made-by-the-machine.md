@@ -49,7 +49,8 @@ The rules this imposes:
 - `FireFrom(source)` and `FireFrom(descriptor, payloads)` each return an `IDisposable` that stops that input only.
 - Each element is processed exactly as `Fire` would process it, synchronously, in order.
 - A blocked or internal result from an input is not reported anywhere, as `InvokeCommand` drops a refused value.
-- A failing input trigger (unhandled, a fault, a subscriber's exception, or overlap with another thread's firing) is published on the errors stream, and the input stays subscribed. When the errors stream has no subscriber, the exception is rethrown into the source's `OnNext` instead.
+- A failing input trigger (unhandled, a fault, a subscriber's exception, overlap with another thread's firing, or an element `Fire` would reject before running it) is published on the errors stream, and the input stays subscribed. When the errors stream has no subscriber, the exception is rethrown into the source's `OnNext` instead, or out of the outermost call when the trigger was queued and that `OnNext` has returned. A `null` trigger, which an error cannot carry, is always rethrown.
+- A trigger queued by `Fire` while an input trigger is processed has no caller to throw to, so its failure is handled as an input's.
 - A source's error is rethrown on the thread that raised it, as the same exception with its original stack trace, and that input ends. A source's completion ends that input silently.
 - Input arriving while another thread is firing is not queued or serialised; it fails like an overlapping `Fire`. Concurrency is only ever enabled explicitly.
 

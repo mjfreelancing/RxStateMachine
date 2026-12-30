@@ -1,6 +1,6 @@
 # Observable Surface and Trigger Input PRD
 
-**Status:** Planned
+**Status:** In Progress
 **Priority:** High
 **Last Updated:** 2026-12-30
 <!-- **Amended:** <yyyy-mm-dd> — <count> amendments, see [Amendments](#amendments). Uncomment only once the document is Complete and a later change has overtaken it. -->
@@ -12,9 +12,9 @@ state (`States`), to each transition at the commit (`Transitioned`) and after it
 (`TransitionCompleted`), and to failures of observable input (`Errors`); drives the machine from any
 observable of triggers or payloads with `FireFrom`; and disposes the machine, which completes its
 streams. Notifications are delivered synchronously at fixed points in the transition order, and their
-behaviour follows what users of Stateless, Rx.NET and ReactiveUI already know. The feature adds two
-samples, two explanation pages (the observable surface, and error handling), and the observable
-examples in both readmes. It does not provide a guard-result or permitted-triggers stream, timestamps
+behaviour follows what users of Stateless, Rx.NET and ReactiveUI already know. The feature adds seven
+samples, a readme for every sample, two explanation pages (the observable surface, and error handling), an FAQ page of known
+differences, and the observable examples in both readmes. It does not provide a guard-result or permitted-triggers stream, timestamps
 or an injected scheduler, publishing of `Fire`'s own failures, async firing, or concurrent firing; each
 is deferred to the later feature named under [Out of Scope](#out-of-scope).
 
@@ -47,7 +47,7 @@ Until that model exists, the readmes can only show a `Fire`-only example.
 - **Notification** — one call to a subscriber's `OnNext` on one of the machine's streams.
 - **Input** — one connection made by `FireFrom` between a source observable and the machine, ended by disposing it.
 - **Input trigger** — a trigger that arrived through an input rather than from a call to `Fire`.
-- **Input failure** — an input trigger that is unhandled, faults, has a subscriber throw while it is processed, or arrives while another thread is firing.
+- **Input failure** — an input trigger that is unhandled, faults, has a subscriber throw while it is processed, arrives while another thread is firing, or is one `Fire` would reject before running it; and a trigger queued by an action or a subscriber while an input trigger is processed, when it fails (D1).
 - **Commit** — as in PRD-0002: the point at which the machine's current state becomes the destination.
 
 ## Public API
@@ -88,16 +88,17 @@ recorded in the public API files and XML documentation.
 
 ### C. Subscribers
 
-- **C1.** An exception thrown by a subscriber propagates out of `Fire` unwrapped, exactly as an action's exception does: the state is left as for a fault at that point, the subscribers after it miss that notification, the remaining actions are skipped, and `TransitionCompleted` is not notified. The subscriber that threw stays subscribed.
+- **C1.** An exception thrown by a subscriber propagates out of `Fire` unwrapped, exactly as an action's exception does: the state is left as for a fault at that point, the subscribers after it miss that notification, the remaining actions are skipped, and `TransitionCompleted` is not notified. The subscriber that threw stays subscribed. A stream not yet notified is not notified either: when a subscriber to `Transitioned` throws, `States` subscribers miss that change until the next one, while `State` and a new subscriber to `States` give the new state.
 - **C2.** A trigger fired from inside a notification is queued, as one fired from an action is: that `Fire` returns `Queued`, and the trigger runs when the current one completes.
 - **C3.** Subscribing and disposing a subscription are safe from any thread at any time, including while another thread is firing. A new subscriber to `States` receives the current state and then every later change, with none missed or duplicated.
 
 ### D. The errors stream
 
-- **D1.** `Errors` carries a `StateMachineError` for each input failure, and nothing else: an input trigger that is unhandled; a guard, action or dynamic-destination function that throws while processing it; a subscriber that throws while it is processed; or an input trigger that arrives while another thread is firing.
-- **D2.** A failure of `Fire` is never published on `Errors`; it reaches the caller of `Fire` as before.
+- **D1.** `Errors` carries a `StateMachineError` for each input failure, and nothing else: an input trigger that is unhandled; a guard, action or dynamic-destination function that throws while processing it; a subscriber that throws while it is processed; an input trigger that arrives while another thread is firing; or an element `Fire` would reject before running it (a payload missing, of the wrong type or `null`, or a trigger pushed from inside a guard or a dynamic-destination function). A `null` trigger is the exception: an error cannot carry it, so it is always rethrown into the source's `OnNext`.
+- **D2.** A failure of `Fire` is never published on `Errors`; it reaches the caller of `Fire` as before. A trigger queued by `Fire` while the outermost call is an input has no caller left to throw to, so its failure is an input failure, and the error names the trigger that failed.
 - **D3.** When `Errors` has no subscriber at the moment of an input failure, the exception is rethrown into the source's `OnNext` instead, as the same instance with its original stack trace.
 - **D4.** An exception thrown by a subscriber to `Errors` propagates into the source's `OnNext` and is not published again.
+- **D5.** An input trigger that was queued behind a call to `Fire` and then fails is published on `Errors`, and that `Fire` returns its own transition. With no subscriber to `Errors`, the source's `OnNext` has already returned, so the exception propagates out of the outermost call instead. Either way, the triggers queued behind the failed one are discarded.
 
 ### E. Observable trigger input
 
@@ -115,7 +116,7 @@ recorded in the public API files and XML documentation.
 
 - **F1.** The machine implements `IDisposable`. Disposing it completes every stream (existing subscribers receive `OnCompleted` and no further state) and ends every input. A second `Dispose` does nothing.
 - **F2.** After disposal, `Fire`, `FireFrom`, `Configure`, `SetTriggerPayload` and reading `State` throw `ObjectDisposedException`, and so does subscribing to any stream, as a disposed Rx subject's `Subscribe` and `BehaviorSubject.Value` do.
-- **F3.** `Dispose` never throws. Called from inside a firing (an action or a subscriber), or from another thread while a firing is in progress, it takes effect when the current trigger finishes; triggers still queued are discarded.
+- **F3.** `Dispose` never throws. Called from inside a firing (an action or a subscriber), or from another thread while a firing is in progress, it takes effect when the current trigger finishes; triggers still queued are discarded. An exception thrown while a subscriber is completing is ignored, and the remaining subscribers still complete.
 
 ### G. Benchmarks and allocation history
 
@@ -123,11 +124,24 @@ recorded in the public API files and XML documentation.
 
 ### H. Samples and documentation
 
-- **H1.** Two new samples, one console project each under `samples/`, in `RxStateMachine.slnx`, run by the build script: **OrderProgress** (an order's `States` drives a printed progress line, and `Transitioned` logs each step) and **DeviceConnection** (a device driven by an observable of connection events made with `ToObservable`, with no waiting, including a failing input trigger seen on `Errors`). `samples/README.md` lists both.
+- **H1.** Seven new samples, one console project each under `samples/`, in `RxStateMachine.slnx`, run by the build script. Each does the same thing on every run, whatever the timing, and exits non-zero when its result is wrong. `samples/README.md` lists them all.
+  - **OrderProgress** (an order's `States` drives a printed progress line, and `Transitioned` logs each step).
+  - **DeviceConnection** (a device driven by an observable of connection events made with `ToObservable`, with no waiting, including a failing input trigger seen on `Errors`).
+  - **VenueEntry** (turnstiles on several threads feed one machine, serialised by a shared lock, and the number admitted is always exactly the capacity) (I8).
+  - **PaymentMessages** (payments arrive as payloads from a message source: a bad message ends the input when nothing subscribes to `Errors`, and does not when something does; a dropped connection is recovered with `Retry` on the source) (I6, I10, E5).
+  - **AuditLog** (transitions are saved in batches with `Buffer`; the machine is disposed from an entry action, the last partial batch arrives on completion with its handler catching its own failure, and using the machine afterwards throws) (I12, I13, F3).
+  - **SlowDisplay** (a slow subscriber makes `Fire` wait, and `ObserveOn` moves its work off the firing thread; it prints the order of events, never timings) (I3).
+  - **StreamComparison** (prints what `Fire` returns and what each stream reports for a move, a reentry, an internal transition, a blocked trigger and a late subscriber) (I1, I4, I5).
 - **H2.** The root README keeps its `Fire` getting-started example and adds a short subsection after it with two excerpts taken from the samples: a state subscription and observable trigger input. The package readme gains the same two excerpts.
-- **H3.** `docs/explanation/observable-surface.md`, "How the observable surface works": when each stream is notified relative to the transition order, on which thread, what a subscriber may do, how input behaves (including `Synchronize` and `ObserveOn` for sources that emit from several threads), and disposal, compared with Rx's subjects. It notes, for Stateless users, that `Transitioned` excludes reentry, that a refused trigger returns `Blocked` rather than throwing, and that the default firing already queues triggers fired during a firing, as Stateless's `FiringMode.Queued` does. Mermaid sequence diagrams show a transition with its notifications and an input with its failure paths.
-- **H4.** `docs/explanation/error-handling.md`: every way a failure surfaces (`Fire`'s exceptions and the `Blocked` result, faults and the state they leave, subscriber exceptions, input failures and `Errors`, source errors, use after disposal), each with a short example and Mermaid diagrams where they help. `transitions.md` and `observable-surface.md` link to it rather than repeat it. `docs/README.md` lists both new pages.
-- **H5.** XML documentation on every new public member says whether its stream is hot or cold, whether it replays, when it completes, on which thread it is notified, and what throws. `FireFrom` documents source errors and completion and shows `Do`, `Catch` and `Retry` on the source for a consumer who wants to recover.
+- **H3.** `docs/explanation/observable-surface.md`, "How the observable surface works": when each stream is notified relative to the transition order, on which thread, what a subscriber may do, how input behaves (including, for sources that emit from several threads, `Synchronize` with one lock shared by every input, `Merge` and `ObserveOn`), and disposal, compared with Rx's subjects. It links to the FAQ (H6) for differences from other libraries. Mermaid sequence diagrams show a transition with its notifications and an input with its failure paths.
+- **H4.** `docs/explanation/error-handling.md`: every way a failure surfaces (`Fire`'s exceptions and the `Blocked` result, faults and the state they leave, subscriber exceptions, input failures and `Errors`, source errors, an exception ignored while a subscriber completes, including a handler that runs on completion after `Buffer` or `ToList`, use after disposal), each with a short example and Mermaid diagrams where they help. `transitions.md` and `observable-surface.md` link to it rather than repeat it. `docs/README.md` lists both new pages.
+- **H5.** XML documentation on every new public member says whether its stream is hot or cold, whether it replays, when it completes, on which thread it is notified, and what throws. `FireFrom` documents source errors and completion and shows `Do`, `Catch` and `Retry` on the source for a consumer who wants to recover. `States` says that it carries the current state and each change, not the list of configured states. The `Transitioned` stream says that it also carries reentries, which the `Transitioned` kind excludes.
+- **H6.** `docs/explanation/faq.md`, titled *FAQ and known differences*: short questions and answers for the whole library, each linking to the page that explains the behaviour in full. Later features add to it. Each statement about another library is checked against its documentation or source, and says what that library does and why this one differs. `docs/README.md` lists the page. It covers at least:
+  - **For Stateless users:** a refused trigger returns `Blocked` rather than throwing; the `Transitioned` kind excludes reentry; triggers fired during a firing are already queued, as with `FiringMode.Queued`; `States` is the live state, not the list of configured states; there is no `Ignore`, and an internal transition with no action takes its place.
+  - **For Rx.NET users:** disposing the machine completes its subscribers, where a disposed subject sends nothing; an exception thrown while a subscriber is completing is ignored; a chain of operators detaches when its subscriber throws, while a direct subscription stays; only `States` replays; no stream calls `OnError`, so `Catch` and `Retry` on one have nothing to act on.
+  - **For ReactiveUI users:** how `Errors` compares with `ThrownExceptions`, and `FireFrom` with `InvokeCommand`.
+  - **Scenarios for anyone:** a throwing subscriber stops the transition, and `States` can miss that change; an input failure nobody watches usually ends the input; a blocked input trigger leaves no trace; a failure of `Fire` never appears on `Errors`; the `Transitioned` stream carries reentries; sources that emit from several threads need one lock shared by every input (`Synchronize(gate)`), `Merge` or `ObserveOn`, because a separate `Synchronize()` on each input does not stop two inputs from overlapping; `ToList` and `LastAsync` wait until the machine is disposed; `Dispose` called from another thread during a firing returns before the streams complete.
+- **H7.** Every sample, the three existing ones included, has its own `README.md`: a short overview to read before the source, saying what the sample does, why it exists (what it demonstrates), how to run it and where to read more. `samples/README.md` stays the index and links to each. Rule 27 of [testing.md](../standards/testing.md) says that a sample has a readme.
 
 ## Edge Cases
 
@@ -138,7 +152,7 @@ recorded in the public API files and XML documentation.
 - **I5.** An internal transition or a blocked trigger from `Fire` — returned, with no notification (B4).
 - **I6.** A subscriber throws while an input trigger is processed — an input failure: published, or rethrown into the source (C1, D1, D3).
 - **I7.** A subscriber fires a trigger, and a later subscriber of the same notification throws — the queued trigger is discarded, as with a faulting action (C1, C2).
-- **I8.** A source emits on several threads at once — overlapping triggers fail as input failures (E6); the documentation shows `Synchronize` and `ObserveOn` (H3).
+- **I8.** A source emits on several threads at once — overlapping triggers fail as input failures (E6); the documentation shows `Synchronize`, `Merge` and `ObserveOn` (H3), and VenueEntry shows the shared lock (H1).
 - **I9.** Two sources on the same thread — their triggers are processed in arrival order (E2, E9).
 - **I10.** A source emits a trigger the current state does not handle — an input failure (D1, D3, E4).
 - **I11.** An input is disposed while its trigger is being processed — E8.
@@ -166,15 +180,17 @@ name after each is the nested test class to be added.
 | B8 | The public API files: no timestamp member and no scheduler parameter |
 | C1 | SM.Subscribers: the exception propagates unchanged, the state left, later subscribers skipped, completed not notified, the subscriber still subscribed |
 | C2 | SM.Subscribers: a trigger fired from a notification returns `Queued` and runs next |
-| C3 | SM.Subscribers: subscribing and unsubscribing from another thread during a firing |
-| D1–D4 | SM.Errors: each kind of input failure, nothing from `Fire`, the rethrow with no subscriber, a throwing `Errors` subscriber |
+| C3 | SM.Subscribers: subscribing and unsubscribing from another thread during a firing; a stress test in the default run, with 10,000 transitions over numbered states on one thread while four threads subscribe to `States` and unsubscribe, each subscription seeing consecutive states, seeded with the seed written to the output |
+| D1–D5 | SM.Errors: each kind of input failure, nothing from `Fire`, the rethrow with no subscriber, a throwing `Errors` subscriber, queued triggers of mixed origin |
 | E1–E9 | SM.FireFrom: plain and payload sources, processing as `Fire`, dropped results, staying connected, source errors and completion, another thread, a fast source, disposing mid-firing, several sources |
-| F1–F3 | SM.Disposal: completion, idempotence, every member afterwards, disposing from an action, a subscriber and another thread |
+| F1–F3 | SM.Disposal: completion, a subscriber that throws while completing, idempotence, every member afterwards, disposing from an action, a subscriber and another thread |
 | G1 | The benchmark project, built by `build.ps1`; the allocation-history entry |
-| H1 | The two samples, run by the build's "Run the samples" step; `samples/README.md` |
+| H1 | The seven samples, run by the build's "Run the samples" step; `samples/README.md` |
 | H2 | Both readmes; the `docs-check` readme-example check; manual test A1 |
 | H3, H4 | The two pages and `docs/README.md`; manual test B1 |
 | H5 | The XML documentation; manual test A2 |
+| H6 | The page and `docs/README.md`; manual test B1 |
+| H7 | The ten sample readmes and `samples/README.md`; manual test B2 |
 | I1–I14 | The fixture classes named for the requirements each case cites |
 
 ## Out of Scope
@@ -226,12 +242,18 @@ name after each is the nested test class to be added.
 | An input failure nobody watches | Rethrown into the source, with its original stack trace, as Rx and ReactiveUI make an unobserved failure loud | — |
 | Disposal | `IDisposable`; completes every stream, then every member throws `ObjectDisposedException`, `State` included, as a disposed Rx subject does. Rejected: not disposable, which leaves streams that never complete; subscribing after disposal completing at once instead of throwing; `State` staying readable, which differs from `BehaviorSubject.Value` | — |
 | Disposing during a firing | Never throws; takes effect when the current trigger finishes. Rejected: throwing from another thread, against the .NET guideline that `Dispose` should not throw and against Rx's subjects | — |
+| A subscriber to `Transitioned` that throws | `States` is not notified of that change, as everything after an action's exception is skipped. Rejected: notifying `States` before rethrowing, an exception to the rule that a subscriber behaves like an action | — |
+| A queued trigger that fails when inputs and `Fire` mix | An input failure when the failed trigger came from an input or the outermost call is an input. Rejected: the outermost call alone deciding, which would throw a watched input failure at the caller of `Fire` | — |
+| Elements `Fire` rejects before running them | Input failures, so a malformed message does not end a watched input; a `null` trigger is always rethrown. Rejected: rethrowing them all as programming mistakes | — |
+| Proving C3 | A short stress test in the default test run. Rejected: outside the default run, where CI would never exercise it; deterministic tests only, against [testing.md](../standards/testing.md) rule 25 | — |
+| A subscriber that throws while completing | Ignored, and the remaining subscribers still complete. Rejected: throwing once everyone has completed, which can hide the original exception in a `using` block, or come out of a `Fire` that succeeded when disposal was deferred; stopping at the subscriber that threw, which leaves later ones never completed | — |
 | Refused triggers | Still returned as `Blocked`. Rejected: throwing, as Stateless does, which would make every refused input trigger a failure | — |
 | Inputs faster than the machine | Processed in order, none dropped; multi-threaded sources serialised by the consumer | — |
 | Benchmarks and allocation | Extended for observed transitions; an allocation-history entry; no requirement | — |
 | Property-based tests | Not adopted | — |
-| Samples | Two new samples, OrderProgress and DeviceConnection | — |
+| Samples | Seven small new samples, each showing one thing: OrderProgress, DeviceConnection, VenueEntry, PaymentMessages, AuditLog, SlowDisplay and StreamComparison. Every sample, old and new, has a readme giving the overview before the source. The edge cases a reader would meet in practice get a sample; the rest are covered by tests and the documentation | — |
 | Documentation | Two explanation pages, the observable surface and error handling, with Mermaid diagrams; observable excerpts in both readmes | — |
+| Known differences and surprises | One FAQ page for the whole library. Rejected: a section in `observable-surface.md`, because the entries also cover errors, disposal and core transitions | — |
 
 ## Effect on Earlier Documents
 
@@ -254,14 +276,14 @@ name after each is the nested test class to be added.
 - **A1 — The observable examples.** Add the packed package to the consumer and paste the package readme's state-subscription and observable-input excerpts, with the types they use, into `Program.cs`.
   Expected: it builds with no warnings and prints what the readme says.
 - **A2 — IntelliSense.** Hover over `States`, `Transitioned`, `TransitionCompleted`, `Errors`, `FireFrom`, `Dispose` and `Transition.IsReentry`.
-  Expected: each says whether its stream replays, when it completes, on which thread it is notified and what throws; `FireFrom` shows how to recover from a source error; `IsReentry` explains what `Transitioned` means.
+  Expected: each says whether its stream replays, when it completes, on which thread it is notified and what throws; `FireFrom` shows how to recover from a source error; `IsReentry` explains what `Transitioned` means; `States` and `Transitioned` say what they carry.
 
 ### B. Documentation
 
-- **B1 — Explanation pages.** Open `docs/explanation/observable-surface.md` and `docs/explanation/error-handling.md` from the root README and from `docs/README.md`.
+- **B1 — Explanation pages.** Open `docs/explanation/observable-surface.md`, `docs/explanation/error-handling.md` and `docs/explanation/faq.md` from the root README and from `docs/README.md`.
   Expected: the links resolve, every Mermaid diagram renders, each example matches the behaviour described, and comparisons with other libraries state what they do and why this library differs.
-- **B2 — Samples index.** Read `samples/README.md`.
-  Expected: it lists OrderProgress and DeviceConnection with what each does, what it demonstrates and how to run it.
+- **B2 — Samples index and readmes.** Read `samples/README.md` and each readme it links to.
+  Expected: it lists the seven new samples beside the existing three, with what each does, what it demonstrates and how to run it, and links to each readme. Each readme makes sense before its source is opened.
 
 ### Cleanup
 
