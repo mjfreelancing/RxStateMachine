@@ -3947,6 +3947,555 @@ public class StateMachineFixture
         }
     }
 
+    public class Disposal : StateMachineFixture
+    {
+        [Fact]
+        public void Should_Complete_Every_Stream()
+        {
+            var events = new List<string>();
+            var machine = CreateSwitchableLight();
+            using var watching = RecordEveryStream(machine, events);
+            machine.Fire(LightTrigger.SwitchOn);
+
+            machine.Dispose();
+
+            events.ShouldBe(
+                [
+                    "States: Off", "Transitioned: On", "States: On", "TransitionCompleted: On",
+                    "States completed", "Transitioned completed", "TransitionCompleted completed", "Errors completed"
+                ],
+                ignoreOrder: true);
+        }
+
+        [Fact]
+        public void Should_Complete_A_Chain_Of_Operators()
+        {
+            var machine = CreateSwitchableLight();
+            var batches = new List<IList<LightState>>();
+            using var watching = machine.States.Buffer(10).Subscribe(batches.Add);
+            machine.Fire(LightTrigger.SwitchOn);
+
+            machine.Dispose();
+
+            batches.ShouldHaveSingleItem().ShouldBe([LightState.Off, LightState.On]);
+        }
+
+        [Fact]
+        public void Should_Not_Complete_A_Subscriber_That_Has_Unsubscribed()
+        {
+            var events = new List<string>();
+            var machine = CreateSwitchableLight();
+            var watching = machine.States.Subscribe(_ => { }, () => events.Add("unsubscribed"));
+            using var stillWatching = machine.States.Subscribe(_ => { }, () => events.Add("subscribed"));
+            watching.Dispose();
+
+            machine.Dispose();
+
+            events.ShouldBe(["subscribed"]);
+        }
+
+        [Fact]
+        public void Should_End_Every_Input()
+        {
+            var machine = CreateSwitchableLight();
+            var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
+            using var buttons = new Subject<LightTrigger>();
+            using var levels = new Subject<int>();
+            machine.FireFrom(buttons);
+            machine.FireFrom(dim, levels);
+            buttons.HasObservers.ShouldBeTrue();
+            levels.HasObservers.ShouldBeTrue();
+
+            machine.Dispose();
+
+            buttons.HasObservers.ShouldBeFalse();
+            levels.HasObservers.ShouldBeFalse();
+        }
+
+        [Fact]
+        public void Should_Ignore_A_Source_That_Emits_After_Its_Input_Ended()
+        {
+            IObserver<LightTrigger>? input = null;
+            var exited = 0;
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .OnExit(() => exited++)
+                .PermitReentry(LightTrigger.Reset);
+
+            // Keeps emitting after it is unsubscribed, as a source that is not built with Rx may.
+            machine.FireFrom(Observable.Create<LightTrigger>(observer =>
+            {
+                input = observer;
+                return Disposable.Empty;
+            }));
+
+            var received = input.ShouldNotBeNull();
+            received.OnNext(LightTrigger.Reset);
+
+            machine.Dispose();
+            received.OnNext(LightTrigger.Reset);
+
+            exited.ShouldBe(1);
+        }
+
+        [Fact]
+        public void Should_End_The_Other_Inputs_When_A_Source_Throws_While_It_Is_Unsubscribed()
+        {
+            var machine = CreateSwitchableLight();
+            using var buttons = new Subject<LightTrigger>();
+            machine.FireFrom(Observable.Create<LightTrigger>(_ => Disposable.Create(() => throw new TimeoutException())));
+            machine.FireFrom(buttons);
+            buttons.HasObservers.ShouldBeTrue();
+
+            var dispose = machine.Dispose;
+
+            dispose.ShouldNotThrow();
+            buttons.HasObservers.ShouldBeFalse();
+        }
+
+        [Fact]
+        public void Should_End_An_Input_Whose_Source_Disposes_The_Machine_While_It_Is_Subscribed_To()
+        {
+            var unsubscribed = false;
+            var machine = CreateSwitchableLight();
+
+            machine.FireFrom(Observable.Create<LightTrigger>(_ =>
+            {
+                machine.Dispose();
+                return Disposable.Create(() => unsubscribed = true);
+            }));
+
+            unsubscribed.ShouldBeTrue();
+        }
+
+        [Fact]
+        public void Should_Do_Nothing_When_Disposed_Again()
+        {
+            var completed = 0;
+            var machine = CreateSwitchableLight();
+            using var watching = machine.States.Subscribe(_ => { }, () => completed++);
+            machine.Dispose();
+
+            var dispose = machine.Dispose;
+
+            dispose.ShouldNotThrow();
+            completed.ShouldBe(1);
+        }
+
+        [Fact]
+        public void Should_Throw_When_A_Trigger_Is_Fired()
+        {
+            var machine = CreateSwitchableLight();
+            machine.Dispose();
+
+            var fire = () => machine.Fire(LightTrigger.SwitchOn);
+
+            fire.ShouldThrow<ObjectDisposedException>();
+        }
+
+        [Fact]
+        public void Should_Throw_When_A_Trigger_Is_Fired_With_A_Payload()
+        {
+            var machine = CreateSwitchableLight();
+            var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
+            machine.Dispose();
+
+            var fire = () => machine.Fire(dim, 30);
+
+            fire.ShouldThrow<ObjectDisposedException>();
+        }
+
+        [Fact]
+        public void Should_Throw_When_Triggers_Are_Connected()
+        {
+            var machine = CreateSwitchableLight();
+            using var buttons = new Subject<LightTrigger>();
+            machine.Dispose();
+
+            var connect = () => machine.FireFrom(buttons);
+
+            connect.ShouldThrow<ObjectDisposedException>();
+            buttons.HasObservers.ShouldBeFalse();
+        }
+
+        [Fact]
+        public void Should_Throw_When_Payloads_Are_Connected()
+        {
+            var machine = CreateSwitchableLight();
+            var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
+            using var levels = new Subject<int>();
+            machine.Dispose();
+
+            var connect = () => machine.FireFrom(dim, levels);
+
+            connect.ShouldThrow<ObjectDisposedException>();
+            levels.HasObservers.ShouldBeFalse();
+        }
+
+        [Fact]
+        public void Should_Throw_When_A_State_Is_Configured()
+        {
+            var machine = CreateSwitchableLight();
+            machine.Dispose();
+
+            var configure = () => machine.Configure(LightState.Broken);
+
+            configure.ShouldThrow<ObjectDisposedException>();
+        }
+
+        [Fact]
+        public void Should_Throw_When_A_Payload_Type_Is_Declared()
+        {
+            var machine = CreateSwitchableLight();
+            machine.Dispose();
+
+            var declare = () => machine.SetTriggerPayload<int>(LightTrigger.Dim);
+
+            declare.ShouldThrow<ObjectDisposedException>();
+        }
+
+        [Fact]
+        public void Should_Throw_When_The_State_Is_Read()
+        {
+            var machine = CreateSwitchableLight();
+            machine.Dispose();
+
+            Func<object> read = () => machine.State;
+
+            read.ShouldThrow<ObjectDisposedException>();
+        }
+
+        [Fact]
+        public void Should_Throw_When_States_Is_Subscribed_To()
+        {
+            var received = new List<LightState>();
+            var machine = CreateSwitchableLight();
+            machine.Dispose();
+
+            var subscribe = () => machine.States.Subscribe(received.Add);
+
+            subscribe.ShouldThrow<ObjectDisposedException>();
+            received.ShouldBeEmpty();
+        }
+
+        [Fact]
+        public void Should_Throw_When_Transitioned_Is_Subscribed_To()
+        {
+            var machine = CreateSwitchableLight();
+            machine.Dispose();
+
+            var subscribe = () => machine.Transitioned.Subscribe(_ => { });
+
+            subscribe.ShouldThrow<ObjectDisposedException>();
+        }
+
+        [Fact]
+        public void Should_Throw_When_TransitionCompleted_Is_Subscribed_To()
+        {
+            var machine = CreateSwitchableLight();
+            machine.Dispose();
+
+            var subscribe = () => machine.TransitionCompleted.Subscribe(_ => { });
+
+            subscribe.ShouldThrow<ObjectDisposedException>();
+        }
+
+        [Fact]
+        public void Should_Throw_When_Errors_Is_Subscribed_To()
+        {
+            var machine = CreateSwitchableLight();
+            machine.Dispose();
+
+            var subscribe = () => machine.Errors.Subscribe(_ => { });
+
+            subscribe.ShouldThrow<ObjectDisposedException>();
+        }
+
+        [Fact]
+        public void Should_Finish_The_Current_Trigger_When_Disposed_From_An_Action()
+        {
+            var events = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On, machine.Dispose);
+            machine.Configure(LightState.On).OnEntry(() => events.Add("entered On"));
+            using var watching = RecordEveryStream(machine, events);
+
+            var transition = machine.Fire(LightTrigger.SwitchOn);
+
+            transition.Kind.ShouldBe(TransitionKind.Transitioned);
+            events.Take(5).ShouldBe(["States: Off", "Transitioned: On", "States: On", "entered On", "TransitionCompleted: On"]);
+
+            events.Skip(5).ShouldBe(
+                ["States completed", "Transitioned completed", "TransitionCompleted completed", "Errors completed"],
+                ignoreOrder: true);
+        }
+
+        [Fact]
+        public void Should_Finish_The_Current_Trigger_When_Disposed_From_A_Subscriber()
+        {
+            var events = new List<string>();
+            var machine = CreateSwitchableLight();
+            using var disposing = machine.Transitioned.Subscribe(_ => machine.Dispose());
+            using var watching = RecordEveryStream(machine, events);
+
+            machine.Fire(LightTrigger.SwitchOn);
+
+            events.Take(4).ShouldBe(["States: Off", "Transitioned: On", "States: On", "TransitionCompleted: On"]);
+
+            events.Skip(4).ShouldBe(
+                ["States completed", "Transitioned completed", "TransitionCompleted completed", "Errors completed"],
+                ignoreOrder: true);
+        }
+
+        [Fact]
+        public void Should_Discard_The_Triggers_Queued_When_Disposed_From_An_Action()
+        {
+            var kinds = new List<TransitionKind>();
+            var visited = new List<LightState>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On);
+
+            machine.Configure(LightState.On)
+                .OnEntry(() =>
+                {
+                    kinds.Add(machine.Fire(LightTrigger.SwitchOff).Kind);
+                    machine.Dispose();
+                    kinds.Add(machine.Fire(LightTrigger.SwitchOff).Kind);
+                })
+                .Permit(LightTrigger.SwitchOff, LightState.Off);
+
+            using var watching = machine.States.Subscribe(visited.Add);
+
+            machine.Fire(LightTrigger.SwitchOn);
+
+            kinds.ShouldBe([TransitionKind.Queued, TransitionKind.Queued]);
+            visited.ShouldBe([LightState.Off, LightState.On]);
+        }
+
+        [Fact]
+        public void Should_End_The_Inputs_When_Disposed_By_Its_Own_Trigger()
+        {
+            var visited = new List<LightState>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On);
+
+            machine.Configure(LightState.On)
+                .OnEntry(machine.Dispose)
+                .Permit(LightTrigger.SwitchOff, LightState.Off);
+
+            using var watching = machine.States.Subscribe(visited.Add);
+
+            machine.FireFrom(new[] { LightTrigger.SwitchOn, LightTrigger.SwitchOff }.ToObservable());
+
+            visited.ShouldBe([LightState.Off, LightState.On]);
+        }
+
+        [Fact]
+        public void Should_Complete_The_Streams_When_The_Current_Trigger_Throws_After_Disposal()
+        {
+            var failure = new TimeoutException();
+            var completed = false;
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On);
+
+            machine.Configure(LightState.On)
+                .OnEntry(machine.Dispose)
+                .OnEntry(() => throw failure);
+
+            using var watching = machine.States.Subscribe(_ => { }, () => completed = true);
+
+            var fire = () => machine.Fire(LightTrigger.SwitchOn);
+
+            fire.ShouldThrow<TimeoutException>().ShouldBeSameAs(failure);
+            completed.ShouldBeTrue();
+        }
+
+        [Fact]
+        public async Task Should_Finish_The_Current_Trigger_When_Disposed_From_Another_Thread()
+        {
+            var events = new List<string>();
+            using var gate = new FiringGate();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On, gate.Hold);
+            using var watching = RecordEveryStream(machine, events);
+
+            await gate.FireAndRunWhileHeld(
+                machine,
+                () =>
+                {
+                    machine.Dispose();
+                    events.Add("Dispose returned");
+                });
+
+            events.Take(5).ShouldBe(
+                ["States: Off", "Dispose returned", "Transitioned: On", "States: On", "TransitionCompleted: On"]);
+
+            events.Skip(5).ShouldBe(
+                ["States completed", "Transitioned completed", "TransitionCompleted completed", "Errors completed"],
+                ignoreOrder: true);
+        }
+
+        [Fact]
+        public void Should_Complete_The_Remaining_Subscribers_When_One_Throws_While_Completing()
+        {
+            var completed = new List<string>();
+            var machine = CreateSwitchableLight();
+            using var throwing = machine.States.Subscribe(_ => { }, () => throw new TimeoutException());
+            using var sameStream = machine.States.Subscribe(_ => { }, () => completed.Add("States"));
+            using var otherStream = machine.Errors.Subscribe(_ => { }, () => completed.Add("Errors"));
+
+            var dispose = machine.Dispose;
+
+            dispose.ShouldNotThrow();
+            completed.ShouldBe(["States", "Errors"], ignoreOrder: true);
+        }
+
+        [Fact]
+        public void Should_Already_Be_Disposed_When_A_Subscriber_Completes()
+        {
+            Exception? thrown = null;
+            var machine = CreateSwitchableLight();
+
+            using var watching = machine.States.Subscribe(
+                _ => { },
+                () => thrown = Record.Exception(() => machine.Fire(LightTrigger.SwitchOn)));
+
+            machine.Dispose();
+
+            thrown.ShouldBeOfType<ObjectDisposedException>();
+        }
+
+        [Fact]
+        public async Task Should_Not_Block_Another_Thread_That_Subscribes_While_A_Subscriber_Completes()
+        {
+            var cancellationToken = TestContext.Current.CancellationToken;
+            using var completing = new ManualResetEventSlim();
+            using var attempted = new ManualResetEventSlim();
+            var attemptedInTime = false;
+            var machine = CreateSwitchableLight();
+
+            using var watching = machine.States.Subscribe(
+                _ => { },
+                () =>
+                {
+                    completing.Set();
+                    attemptedInTime = attempted.Wait(TimeSpan.FromSeconds(5), cancellationToken);
+                });
+
+            var subscribing = Task.Factory.StartNew(
+                () =>
+                {
+                    completing.Wait(cancellationToken);
+                    var thrown = Record.Exception(() => machine.States.Subscribe(_ => { }));
+                    attempted.Set();
+                    return thrown;
+                },
+                cancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+
+            machine.Dispose();
+
+            var exception = await subscribing;
+            exception.ShouldBeOfType<ObjectDisposedException>();
+            attemptedInTime.ShouldBeTrue();
+        }
+
+        // The request to dispose and the end of a firing can meet at any point: whichever thread sees the other must
+        // complete the streams, once. Many short races give that window a chance to go wrong.
+        [Fact]
+        public async Task Should_Complete_Once_When_Disposed_As_Another_Thread_Fires()
+        {
+            var completions = new int[RaceCount];
+            var machines = CreateLights();
+
+            foreach (var (index, machine) in machines.Index())
+            {
+                machine.States.Subscribe(_ => { }, () => Interlocked.Increment(ref completions[index]));
+            }
+
+            var exceptions = await RaceWithDispose(machines, index => machines[index].Fire(LightTrigger.SwitchOn));
+
+            completions.ShouldAllBe(count => count == 1);
+            exceptions.ShouldAllBe(exception => exception is ObjectDisposedException);
+        }
+
+        [Fact]
+        public async Task Should_Throw_Nothing_Into_A_Source_That_Emits_As_The_Machine_Is_Disposed()
+        {
+            var machines = CreateLights();
+            var sources = machines.ConvertAll(_ => new Subject<LightTrigger>());
+
+            foreach (var (index, machine) in machines.Index())
+            {
+                machine.FireFrom(sources[index]);
+            }
+
+            var exceptions = await RaceWithDispose(machines, index => sources[index].OnNext(LightTrigger.SwitchOn));
+
+            exceptions.ShouldBeEmpty();
+            sources.ShouldAllBe(source => !source.HasObservers);
+        }
+
+        private const int RaceCount = 20_000;
+
+        private static List<StateMachine<LightState, LightTrigger>> CreateLights()
+        {
+            return [.. Enumerable.Range(0, RaceCount).Select(_ => CreateSwitchableLight())];
+        }
+
+        // Fires and disposes each machine on two threads at once, and returns what firing threw.
+        private static async Task<List<Exception>> RaceWithDispose(List<StateMachine<LightState, LightTrigger>> machines, Action<int> fire)
+        {
+            var cancellationToken = TestContext.Current.CancellationToken;
+            var exceptions = new List<Exception>();
+            using var together = new Barrier(2);
+
+            var firing = Task.Factory.StartNew(
+                () =>
+                {
+                    foreach (var index in Enumerable.Range(0, machines.Count))
+                    {
+                        together.SignalAndWait(cancellationToken);
+
+                        if (Record.Exception(() => fire.Invoke(index)) is { } exception)
+                        {
+                            exceptions.Add(exception);
+                        }
+                    }
+                },
+                cancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+
+            var disposing = Task.Factory.StartNew(
+                () =>
+                {
+                    foreach (var machine in machines)
+                    {
+                        together.SignalAndWait(cancellationToken);
+                        machine.Dispose();
+                    }
+                },
+                cancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+
+            await Task.WhenAll(firing, disposing);
+
+            return exceptions;
+        }
+
+        private static CompositeDisposable RecordEveryStream(StateMachine<LightState, LightTrigger> machine, List<string> events)
+        {
+            return
+            [
+                machine.States.Subscribe(state => events.Add($"States: {state}"), () => events.Add("States completed")),
+                machine.Transitioned.Subscribe(
+                    transition => events.Add($"Transitioned: {transition.Destination}"), () => events.Add("Transitioned completed")),
+                machine.TransitionCompleted.Subscribe(
+                    transition => events.Add($"TransitionCompleted: {transition.Destination}"),
+                    () => events.Add("TransitionCompleted completed")),
+                machine.Errors.Subscribe(error => events.Add($"Errors: {error.Trigger}"), () => events.Add("Errors completed"))
+            ];
+        }
+    }
+
     public class Equality : StateMachineFixture
     {
         private sealed record Step(string Name);

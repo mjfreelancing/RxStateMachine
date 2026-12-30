@@ -25,4 +25,12 @@ internal sealed class NotificationStream<TValue> : IObservable<TValue>
     {
         SubscriptionList<TValue>.Notify(_subscriptions.Current, value);
     }
+
+    /// <summary>
+    /// Completes every subscriber, and accepts no more. Never throws.
+    /// </summary>
+    internal void Complete()
+    {
+        SubscriptionList<TValue>.Complete(_subscriptions.Close());
+    }
 }

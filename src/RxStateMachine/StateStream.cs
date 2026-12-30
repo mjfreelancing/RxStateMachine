@@ -80,4 +80,22 @@ internal sealed class StateStream<TState> : IObservable<TState>
             return _subscriptions.Current;
         }
     }
+
+    /// <summary>
+    /// Completes every subscriber, and accepts no more. Never throws.
+    /// </summary>
+    internal void Complete()
+    {
+        Subscription<TState>[] subscriptions;
+
+        // Waits for a new subscriber on another thread to receive the current state, so that completion does not
+        // overlap it.
+        lock (_gate)
+        {
+            subscriptions = _subscriptions.Close();
+        }
+
+        // Outside the lock, so a subscriber that waits for another thread while it completes cannot block that thread.
+        SubscriptionList<TState>.Complete(subscriptions);
+    }
 }

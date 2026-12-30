@@ -34,13 +34,20 @@ namespace RxStateMachine;
 /// yet notified and the remaining actions. The machine stays in the destination, and the subscriber stays
 /// subscribed.
 /// </para>
+/// <para>
+/// Disposing the machine ends its inputs and completes its streams, which complete at no other time. A machine that
+/// is neither observed nor connected to a source holds nothing that needs disposing.
+/// </para>
 /// </remarks>
 /// <typeparam name="TState">The type of the machine's states.</typeparam>
 /// <typeparam name="TTrigger">The type of the machine's triggers.</typeparam>
-public sealed class StateMachine<TState, TTrigger>
+public sealed class StateMachine<TState, TTrigger> : IDisposable
     where TState : notnull
     where TTrigger : notnull
 {
+    // Takes the place of the firing thread's id while the machine is disposed between firings. A thread's id is positive.
+    private const int DisposingThreadId = -1;
+
     private readonly Dictionary<TState, StateConfiguration<TState, TTrigger>> _configurations = [];
     private readonly Dictionary<TTrigger, Type> _payloadTypes = [];
     private readonly Queue<(TTrigger Trigger, object? Payload, bool IsInput)> _queuedTriggers = [];
@@ -48,14 +55,29 @@ public sealed class StateMachine<TState, TTrigger>
     private readonly NotificationStream<Transition<TState, TTrigger>> _transitioned = new();
     private readonly NotificationStream<Transition<TState, TTrigger>> _transitionCompleted = new();
     private readonly ErrorStream<StateMachineError<TState, TTrigger>> _errors = new();
+    private readonly TriggerInputList _inputs = new();
     private bool _isConfigurationClosed;
     private int _firingThreadId;
     private bool _isDeciding;
 
+    // Disposal is requested at any time, but takes effect only between triggers, so the two are recorded separately.
+    private volatile bool _isDisposeRequested;
+    private volatile bool _isDisposed;
+
     /// <summary>
     /// Gets the current state.
     /// </summary>
-    public TState State { get; private set; }
+    /// <exception cref="ObjectDisposedException">The machine is disposed.</exception>
+    public TState State
+    {
+        get
+        {
+            ThrowIfDisposed();
+
+            return field;
+        }
+        private set;
+    }
 
     /// <summary>
     /// Gets the stream of the machine's state: the current state, then each change. It is not the list of
@@ -66,7 +88,8 @@ public sealed class StateMachine<TState, TTrigger>
     /// The stream is hot, and replays one value: a new subscriber receives the current state while it subscribes,
     /// on the subscribing thread, and then every later change. A change is notified on the thread that is firing,
     /// after <see cref="Transitioned" /> and before the destination's entry actions. A reentry is not notified,
-    /// because the state did not change. The stream never calls <see cref="IObserver{T}.OnError" />.
+    /// because the state did not change. The stream never calls <see cref="IObserver{T}.OnError" />, and completes when
+    /// the machine is disposed; subscribing after that throws <see cref="ObjectDisposedException" />.
     /// </para>
     /// <para>
     /// When a subscriber to <see cref="Transitioned" /> throws, that change is not notified here; <see cref="State" />
@@ -84,7 +107,8 @@ public sealed class StateMachine<TState, TTrigger>
     /// The stream is hot and replays nothing: a subscriber receives only the transitions after it subscribes. Each
     /// is notified on the thread that is firing, after the transition action and before the destination's entry
     /// actions, so <see cref="State" /> is already the destination. The stream never calls
-    /// <see cref="IObserver{T}.OnError" />.
+    /// <see cref="IObserver{T}.OnError" />, and completes when the machine is disposed; subscribing after that throws
+    /// <see cref="ObjectDisposedException" />.
     /// </para>
     /// <para>
     /// The stream carries results of kind <see cref="TransitionKind.Transitioned" /> and
@@ -101,7 +125,8 @@ public sealed class StateMachine<TState, TTrigger>
     /// <remarks>
     /// The stream is hot and replays nothing. It carries the same transitions as <see cref="Transitioned" />, on
     /// the thread that is firing, except one whose entry action threw, because that transition did not finish. The
-    /// stream never calls <see cref="IObserver{T}.OnError" />.
+    /// stream never calls <see cref="IObserver{T}.OnError" />, and completes when the machine is disposed; subscribing
+    /// after that throws <see cref="ObjectDisposedException" />.
     /// </remarks>
     public IObservable<Transition<TState, TTrigger>> TransitionCompleted => _transitionCompleted;
 
@@ -127,7 +152,8 @@ public sealed class StateMachine<TState, TTrigger>
     /// discarded. A subscriber can fire a trigger to recover: it is queued, and runs next, unless the failure was
     /// that another thread is firing. Failures on several threads are notified one at a time. An exception thrown by
     /// a subscriber is thrown into the source and is not reported again. The stream never calls
-    /// <see cref="IObserver{T}.OnError" />.
+    /// <see cref="IObserver{T}.OnError" />, and completes when the machine is disposed; subscribing after that throws
+    /// <see cref="ObjectDisposedException" />.
     /// </para>
     /// </remarks>
     public IObservable<StateMachineError<TState, TTrigger>> Errors => _errors;
@@ -153,10 +179,12 @@ public sealed class StateMachine<TState, TTrigger>
     /// <returns>The state's configuration.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="state" /> is <see langword="null" />.</exception>
     /// <exception cref="InvalidOperationException">The configuration is closed because a trigger has been fired.</exception>
+    /// <exception cref="ObjectDisposedException">The machine is disposed.</exception>
     public StateConfiguration<TState, TTrigger> Configure(TState state)
     {
         ArgumentNullException.ThrowIfNull(state);
 
+        ThrowIfDisposed();
         ThrowIfConfigurationClosed(state);
 
         if (!_configurations.TryGetValue(state, out var configuration))
@@ -186,10 +214,13 @@ public sealed class StateMachine<TState, TTrigger>
     /// The trigger already has a different payload type, or the configuration is closed because a trigger has
     /// been fired.
     /// </exception>
+    /// <exception cref="ObjectDisposedException">The machine is disposed.</exception>
     public TriggerWithPayload<TTrigger, TPayload> SetTriggerPayload<TPayload>(TTrigger trigger)
         where TPayload : notnull
     {
         ArgumentNullException.ThrowIfNull(trigger);
+
+        ThrowIfDisposed();
 
         if (_isConfigurationClosed)
         {
@@ -271,10 +302,12 @@ public sealed class StateMachine<TState, TTrigger>
     /// firing a trigger on this machine. The trigger that failed leaves the state unchanged; when it was queued
     /// from an action, what the triggers before it did stays.
     /// </exception>
+    /// <exception cref="ObjectDisposedException">The machine is disposed.</exception>
     public Transition<TState, TTrigger> Fire(TTrigger trigger)
     {
         ArgumentNullException.ThrowIfNull(trigger);
 
+        ThrowIfDisposed();
         ThrowIfPayloadTypeDiffers(trigger, null, "was fired", "Fire it");
 
         return FireTrigger(trigger, null);
@@ -307,12 +340,14 @@ public sealed class StateMachine<TState, TTrigger>
     /// firing a trigger on this machine. The trigger that failed leaves the state unchanged; when it was queued
     /// from an action, what the triggers before it did stays.
     /// </exception>
+    /// <exception cref="ObjectDisposedException">The machine is disposed.</exception>
     public Transition<TState, TTrigger> Fire<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger, TPayload payload)
         where TPayload : notnull
     {
         ArgumentNullException.ThrowIfNull(trigger);
         ArgumentNullException.ThrowIfNull(payload);
 
+        ThrowIfDisposed();
         ThrowIfPayloadTypeDiffers(trigger.Trigger, typeof(TPayload), "was fired", "Fire it");
 
         return FireTrigger(trigger.Trigger, payload);
@@ -356,9 +391,12 @@ public sealed class StateMachine<TState, TTrigger>
     /// <param name="source">The source of triggers.</param>
     /// <returns>The connection. Disposing it stops this input only.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="source" /> is <see langword="null" />.</exception>
+    /// <exception cref="ObjectDisposedException">The machine is disposed.</exception>
     public IDisposable FireFrom(IObservable<TTrigger> source)
     {
         ArgumentNullException.ThrowIfNull(source);
+
+        ThrowIfDisposed();
 
         return Connect(source, trigger => FireInputTrigger(trigger, null, null));
     }
@@ -381,15 +419,45 @@ public sealed class StateMachine<TState, TTrigger>
     /// <exception cref="ArgumentException">
     /// The machine does not declare <typeparamref name="TPayload" /> as the trigger's payload type.
     /// </exception>
+    /// <exception cref="ObjectDisposedException">The machine is disposed.</exception>
     public IDisposable FireFrom<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger, IObservable<TPayload> payloads)
         where TPayload : notnull
     {
         ArgumentNullException.ThrowIfNull(trigger);
         ArgumentNullException.ThrowIfNull(payloads);
 
+        ThrowIfDisposed();
         ThrowIfPayloadTypeDiffers(trigger.Trigger, typeof(TPayload), "was connected to an observable", "Connect it");
 
         return Connect(payloads, payload => FireInputTrigger(trigger.Trigger, payload, typeof(TPayload)));
+    }
+
+    /// <summary>
+    /// Disposes the machine: ends every input connected with <see cref="FireFrom(IObservable{TTrigger})" />, and completes
+    /// every stream. Every subscriber receives <see cref="IObserver{T}.OnCompleted" />, and nothing after it.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Disposing never throws, and disposing again does nothing. It is safe from any thread. Called while a trigger is
+    /// being fired, from an action, a subscriber or another thread, it returns at once and takes effect when that
+    /// trigger finishes, <see cref="TransitionCompleted" /> included; the triggers still queued are discarded. The
+    /// streams then complete on the thread that is firing.
+    /// </para>
+    /// <para>
+    /// An exception thrown by a subscriber while it completes is ignored, and the remaining subscribers still complete.
+    /// That includes a handler that an operator such as <c>Buffer</c> or <c>ToList</c> calls on completion, so such a
+    /// handler catches its own failures. An exception thrown by a source while it is unsubscribed is ignored too.
+    /// </para>
+    /// <para>
+    /// Afterwards firing a trigger, connecting a source, configuring the machine, reading <see cref="State" /> and
+    /// subscribing to a stream throw <see cref="ObjectDisposedException" />.
+    /// </para>
+    /// </remarks>
+    public void Dispose()
+    {
+        _isDisposeRequested = true;
+
+        CompleteDisposalUnlessFiring();
     }
 
     /// <summary>
@@ -418,9 +486,9 @@ public sealed class StateMachine<TState, TTrigger>
         }
     }
 
-    private static TriggerInput<TElement> Connect<TElement>(IObservable<TElement> source, Action<TElement> fire)
+    private TriggerInput<TElement> Connect<TElement>(IObservable<TElement> source, Action<TElement> fire)
     {
-        var input = new TriggerInput<TElement>(fire);
+        var input = new TriggerInput<TElement>(_inputs, fire);
         input.Connect(source);
 
         return input;
@@ -460,6 +528,11 @@ public sealed class StateMachine<TState, TTrigger>
             {
                 return;
             }
+        }
+        catch (Exception exception) when (_isDisposed || exception is ObjectDisposedException)
+        {
+            // The machine was disposed on another thread after the source emitted this element, so the input has ended.
+            return;
         }
         catch (Exception exception)
         {
@@ -501,9 +574,19 @@ public sealed class StateMachine<TState, TTrigger>
 
         if (firingThreadId != 0)
         {
+            // The other thread may be disposing the machine rather than firing.
+            ObjectDisposedException.ThrowIf(_isDisposed || firingThreadId == DisposingThreadId, typeof(StateMachine<,>));
+
             QueueTrigger(trigger, payload, isInput, firingThreadId == currentThreadId);
 
             return false;
+        }
+
+        if (_isDisposeRequested)
+        {
+            // Another thread asked for disposal since the caller checked, so this one completes it if need be.
+            FinishFiring();
+            ThrowIfDisposed();
         }
 
         _isConfigurationClosed = true;
@@ -517,14 +600,60 @@ public sealed class StateMachine<TState, TTrigger>
         // flag needs no reset here: FindApplicableRegistration and SelectDestination clear it themselves, even
         // when a guard or a destination function throws.
         _queuedTriggers.Clear();
-        Volatile.Write(ref _firingThreadId, 0);
+
+        if (_isDisposeRequested)
+        {
+            CompleteDisposal();
+        }
+
+        // A full fence, because disposal can be requested after the check above. This thread stops firing and then looks
+        // for a request; the disposing thread makes its request and then looks for a firing. One of them sees the other.
+        Interlocked.Exchange(ref _firingThreadId, 0);
+
+        if (_isDisposeRequested && !_isDisposed)
+        {
+            CompleteDisposalUnlessFiring();
+        }
+    }
+
+    // While a trigger is being fired this does nothing, because the firing thread completes the disposal when it finishes.
+    private void CompleteDisposalUnlessFiring()
+    {
+        if (Interlocked.CompareExchange(ref _firingThreadId, DisposingThreadId, 0) == 0)
+        {
+            FinishFiring();
+        }
+    }
+
+    // Runs only on the thread that holds the firing, so it cannot run twice at once or overlap a transition.
+    private void CompleteDisposal()
+    {
+        if (_isDisposed)
+        {
+            return;
+        }
+
+        // Set first, so a source or a subscriber that calls the machine while it ends finds it disposed.
+        _isDisposed = true;
+
+        _inputs.EndAll();
+
+        _states.Complete();
+        _transitioned.Complete();
+        _transitionCompleted.Complete();
+        _errors.Complete();
+    }
+
+    private void ThrowIfDisposed()
+    {
+        ObjectDisposedException.ThrowIf(_isDisposed, typeof(StateMachine<,>));
     }
 
     private void RunQueuedTriggers(bool isInputOutermost)
     {
         // A loop, not recursion: a trigger fired from an action is queued, so a chain of any length keeps the
         // stack at one firing.
-        while (_queuedTriggers.TryDequeue(out var queued))
+        while (!_isDisposeRequested && _queuedTriggers.TryDequeue(out var queued))
         {
             // A trigger queued by a call to Fire has a caller to throw to only when the outermost call is a Fire.
             if (isInputOutermost || queued.IsInput)

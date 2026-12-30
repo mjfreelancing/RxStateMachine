@@ -5,7 +5,7 @@ namespace RxStateMachine.Benchmarks;
 // Each benchmark fires one trigger on a machine that toggles between two states, so every operation is a
 // complete transition from a steady state. Allocated bytes are the figures the allocation history records.
 [MemoryDiagnoser]
-public class TransitionBenchmarks
+public class TransitionBenchmarks : IDisposable
 {
     private readonly StateMachine<SwitchState, SwitchTrigger> _simpleMachine = new(SwitchState.Off);
     private readonly StateMachine<SwitchState, SwitchTrigger> _guardedMachine = new(SwitchState.Off);
@@ -23,6 +23,16 @@ public class TransitionBenchmarks
         _dim = _payloadMachine.SetTriggerPayload<int>(SwitchTrigger.Dim);
         _payloadMachine.Configure(SwitchState.Off).PermitIf(_dim, SwitchState.On, brightness => brightness > 0);
         _payloadMachine.Configure(SwitchState.On).PermitIf(_dim, SwitchState.Off, brightness => brightness > 0);
+    }
+
+    [GlobalCleanup]
+    public void Dispose()
+    {
+        _simpleMachine.Dispose();
+        _guardedMachine.Dispose();
+        _payloadMachine.Dispose();
+
+        GC.SuppressFinalize(this);
     }
 
     [Benchmark]

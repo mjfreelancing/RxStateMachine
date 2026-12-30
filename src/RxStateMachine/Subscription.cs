@@ -39,4 +39,23 @@ internal sealed class Subscription<TValue> : IDisposable
     {
         Volatile.Read(ref _observer)?.OnNext(value);
     }
+
+    /// <summary>
+    /// Completes the observer, unless the subscription is disposed, and ends the subscription. Never throws.
+    /// </summary>
+    internal void Complete()
+    {
+        var observer = Interlocked.Exchange(ref _observer, null);
+
+        try
+        {
+            observer?.OnCompleted();
+        }
+        catch (Exception)
+        {
+            // Ignored, because disposing a machine never throws: the exception could hide the one that is already
+            // leaving a using block, or come out of a firing that succeeded, and the remaining subscribers still have
+            // to complete.
+        }
+    }
 }

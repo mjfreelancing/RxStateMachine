@@ -80,6 +80,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   payload, state and exception of each failure of a trigger that came from a connected source. While it has a
   subscriber the source stays connected; while it has none, the exception is thrown back into the source. A
   failure of `Fire` is thrown to its caller, as before.
+- `StateMachine<TState, TTrigger>` is `IDisposable`. Disposing it ends every input and completes every stream, and
+  never throws; during a firing it takes effect when the current trigger finishes, and discards the triggers
+  still queued. Firing, connecting a source, configuring, reading `State` and subscribing to a stream then
+  throw `ObjectDisposedException`.
 - `Transition<TState, TTrigger>.IsReentry`, `true` exactly when the kind is `TransitionKind.Reentered`.
 - The package readme has a getting-started example, and links to a page explaining how transitions work.
 

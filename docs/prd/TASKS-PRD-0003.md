@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0003-observable-surface.md`
 - Status: In Progress
 - Started: 2026-12-30
-- Progress: 19/59
+- Progress: 23/59
 
 ## Settled for delivery
 
@@ -153,14 +153,20 @@ namespace, one per file. Test classes named below are nested in `StateMachineFix
 - Requirements: F1–F3, A4; I12, I13.
 - Touches: `StateMachine.cs`, the stream and input types; `StateMachineFixture.cs`.
 - Validation: as Stage 1.
-- Progress: 0/4 complete
+- Progress: 4/4 complete
 - Notes: F2 names the machine's members. A `StateConfiguration` kept from before disposal is not covered and
   is left unchanged.
+  - Of 30 new tests, 27 started red against an empty `Dispose`. A review of the first implementation added three
+    more: two failed until it was fixed (completing subscribers under a stream's lock, and a trigger arriving
+    during disposal reported as an overlap), and one was already green.
+  - Two tests race firing against disposal on 20,000 machines each. In scratch copies without each of the four
+    guards against that race, they failed 5, 4, 5 and 5 of 5 runs.
+  - The benchmark class now owns disposable machines, so it is disposable too.
 
-- [ ] 5.1 **Tests (red)** — `Disposal`: every stream completes, with no further value; every input ends, and a later element is ignored; a second `Dispose` does nothing; `Fire`, `FireFrom`, `Configure`, `SetTriggerPayload`, `State` and subscribing to each stream throw `ObjectDisposedException`; disposing from an action, a subscriber and another thread during a firing takes effect when the current trigger finishes, with `TransitionCompleted` delivered first and queued triggers discarded; a throwing `OnCompleted` neither escapes `Dispose` nor stops the others completing; an operator chain sees completion
-- [ ] 5.2 **Green** — `IDisposable`, the deferred disposal and the disposed checks
-- [ ] 5.3 Public API file, XML documentation and `CHANGELOG.md` updated
-- [ ] 5.4 Run the targeted tests on both targets and format the changed files
+- [x] 5.1 **Tests (red)** — `Disposal`: every stream completes, with no further value; every input ends, and a later element is ignored; a second `Dispose` does nothing; `Fire`, `FireFrom`, `Configure`, `SetTriggerPayload`, `State` and subscribing to each stream throw `ObjectDisposedException`; disposing from an action, a subscriber and another thread during a firing takes effect when the current trigger finishes, with `TransitionCompleted` delivered first and queued triggers discarded; a throwing `OnCompleted` neither escapes `Dispose` nor stops the others completing; an operator chain sees completion
+- [x] 5.2 **Green** — `IDisposable`, the deferred disposal and the disposed checks
+- [x] 5.3 Public API file, XML documentation and `CHANGELOG.md` updated
+- [x] 5.4 Run the targeted tests on both targets and format the changed files
 
 ## Stage 6 — Benchmarks and the allocation history
 

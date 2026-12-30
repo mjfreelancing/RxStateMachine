@@ -35,4 +35,21 @@ internal sealed class ErrorStream<TError> : IObservable<TError>
             return subscriptions.Length > 0;
         }
     }
+
+    /// <summary>
+    /// Completes every subscriber, and accepts no more. Never throws.
+    /// </summary>
+    internal void Complete()
+    {
+        Subscription<TError>[] subscriptions;
+
+        // Waits for a failure being notified on another thread, so that completion does not overlap it.
+        lock (_gate)
+        {
+            subscriptions = _subscriptions.Close();
+        }
+
+        // Outside the lock, so a subscriber that waits for another thread while it completes cannot block that thread.
+        SubscriptionList<TError>.Complete(subscriptions);
+    }
 }

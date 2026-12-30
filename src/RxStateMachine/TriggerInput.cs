@@ -11,6 +11,7 @@ namespace RxStateMachine;
 /// <typeparam name="TElement">The type of the source's elements.</typeparam>
 internal sealed class TriggerInput<TElement> : IObserver<TElement>, IDisposable
 {
+    private readonly TriggerInputList _inputs;
     private readonly Action<TElement> _fire;
 
     // Also records whether the input has ended, because a source may keep emitting after it is unsubscribed.
@@ -19,9 +20,11 @@ internal sealed class TriggerInput<TElement> : IObserver<TElement>, IDisposable
     /// <summary>
     /// Creates an input that is not yet connected.
     /// </summary>
+    /// <param name="inputs">The list that holds the input until it ends.</param>
     /// <param name="fire">Fires the trigger for an element.</param>
-    internal TriggerInput(Action<TElement> fire)
+    internal TriggerInput(TriggerInputList inputs, Action<TElement> fire)
     {
+        _inputs = inputs;
         _fire = fire;
     }
 
@@ -29,8 +32,12 @@ internal sealed class TriggerInput<TElement> : IObserver<TElement>, IDisposable
     /// Subscribes to the source. An exception it throws propagates, and the input ends.
     /// </summary>
     /// <param name="source">The source to take elements from.</param>
+    /// <exception cref="ObjectDisposedException">The machine is disposed.</exception>
     internal void Connect(IObservable<TElement> source)
     {
+        // Added first, because the source may emit a trigger that disposes the machine while it is being subscribed to.
+        _inputs.Add(this);
+
         try
         {
             _subscription.Disposable = source.Subscribe(this);
@@ -47,6 +54,8 @@ internal sealed class TriggerInput<TElement> : IObserver<TElement>, IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
+        // Removed first, because unsubscribing runs the source's code, which may throw.
+        _inputs.Remove(this);
         _subscription.Dispose();
     }
 
