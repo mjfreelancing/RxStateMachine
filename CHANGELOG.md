@@ -76,6 +76,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   trigger, and fires each element as `Fire` would. It returns an `IDisposable` that stops that input only. A
   source's error is thrown on the thread that raised it and ends the input; its completion ends the input
   silently.
+- `StateMachine<TState, TTrigger>.Errors`, an observable of `StateMachineError<TState, TTrigger>`: the trigger,
+  payload, state and exception of each failure of a trigger that came from a connected source. While it has a
+  subscriber the source stays connected; while it has none, the exception is thrown back into the source. A
+  failure of `Fire` is thrown to its caller, as before.
 - `Transition<TState, TTrigger>.IsReentry`, `true` exactly when the kind is `TransitionKind.Reentered`.
 - The package readme has a getting-started example, and links to a page explaining how transitions work.
 

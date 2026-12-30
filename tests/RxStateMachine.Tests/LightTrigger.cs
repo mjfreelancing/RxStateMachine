@@ -1,6 +1,6 @@
 namespace RxStateMachine.Tests;
 
-internal enum LightTrigger
+public enum LightTrigger
 {
     SwitchOn,
     SwitchOff,

@@ -52,6 +52,7 @@ RxStateMachine.StateConfiguration<TState, TTrigger>.PermitReentryIf(TTrigger tri
 RxStateMachine.StateConfiguration<TState, TTrigger>.PermitReentryIf<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, System.Func<TPayload, bool>! guard, string? guardDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
 RxStateMachine.StateMachine<TState, TTrigger>
 RxStateMachine.StateMachine<TState, TTrigger>.Configure(TState state) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateMachine<TState, TTrigger>.Errors.get -> System.IObservable<RxStateMachine.StateMachineError<TState, TTrigger>!>!
 RxStateMachine.StateMachine<TState, TTrigger>.Fire(TTrigger trigger) -> RxStateMachine.Transition<TState, TTrigger>!
 RxStateMachine.StateMachine<TState, TTrigger>.Fire<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, TPayload payload) -> RxStateMachine.Transition<TState, TTrigger>!
 RxStateMachine.StateMachine<TState, TTrigger>.FireFrom(System.IObservable<TTrigger>! source) -> System.IDisposable!
@@ -62,6 +63,13 @@ RxStateMachine.StateMachine<TState, TTrigger>.StateMachine(TState initialState) 
 RxStateMachine.StateMachine<TState, TTrigger>.States.get -> System.IObservable<TState>!
 RxStateMachine.StateMachine<TState, TTrigger>.TransitionCompleted.get -> System.IObservable<RxStateMachine.Transition<TState, TTrigger>!>!
 RxStateMachine.StateMachine<TState, TTrigger>.Transitioned.get -> System.IObservable<RxStateMachine.Transition<TState, TTrigger>!>!
+RxStateMachine.StateMachineError<TState, TTrigger>
+RxStateMachine.StateMachineError<TState, TTrigger>.<Clone>$() -> RxStateMachine.StateMachineError<TState, TTrigger>!
+RxStateMachine.StateMachineError<TState, TTrigger>.Equals(RxStateMachine.StateMachineError<TState, TTrigger>? other) -> bool
+RxStateMachine.StateMachineError<TState, TTrigger>.Exception.get -> System.Exception!
+RxStateMachine.StateMachineError<TState, TTrigger>.Payload.get -> object?
+RxStateMachine.StateMachineError<TState, TTrigger>.State.get -> TState
+RxStateMachine.StateMachineError<TState, TTrigger>.Trigger.get -> TTrigger
 RxStateMachine.Transition<TState, TTrigger>
 RxStateMachine.Transition<TState, TTrigger>.<Clone>$() -> RxStateMachine.Transition<TState, TTrigger>!
 RxStateMachine.Transition<TState, TTrigger>.Destination.get -> TState
@@ -82,12 +90,17 @@ RxStateMachine.TriggerWithPayload<TTrigger, TPayload>
 RxStateMachine.TriggerWithPayload<TTrigger, TPayload>.<Clone>$() -> RxStateMachine.TriggerWithPayload<TTrigger, TPayload>!
 RxStateMachine.TriggerWithPayload<TTrigger, TPayload>.Equals(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>? other) -> bool
 RxStateMachine.TriggerWithPayload<TTrigger, TPayload>.Trigger.get -> TTrigger
+override RxStateMachine.StateMachineError<TState, TTrigger>.Equals(object? obj) -> bool
+override RxStateMachine.StateMachineError<TState, TTrigger>.GetHashCode() -> int
+override RxStateMachine.StateMachineError<TState, TTrigger>.ToString() -> string!
 override RxStateMachine.Transition<TState, TTrigger>.Equals(object? obj) -> bool
 override RxStateMachine.Transition<TState, TTrigger>.GetHashCode() -> int
 override RxStateMachine.Transition<TState, TTrigger>.ToString() -> string!
 override RxStateMachine.TriggerWithPayload<TTrigger, TPayload>.Equals(object? obj) -> bool
 override RxStateMachine.TriggerWithPayload<TTrigger, TPayload>.GetHashCode() -> int
 override RxStateMachine.TriggerWithPayload<TTrigger, TPayload>.ToString() -> string!
+static RxStateMachine.StateMachineError<TState, TTrigger>.operator !=(RxStateMachine.StateMachineError<TState, TTrigger>? left, RxStateMachine.StateMachineError<TState, TTrigger>? right) -> bool
+static RxStateMachine.StateMachineError<TState, TTrigger>.operator ==(RxStateMachine.StateMachineError<TState, TTrigger>? left, RxStateMachine.StateMachineError<TState, TTrigger>? right) -> bool
 static RxStateMachine.Transition<TState, TTrigger>.operator !=(RxStateMachine.Transition<TState, TTrigger>? left, RxStateMachine.Transition<TState, TTrigger>? right) -> bool
 static RxStateMachine.Transition<TState, TTrigger>.operator ==(RxStateMachine.Transition<TState, TTrigger>? left, RxStateMachine.Transition<TState, TTrigger>? right) -> bool
 static RxStateMachine.TriggerWithPayload<TTrigger, TPayload>.operator !=(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>? left, RxStateMachine.TriggerWithPayload<TTrigger, TPayload>? right) -> bool

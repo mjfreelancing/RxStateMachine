@@ -17,6 +17,20 @@ internal sealed class StateStream<TState> : IObservable<TState>
     private TState _state;
 
     /// <summary>
+    /// Gets the state most recently committed. Safe to read from any thread.
+    /// </summary>
+    internal TState Current
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _state;
+            }
+        }
+    }
+
+    /// <summary>
     /// Creates a stream that starts at a state.
     /// </summary>
     /// <param name="initialState">The state the machine starts in.</param>

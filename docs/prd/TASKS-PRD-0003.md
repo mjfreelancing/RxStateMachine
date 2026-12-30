@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0003-observable-surface.md`
 - Status: In Progress
 - Started: 2026-12-30
-- Progress: 14/59
+- Progress: 19/59
 
 ## Settled for delivery
 
@@ -134,13 +134,18 @@ namespace, one per file. Test classes named below are nested in `StateMachineFix
 - Requirements: D1–D5, E4, E6; I6, I8, I10, I14; A2 and A3 for `Errors`.
 - Touches: new `StateMachineError.cs`, `StateMachine.cs`, the input and stream types; `StateMachineFixture.cs`.
 - Validation: as Stage 1.
-- Progress: 0/5 complete
+- Progress: 5/5 complete
+- Notes: of 26 new tests, 22 started red. Already green: the two unwatched rethrows, and the two tests of
+  sources that share a `Synchronize` lock or are merged.
+  - A payload of the wrong type has no test of its own, because it cannot reach the machine: `FireFrom` checks
+    the type when it connects, and a declared type cannot change.
+  - The overlap test failed 10 of 10 runs in a scratch copy without the lock in the errors stream.
 
-- [ ] 4.1 **Tests (red for publishing, already green for the unwatched rethrow)** — `Errors`: one test per kind of input failure (unhandled; a guard, an action and a destination function that throw; a throwing subscriber; overlap with another thread; a missing, wrong or null payload; a push from inside a guard), each checking the trigger, payload, state and same exception instance; the input continues afterwards; no replay; nothing published for a failing `Fire`; with no subscriber, the same instance with its original stack trace reaches the source; a `null` trigger is always rethrown; a throwing `Errors` subscriber reaches the source and is not published again; a recovery trigger fired from `Errors` runs
-- [ ] 4.2 **Mixed-origin tests (red)** — an input trigger queued during a `Fire` fails: watched, it is published and `Fire` returns its own transition; unwatched, it leaves the outermost call; a trigger an action fires during an input trigger fails: published, naming that trigger; the rest of the queue is discarded in each case; failures on two threads reach one subscriber without overlapping; **already green:** inputs on two threads that share a `Synchronize` lock, or are merged, have every trigger processed with no failure
-- [ ] 4.3 **Green** — `StateMachineError`, `Errors`, the origin of queued triggers, and publish or rethrow
-- [ ] 4.4 Public API file, XML documentation and `CHANGELOG.md` updated
-- [ ] 4.5 Run the targeted tests and format the changed files
+- [x] 4.1 **Tests (red for publishing, already green for the unwatched rethrow)** — `Errors`: one test per kind of input failure (unhandled; a guard, an action and a destination function that throw; a throwing subscriber; overlap with another thread; a missing, wrong or null payload; a push from inside a guard), each checking the trigger, payload, state and same exception instance; the input continues afterwards; no replay; nothing published for a failing `Fire`; with no subscriber, the same instance with its original stack trace reaches the source; a `null` trigger is always rethrown; a throwing `Errors` subscriber reaches the source and is not published again; a recovery trigger fired from `Errors` runs
+- [x] 4.2 **Mixed-origin tests (red)** — an input trigger queued during a `Fire` fails: watched, it is published and `Fire` returns its own transition; unwatched, it leaves the outermost call; a trigger an action fires during an input trigger fails: published, naming that trigger; the rest of the queue is discarded in each case; failures on two threads reach one subscriber without overlapping; **already green:** inputs on two threads that share a `Synchronize` lock, or are merged, have every trigger processed with no failure
+- [x] 4.3 **Green** — `StateMachineError`, `Errors`, the origin of queued triggers, and publish or rethrow
+- [x] 4.4 Public API file, XML documentation and `CHANGELOG.md` updated
+- [x] 4.5 Run the targeted tests and format the changed files
 
 ## Stage 5 — Disposal
 

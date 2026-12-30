@@ -23,10 +23,10 @@ namespace RxStateMachine;
 /// that do not overlap are allowed.
 /// </para>
 /// <para>
-/// The machine can be observed through <see cref="States" />, <see cref="Transitioned" /> and
-/// <see cref="TransitionCompleted" />. Subscribers are notified synchronously, on the thread that is firing and
-/// before the call that fired the trigger returns, so a slow subscriber delays the firing. Subscribing and
-/// unsubscribing are safe from any thread, including while another thread is firing.
+/// The machine can be observed through <see cref="States" />, <see cref="Transitioned" />,
+/// <see cref="TransitionCompleted" /> and <see cref="Errors" />. Subscribers are notified synchronously, on the
+/// thread that is firing and before the call that fired the trigger returns, so a slow subscriber delays the
+/// firing. Subscribing and unsubscribing are safe from any thread, including while another thread is firing.
 /// </para>
 /// <para>
 /// A subscriber behaves as an action does. A trigger it fires is queued. An exception it throws leaves the call
@@ -43,10 +43,11 @@ public sealed class StateMachine<TState, TTrigger>
 {
     private readonly Dictionary<TState, StateConfiguration<TState, TTrigger>> _configurations = [];
     private readonly Dictionary<TTrigger, Type> _payloadTypes = [];
-    private readonly Queue<(TTrigger Trigger, object? Payload)> _queuedTriggers = [];
+    private readonly Queue<(TTrigger Trigger, object? Payload, bool IsInput)> _queuedTriggers = [];
     private readonly StateStream<TState> _states;
     private readonly NotificationStream<Transition<TState, TTrigger>> _transitioned = new();
     private readonly NotificationStream<Transition<TState, TTrigger>> _transitionCompleted = new();
+    private readonly ErrorStream<StateMachineError<TState, TTrigger>> _errors = new();
     private bool _isConfigurationClosed;
     private int _firingThreadId;
     private bool _isDeciding;
@@ -103,6 +104,33 @@ public sealed class StateMachine<TState, TTrigger>
     /// stream never calls <see cref="IObserver{T}.OnError" />.
     /// </remarks>
     public IObservable<Transition<TState, TTrigger>> TransitionCompleted => _transitionCompleted;
+
+    /// <summary>
+    /// Gets the stream of failures of triggers that came from a connected source, and so have no caller to throw to.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The stream is hot and replays nothing. While it has a subscriber, a trigger from a source connected with
+    /// <see cref="FireFrom(IObservable{TTrigger})" /> that fails is notified here, and the source stays connected and
+    /// can emit the next one. While it has none, the exception is thrown back into the source instead, so that a
+    /// failure nobody watches is not lost.
+    /// </para>
+    /// <para>
+    /// A trigger fails when the state does not handle it, when a guard, an action, a destination function or a
+    /// subscriber throws, when another thread is firing, or when a call to <see cref="Fire(TTrigger)" /> would reject
+    /// its arguments. A trigger queued while a source's trigger is the outermost one is reported in the same way. A
+    /// blocked trigger is not a failure. A failure of a call to <see cref="Fire(TTrigger)" /> is thrown to its caller
+    /// and never appears here.
+    /// </para>
+    /// <para>
+    /// The notification arrives on the thread the trigger failed on, after the triggers queued behind it are
+    /// discarded. A subscriber can fire a trigger to recover: it is queued, and runs next, unless the failure was
+    /// that another thread is firing. Failures on several threads are notified one at a time. An exception thrown by
+    /// a subscriber is thrown into the source and is not reported again. The stream never calls
+    /// <see cref="IObserver{T}.OnError" />.
+    /// </para>
+    /// </remarks>
+    public IObservable<StateMachineError<TState, TTrigger>> Errors => _errors;
 
     /// <summary>
     /// Creates a machine in its initial state. Creating it runs no action.
@@ -220,10 +248,11 @@ public sealed class StateMachine<TState, TTrigger>
     /// <see cref="TransitionKind.Queued" />, whose destination is the current state. Its arguments are
     /// checked when it is fired. Queued triggers run in the order they were fired, in a loop, after the current
     /// firing's last entry action and before the outermost call returns; the outermost call returns the transition
-    /// for its own trigger. When a queued trigger is
-    /// unhandled or faults, the exception propagates out of the outermost call, with the state settled as
-    /// described above, and the triggers still queued behind it are discarded. A guard or a destination function
-    /// that fires a trigger throws <see cref="InvalidOperationException" />.
+    /// for its own trigger. When a queued trigger is unhandled or faults, the exception propagates out of the
+    /// outermost call, with the state settled as described above, and the triggers still queued behind it are
+    /// discarded. When that trigger came from a source connected with <see cref="FireFrom(IObservable{TTrigger})" />
+    /// and <see cref="Errors" /> has a subscriber, the failure is notified there instead. A guard or a destination
+    /// function that fires a trigger throws <see cref="InvalidOperationException" />.
     /// </para>
     /// </remarks>
     /// <param name="trigger">The trigger to fire.</param>
@@ -307,8 +336,11 @@ public sealed class StateMachine<TState, TTrigger>
     /// <see cref="Fire(TTrigger)" /> does.
     /// </para>
     /// <para>
-    /// An exception from firing a trigger is thrown back into the source. A source that emits while it is being
-    /// subscribed to therefore throws out of this method, and is then disconnected.
+    /// A trigger that fails is notified on <see cref="Errors" />, and the input stays connected. While
+    /// <see cref="Errors" /> has no subscriber, the exception is thrown back into the source instead, and most sources
+    /// then stop; when the failed trigger was queued, it is thrown from the outermost call. A <see langword="null" />
+    /// trigger is always thrown back. When a source throws while it is being subscribed to, the exception leaves this
+    /// method and that input ends.
     /// </para>
     /// <para>
     /// When the source fails, its error is thrown, with its original stack trace, on the thread that raised it, and
@@ -328,7 +360,7 @@ public sealed class StateMachine<TState, TTrigger>
     {
         ArgumentNullException.ThrowIfNull(source);
 
-        return Connect(source, trigger => Fire(trigger));
+        return Connect(source, trigger => FireInputTrigger(trigger, null, null));
     }
 
     /// <summary>
@@ -357,7 +389,7 @@ public sealed class StateMachine<TState, TTrigger>
 
         ThrowIfPayloadTypeDiffers(trigger.Trigger, typeof(TPayload), "was connected to an observable", "Connect it");
 
-        return Connect(payloads, payload => Fire(trigger, payload));
+        return Connect(payloads, payload => FireInputTrigger(trigger.Trigger, payload, typeof(TPayload)));
     }
 
     /// <summary>
@@ -396,40 +428,143 @@ public sealed class StateMachine<TState, TTrigger>
 
     private Transition<TState, TTrigger> FireTrigger(TTrigger trigger, object? payload)
     {
-        var currentThreadId = Environment.CurrentManagedThreadId;
-        var firingThreadId = Interlocked.CompareExchange(ref _firingThreadId, currentThreadId, 0);
-
-        if (firingThreadId != 0)
+        if (!TryStartFiring(trigger, payload, isInput: false))
         {
-            return QueueTrigger(trigger, payload, firingThreadId == currentThreadId);
+            return new Transition<TState, TTrigger>(State, State, trigger, TransitionKind.Queued, payload, []);
         }
 
         try
         {
-            _isConfigurationClosed = true;
-
             var transition = RunTrigger(trigger, payload);
-
-            // A loop, not recursion: a trigger fired from an action is queued, so a chain of any length keeps the
-            // stack at one firing.
-            while (_queuedTriggers.TryDequeue(out var queued))
-            {
-                RunTrigger(queued.Trigger, queued.Payload);
-            }
+            RunQueuedTriggers(isInputOutermost: false);
 
             return transition;
         }
         finally
         {
-            // A failure discards the triggers still queued, and the machine accepts the next call. The deciding
-            // flag needs no reset here: FindApplicableRegistration and SelectDestination clear it themselves, even
-            // when a guard or a destination function throws.
-            _queuedTriggers.Clear();
-            Volatile.Write(ref _firingThreadId, 0);
+            FinishFiring();
         }
     }
 
-    private Transition<TState, TTrigger> QueueTrigger(TTrigger trigger, object? payload, bool isFiringThread)
+    // Fires a trigger from a connected source, which has no caller to return a result or throw an exception to.
+    private void FireInputTrigger(TTrigger trigger, object? payload, Type? payloadType)
+    {
+        // An error cannot carry a null trigger, so this one always reaches the source.
+        ArgumentNullException.ThrowIfNull(trigger);
+
+        try
+        {
+            ThrowIfPayloadIsRejected(trigger, payload, payloadType);
+
+            if (!TryStartFiring(trigger, payload, isInput: true))
+            {
+                return;
+            }
+        }
+        catch (Exception exception)
+        {
+            if (!TryReportFailure(trigger, payload, exception))
+            {
+                throw;
+            }
+
+            return;
+        }
+
+        // Outside the try above, so an exception thrown by a subscriber to the errors is not reported as another.
+        try
+        {
+            RunInputTrigger(trigger, payload);
+            RunQueuedTriggers(isInputOutermost: true);
+        }
+        finally
+        {
+            FinishFiring();
+        }
+    }
+
+    private void ThrowIfPayloadIsRejected(TTrigger trigger, object? payload, Type? payloadType)
+    {
+        if (payloadType is not null)
+        {
+            ArgumentNullException.ThrowIfNull(payload);
+        }
+
+        ThrowIfPayloadTypeDiffers(trigger, payloadType, "was fired", "Fire it");
+    }
+
+    // Returns false when the calling thread is already firing: the trigger is then queued.
+    private bool TryStartFiring(TTrigger trigger, object? payload, bool isInput)
+    {
+        var currentThreadId = Environment.CurrentManagedThreadId;
+        var firingThreadId = Interlocked.CompareExchange(ref _firingThreadId, currentThreadId, 0);
+
+        if (firingThreadId != 0)
+        {
+            QueueTrigger(trigger, payload, isInput, firingThreadId == currentThreadId);
+
+            return false;
+        }
+
+        _isConfigurationClosed = true;
+
+        return true;
+    }
+
+    private void FinishFiring()
+    {
+        // A failure discards the triggers still queued, and the machine accepts the next call. The deciding
+        // flag needs no reset here: FindApplicableRegistration and SelectDestination clear it themselves, even
+        // when a guard or a destination function throws.
+        _queuedTriggers.Clear();
+        Volatile.Write(ref _firingThreadId, 0);
+    }
+
+    private void RunQueuedTriggers(bool isInputOutermost)
+    {
+        // A loop, not recursion: a trigger fired from an action is queued, so a chain of any length keeps the
+        // stack at one firing.
+        while (_queuedTriggers.TryDequeue(out var queued))
+        {
+            // A trigger queued by a call to Fire has a caller to throw to only when the outermost call is a Fire.
+            if (isInputOutermost || queued.IsInput)
+            {
+                RunInputTrigger(queued.Trigger, queued.Payload);
+            }
+            else
+            {
+                RunTrigger(queued.Trigger, queued.Payload);
+            }
+        }
+    }
+
+    private void RunInputTrigger(TTrigger trigger, object? payload)
+    {
+        try
+        {
+            RunTrigger(trigger, payload);
+        }
+        catch (Exception exception)
+        {
+            // Discarded before the failure is reported, so a trigger fired from that notification is kept and runs.
+            _queuedTriggers.Clear();
+
+            if (!TryReportFailure(trigger, payload, exception))
+            {
+                throw;
+            }
+        }
+    }
+
+    private bool TryReportFailure(TTrigger trigger, object? payload, Exception exception)
+    {
+        // Read from the stream, because another thread may be committing a state while this one reports a failure.
+        var error = new StateMachineError<TState, TTrigger>(trigger, payload, _states.Current, exception);
+
+        return _errors.TryNotify(error);
+    }
+
+    private void QueueTrigger(TTrigger trigger, object? payload, bool isInput, bool isFiringThread)
     {
         if (!isFiringThread)
         {
@@ -445,9 +580,7 @@ public sealed class StateMachine<TState, TTrigger>
                 "and must not fire one. Fire it from an action, where it is queued.");
         }
 
-        _queuedTriggers.Enqueue((trigger, payload));
-
-        return new Transition<TState, TTrigger>(State, State, trigger, TransitionKind.Queued, payload, []);
+        _queuedTriggers.Enqueue((trigger, payload, isInput));
     }
 
     private Transition<TState, TTrigger> RunTrigger(TTrigger trigger, object? payload)
