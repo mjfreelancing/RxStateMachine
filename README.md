@@ -39,14 +39,14 @@ The established .NET state machine libraries are built around events and imperat
 RxStateMachine keeps their familiar fluent configuration style, but makes the machine **natively
 observable**:
 
-- **Producer.** The machine exposes its current state, transitions, guard results, permitted triggers
-  and errors as observable streams, so UI binding, telemetry and persistence are plain LINQ over a
-  stream.
+- **Producer.** The machine exposes its current state, its transitions and the failures of triggers it
+  receives from observables as observable streams, so UI binding, telemetry and persistence are plain
+  LINQ over a stream.
 - **Consumer.** Triggers can be pushed imperatively with `Fire(...)`, or wired straight from any other
   observable — a message bus, UI events, timers, webhooks — with no adapters.
 
 Underneath, the transition engine is a classic imperative state machine (guards, entry/exit actions,
-async work, validation), so business logic stays readable and debuggable while every outcome is
+async work, validation), so business logic stays readable and debuggable while every transition is
 available to reactive consumers. A caller who only ever uses `Fire()` should not need to know Rx.
 
 ## Goals
