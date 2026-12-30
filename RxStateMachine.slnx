@@ -4,8 +4,11 @@
   </Folder>
   <Folder Name="/samples/">
     <Project Path="samples/ConnectionLifecycle/ConnectionLifecycle.csproj" />
+    <Project Path="samples/DeviceConnection/DeviceConnection.csproj" />
     <Project Path="samples/OrderLifecycle/OrderLifecycle.csproj" />
+    <Project Path="samples/OrderProgress/OrderProgress.csproj" />
     <Project Path="samples/SignupWizard/SignupWizard.csproj" />
+    <Project Path="samples/StreamComparison/StreamComparison.csproj" />
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/RxStateMachine/RxStateMachine.csproj" />

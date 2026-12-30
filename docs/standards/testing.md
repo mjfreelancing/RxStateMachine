@@ -329,6 +329,10 @@ sample is built and run by the build script, locally and in CI ([build.md](build
 silently stop working. A sample is not where behaviour is proven: everything a sample shows is also
 covered by the test suite.
 
+Each sample has its own `README.md`, a short overview to read before the source: what the sample does, why it
+exists (what it demonstrates), how to run it and where to read more. It does not repeat the code or its
+comments.
+
 The samples area is created with the first sample, by the PRD that ships it, together with the step
 that runs it. There is no empty placeholder before then. Each PRD says which samples it ships, if any;
 there is no rule that every use case gets one. The samples are indexed in

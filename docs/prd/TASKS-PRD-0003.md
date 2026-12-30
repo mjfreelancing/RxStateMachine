@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0003-observable-surface.md`
 - Status: In Progress
 - Started: 2026-12-30
-- Progress: 27/60
+- Progress: 33/60
 
 ## Settled for delivery
 
@@ -204,19 +204,20 @@ namespace, one per file. Test classes named below are nested in `StateMachineFix
   `README.md` in the three existing sample folders; `samples/README.md`, `docs/standards/testing.md`
   (rule 27), `RxStateMachine.slnx`.
 - Validation: `pwsh ./build.ps1`, which builds and runs every sample.
-- Progress: 0/6 complete
+- Progress: 6/6 complete
 - Notes: Stages 1–5 already cover every behaviour shown, so no new tests. The code the root and package
   readmes will excerpt is kept in blocks that can be lifted whole, because `docs-check` matches readme code
   to samples line for line. Each sample is written with its own readme: what it does, why it exists, how to
   run it and where to read more, without repeating the code or its comments. Links to the pages Stage 9
   creates are added in 9.4.
+  - Each new sample was broken in a scratch copy, and each then exited with code 1.
 
-- [ ] 7.1 **OrderProgress** and its readme — `States` drives a printed progress line and `Transitioned` logs each step
-- [ ] 7.2 **DeviceConnection** and its readme — connection events from `ToObservable` drive the device, with no waiting; a failing input trigger is seen on `Errors` and the input carries on
-- [ ] 7.3 **StreamComparison** and its readme — what `Fire` returns and what each stream reports for a move, a reentry, an internal transition, a blocked trigger and a late subscriber
-- [ ] 7.4 **Existing samples** — readmes for OrderLifecycle, ConnectionLifecycle and SignupWizard; rule 27 of [testing.md](../standards/testing.md) says that a sample has a readme
-- [ ] 7.5 **Index** — the three new samples added to the solution and to `samples/README.md`, whose rows all link to the sample's readme
-- [ ] 7.6 Run `pwsh ./build.ps1` and format the changed files
+- [x] 7.1 **OrderProgress** and its readme — `States` drives a printed progress line and `Transitioned` logs each step
+- [x] 7.2 **DeviceConnection** and its readme — connection events from `ToObservable` drive the device, with no waiting; a failing input trigger is seen on `Errors` and the input carries on
+- [x] 7.3 **StreamComparison** and its readme — what `Fire` returns and what each stream reports for a move, a reentry, an internal transition, a blocked trigger and a late subscriber
+- [x] 7.4 **Existing samples** — readmes for OrderLifecycle, ConnectionLifecycle and SignupWizard; rule 27 of [testing.md](../standards/testing.md) says that a sample has a readme
+- [x] 7.5 **Index** — the three new samples added to the solution and to `samples/README.md`, whose rows all link to the sample's readme
+- [x] 7.6 Run `pwsh ./build.ps1` and format the changed files
 
 ## Stage 8 — Samples: threads, failures and disposal
 
