@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0003-observable-surface.md`
 - Status: In Progress
 - Started: 2026-12-30
-- Progress: 33/60
+- Progress: 39/60
 
 ## Settled for delivery
 
@@ -227,15 +227,18 @@ namespace, one per file. Test classes named below are nested in `StateMachineFix
   (new); `samples/README.md`, `RxStateMachine.slnx`.
 - Validation: `pwsh ./build.ps1`, which builds and runs every sample; VenueEntry and SlowDisplay 20 times each,
   because they use threads.
-- Progress: 0/6 complete
+- Progress: 6/6 complete
 - Notes: as Stage 7: no new tests, and each sample is written with its own readme.
+  - VenueEntry and SlowDisplay each passed 20 of 20 runs.
+  - In scratch copies, each sample exited non-zero when broken. In VenueEntry, hundreds of entries failed with no
+    `Synchronize`, and with a separate one on each turnstile; `Merge` instead of the shared lock worked.
 
-- [ ] 8.1 **VenueEntry** and its readme — turnstiles on several threads feed one machine through a shared lock; the number admitted always equals the capacity, and later arrivals are blocked; a comment says why a separate `Synchronize()` on each input is not enough, and that `Merge` also works
-- [ ] 8.2 **PaymentMessages** and its readme — a payload input; the same bad message with and without a subscriber to `Errors`; a source that fails and is recovered with `Retry`
-- [ ] 8.3 **AuditLog** and its readme — transitions saved in batches with `Buffer`; disposal from an entry action delivers the last partial batch, whose handler catches its own failure; using the machine afterwards throws
-- [ ] 8.4 **SlowDisplay** and its readme — a slow subscriber holds up `Fire`, then the same one behind `ObserveOn` does not; the order is forced with signals rather than delays, and no timings are printed
-- [ ] 8.5 **Index** — all four added to the solution and to `samples/README.md`
-- [ ] 8.6 Run `pwsh ./build.ps1` and format the changed files
+- [x] 8.1 **VenueEntry** and its readme — turnstiles on several threads feed one machine through a shared lock; the number admitted always equals the capacity, and later arrivals are blocked; a comment says why a separate `Synchronize()` on each input is not enough, and that `Merge` also works
+- [x] 8.2 **PaymentMessages** and its readme — a payload input; the same bad message with and without a subscriber to `Errors`; a source that fails and is recovered with `Retry`
+- [x] 8.3 **AuditLog** and its readme — transitions saved in batches with `Buffer`; disposal from an entry action delivers the last partial batch, whose handler catches its own failure; using the machine afterwards throws
+- [x] 8.4 **SlowDisplay** and its readme — a slow subscriber holds up `Fire`, then the same one behind `ObserveOn` does not; the order is forced with signals rather than delays, and no timings are printed
+- [x] 8.5 **Index** — all four added to the solution and to `samples/README.md`
+- [x] 8.6 Run `pwsh ./build.ps1` and format the changed files
 
 ## Stage 9 — Explanation pages
 

@@ -2717,8 +2717,10 @@ public class StateMachineFixture
         [Fact]
         public void Should_Keep_A_TransitionCompleted_Subscriber_That_Threw()
         {
-            CountNotificationsOfAThrowingSubscriber((machine, onNotified) => machine.TransitionCompleted.Subscribe(_ => onNotified.Invoke()))
-                .ShouldBe(2);
+            var notifications = CountNotificationsOfAThrowingSubscriber(
+                (machine, onNotified) => machine.TransitionCompleted.Subscribe(_ => onNotified.Invoke()));
+
+            notifications.ShouldBe(2);
         }
 
         [Fact]
@@ -3086,7 +3088,8 @@ public class StateMachineFixture
             var connect = () => machine.FireFrom(dimOfAnotherMachine, levels);
 
             connect.ShouldThrow<ArgumentException>().Message.ShouldBe(
-                "Trigger 'Dim' was connected to an observable with a payload of type 'Int32', but it has no payload type on this machine. " +
+                "Trigger 'Dim' was connected to an observable with a payload of type 'Int32', " +
+                "but it has no payload type on this machine. " +
                 "Declare it with SetTriggerPayload<Int32>(Dim). (Parameter 'trigger')");
 
             levels.HasObservers.ShouldBeFalse();
