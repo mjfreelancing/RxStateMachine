@@ -20,7 +20,7 @@ listed in its folder's index instead.
 | A binding coding or engineering convention                | `docs/standards/` — see [standards/README.md](README.md)                                            |
 | How a concept works as a whole (the observable model, …)  | `docs/explanation/`, such as [transitions.md](../explanation/transitions.md)                       |
 | A common question, or a known difference from another library | [explanation/faq.md](../explanation/faq.md), linking to the page that explains it |
-| Allocated bytes per benchmark, at the end of each hot-path PRD | [allocation-history.md](../allocation-history.md) ([testing.md](testing.md) rule 26)          |
+| Allocated bytes per benchmark at the end of each hot-path PRD, and one set of representative timings | [allocation-history.md](../allocation-history.md) ([testing.md](testing.md) rule 26)          |
 | A runnable example of the library                         | `samples/` — one console project per sample, indexed in [samples/README.md](../../samples/README.md) |
 | A rule an agent must follow                               | `.github/instructions/` — the condensed rule plus a citation of its ADR or rule document            |
 | A term with a precise meaning                             | the Terms section of the PRD that introduces it; a shared glossary is created when terms repeat     |

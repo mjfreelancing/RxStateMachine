@@ -23,7 +23,7 @@ The API reference is the XML documentation in the code: your editor shows it on 
 | ------------------------------------------------ | ------------------------------------------------------------------------- |
 | [Decisions (ADRs)](adr/README.md)                | The significant technical decisions and why they were made                 |
 | [Features (PRDs)](prd/README.md)                 | What each feature must do and for whom, and its status                     |
-| [Allocation history](allocation-history.md)      | Allocated bytes per benchmark, recorded as the engine changes              |
+| [Allocation history](allocation-history.md)      | Allocated bytes per benchmark, recorded as the engine changes, and representative timings |
 
 ## Contribute
 

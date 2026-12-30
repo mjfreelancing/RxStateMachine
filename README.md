@@ -285,6 +285,9 @@ repository root:
 Use `consumer.ps1` to try a change by hand as a user of the package would. It asks for the cached version to
 delete, and for the folder and name of the new project ([packaging.md](docs/standards/packaging.md) rule 10).
 
+The [allocation history](docs/allocation-history.md) gives representative timings and allocated bytes for a
+transition, and the command that runs the benchmarks on your own hardware.
+
 ## License
 
 [MIT](./LICENSE) © 2026 Malcolm Smith

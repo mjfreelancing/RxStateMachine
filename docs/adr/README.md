@@ -98,7 +98,7 @@ _Generated from the ADR front matter by `.github/scripts/docs-check/docs-check.p
 | [ADR-0003](ADR-0003-transitions-run-in-a-fixed-order-around-the-commit.md)        | Transitions run in a fixed order around the commit, and a fault keeps the state reached            | accepted |
 | [ADR-0004](ADR-0004-blocked-is-a-result-unhandled-and-faults-throw.md)            | A blocked trigger is a result; an unhandled trigger and a fault throw                              | accepted |
 | [ADR-0005](ADR-0005-triggers-run-to-completion.md)                                | Triggers run to completion, one at a time                                                          | accepted |
-| [ADR-0007](ADR-0007-notifications-are-delivered-synchronously-at-fixed-points.md) | Notifications are delivered synchronously at fixed points, and a subscriber's exception propagates | proposed |
+| [ADR-0007](ADR-0007-notifications-are-delivered-synchronously-at-fixed-points.md) | Notifications are delivered synchronously at fixed points, and a subscriber's exception propagates | accepted |
 
 ### API
 
@@ -106,7 +106,7 @@ _Generated from the ADR front matter by `.github/scripts/docs-check/docs-check.p
 | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | -------- |
 | [ADR-0002](ADR-0002-a-machine-is-configured-on-itself.md)                              | A machine is configured on itself and its configuration closes at the first trigger                             | accepted |
 | [ADR-0006](ADR-0006-a-triggers-payload-type-is-declared-once.md)                       | A trigger's payload type is declared once                                                                       | accepted |
-| [ADR-0008](ADR-0008-observable-trigger-input-is-a-subscription-made-by-the-machine.md) | Observable trigger input is a subscription made by the machine, and its failures never reach the caller of Fire | proposed |
+| [ADR-0008](ADR-0008-observable-trigger-input-is-a-subscription-made-by-the-machine.md) | Observable trigger input is a subscription made by the machine, and its failures never reach the caller of Fire | accepted |
 
 ### Build
 
@@ -116,12 +116,7 @@ _Generated from the ADR front matter by `.github/scripts/docs-check/docs-check.p
 
 ## By status
 
-### Proposed (2)
-
-- [ADR-0007](ADR-0007-notifications-are-delivered-synchronously-at-fixed-points.md) — Notifications are delivered synchronously at fixed points, and a subscriber's exception propagates
-- [ADR-0008](ADR-0008-observable-trigger-input-is-a-subscription-made-by-the-machine.md) — Observable trigger input is a subscription made by the machine, and its failures never reach the caller of Fire
-
-### Accepted (6)
+### Accepted (8)
 
 - [ADR-0001](ADR-0001-the-library-targets-net10-and-above.md) — The library targets net10.0 and above
 - [ADR-0002](ADR-0002-a-machine-is-configured-on-itself.md) — A machine is configured on itself and its configuration closes at the first trigger
@@ -129,6 +124,8 @@ _Generated from the ADR front matter by `.github/scripts/docs-check/docs-check.p
 - [ADR-0004](ADR-0004-blocked-is-a-result-unhandled-and-faults-throw.md) — A blocked trigger is a result; an unhandled trigger and a fault throw
 - [ADR-0005](ADR-0005-triggers-run-to-completion.md) — Triggers run to completion, one at a time
 - [ADR-0006](ADR-0006-a-triggers-payload-type-is-declared-once.md) — A trigger's payload type is declared once
+- [ADR-0007](ADR-0007-notifications-are-delivered-synchronously-at-fixed-points.md) — Notifications are delivered synchronously at fixed points, and a subscriber's exception propagates
+- [ADR-0008](ADR-0008-observable-trigger-input-is-a-subscription-made-by-the-machine.md) — Observable trigger input is a subscription made by the machine, and its failures never reach the caller of Fire
 
 ## By PRD
 
