@@ -102,7 +102,7 @@ recorded in the public API files and XML documentation.
 
 ### E. Observable trigger input
 
-- **E1.** `FireFrom(source)` connects an observable of triggers, and `FireFrom(trigger, payloads)` an observable of payloads for a trigger whose payload type is declared. Each returns an `IDisposable` that stops that input only ([ADR-0008](../adr/ADR-0008-observable-trigger-input-is-a-subscription-made-by-the-machine.md)).
+- **E1.** `FireFrom(source)` connects an observable of triggers, and `FireFrom(trigger, payloads)` an observable of payloads for a trigger whose payload type is declared. Each returns an `IDisposable` that stops that input only ([ADR-0008](../adr/ADR-0008-observable-trigger-input-is-a-subscription-made-by-the-machine.md)). When a source throws while it is being subscribed to, for example because a trigger it emitted at once failed, the exception leaves `FireFrom` and that input ends, because the caller has nothing to dispose it with.
 - **E2.** Each element is processed exactly as `Fire` would process it, synchronously inside the source's `OnNext`, in the order the source emits.
 - **E3.** A blocked or internal result from an input trigger is not reported anywhere.
 - **E4.** After an input failure that is published on `Errors`, the input stays connected and processes later elements.
@@ -160,6 +160,7 @@ recorded in the public API files and XML documentation.
 - **I13.** Subscribing, firing, reading `State` or connecting an input after disposal — `ObjectDisposedException` (F2).
 - **I14.** A subscriber to `Errors` throws — the exception propagates into the source (D4).
 - **I15.** A subscriber to `States` throws while it receives the current state — the exception leaves `Subscribe`, and that subscriber receives nothing more (C1).
+- **I16.** A source emits a trigger while it is being subscribed to, and the trigger fails with `Errors` unwatched — the exception leaves `FireFrom`, and nothing more is taken from that source (E1, D3).
 
 ## Requirement Coverage
 
@@ -192,7 +193,7 @@ name after each is the nested test class to be added.
 | H5 | The XML documentation; manual test A2 |
 | H6 | The page and `docs/README.md`; manual test B1 |
 | H7 | The ten sample readmes and `samples/README.md`; manual test B2 |
-| I1–I15 | The fixture classes named for the requirements each case cites |
+| I1–I16 | The fixture classes named for the requirements each case cites |
 
 ## Out of Scope
 

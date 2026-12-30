@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0003-observable-surface.md`
 - Status: In Progress
 - Started: 2026-12-30
-- Progress: 10/59
+- Progress: 14/59
 
 ## Settled for delivery
 
@@ -15,6 +15,8 @@ Agreed before the plan was written, and recorded in the PRD:
 - **A throwing `Transitioned` subscriber** stops `States` from being notified of that change (C1).
 - **A new `States` subscriber that throws on the current state** is removed, and the exception leaves
   `Subscribe`, because the caller has nothing to dispose the subscription with (C1, I15).
+- **A source that throws while it is being subscribed to** ends its input, and the exception leaves `FireFrom`,
+  for the same reason (E1, I16).
 - **Queued triggers of mixed origin.** A failure goes to `Errors` when the failed trigger came from an
   input or the outermost call is an input (D2, D5).
 - **Elements `Fire` rejects before running them** are input failures; a `null` trigger is always rethrown (D1).
@@ -113,17 +115,18 @@ namespace, one per file. Test classes named below are nested in `StateMachineFix
 ## Stage 3 — Triggers from observables
 
 - Goal: an observable of triggers or payloads drives the machine as `Fire` would.
-- Requirements: E1–E3, E5, E7–E9; I9, I11.
+- Requirements: E1–E3, E5, E7–E9; I9, I11, I16.
 - Touches: `StateMachine.cs`, a new internal input type; `StateMachineFixture.cs`.
 - Validation: as Stage 1.
-- Progress: 0/4 complete
+- Progress: 4/4 complete
 - Notes: until Stage 4 adds `Errors`, every input failure is rethrown into the source, which is the
   behaviour with no subscriber (D3).
+  - All 21 new tests started red, against stub methods that connected nothing.
 
-- [ ] 3.1 **Tests (red)** — `FireFrom`: null arguments; an undeclared or different payload type throws when connecting; plain and payload elements processed synchronously in order, with the same notifications as `Fire`; connecting leaves configuration open and the first element closes it; blocked and internal results are not reported; a source that emits while it is being subscribed to; a long source processed in full; a source error rethrown as the same instance with its stack trace, ending that input only; completion silent; disposing one input leaves the others; disposing during its own trigger finishes that trigger and what it queued, then takes nothing more; two sources on one thread in arrival order; a trigger pushed from an action is queued
-- [ ] 3.2 **Green** — both `FireFrom` overloads and the input subscription
-- [ ] 3.3 Public API file, XML documentation (`Do`, `Catch` and `Retry` for recovery) and `CHANGELOG.md` updated
-- [ ] 3.4 Run the targeted tests and format the changed files
+- [x] 3.1 **Tests (red)** — `FireFrom`: null arguments; an undeclared or different payload type throws when connecting; plain and payload elements processed synchronously in order, with the same notifications as `Fire`; connecting leaves configuration open and the first element closes it; blocked and internal results are not reported; a source that emits while it is being subscribed to, and one whose trigger then fails, which ends the input; a long source processed in full; a source error rethrown as the same instance with its stack trace, ending that input only; completion silent; disposing one input leaves the others; disposing during its own trigger finishes that trigger and what it queued, then takes nothing more; two sources on one thread in arrival order; a trigger pushed from an action is queued
+- [x] 3.2 **Green** — both `FireFrom` overloads and the input subscription
+- [x] 3.3 Public API file, XML documentation (`Do`, `Catch` and `Retry` for recovery) and `CHANGELOG.md` updated
+- [x] 3.4 Run the targeted tests and format the changed files
 
 ## Stage 4 — The errors stream
 

@@ -54,6 +54,8 @@ RxStateMachine.StateMachine<TState, TTrigger>
 RxStateMachine.StateMachine<TState, TTrigger>.Configure(TState state) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
 RxStateMachine.StateMachine<TState, TTrigger>.Fire(TTrigger trigger) -> RxStateMachine.Transition<TState, TTrigger>!
 RxStateMachine.StateMachine<TState, TTrigger>.Fire<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, TPayload payload) -> RxStateMachine.Transition<TState, TTrigger>!
+RxStateMachine.StateMachine<TState, TTrigger>.FireFrom(System.IObservable<TTrigger>! source) -> System.IDisposable!
+RxStateMachine.StateMachine<TState, TTrigger>.FireFrom<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, System.IObservable<TPayload>! payloads) -> System.IDisposable!
 RxStateMachine.StateMachine<TState, TTrigger>.SetTriggerPayload<TPayload>(TTrigger trigger) -> RxStateMachine.TriggerWithPayload<TTrigger, TPayload>!
 RxStateMachine.StateMachine<TState, TTrigger>.State.get -> TState
 RxStateMachine.StateMachine<TState, TTrigger>.StateMachine(TState initialState) -> void

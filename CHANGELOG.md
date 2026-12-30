@@ -72,6 +72,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A subscriber to a stream behaves as an action does: a trigger it fires is queued, and an exception it throws
   leaves `Fire` unchanged and skips the rest of the firing. A new subscriber to `States` that throws on the
   current state is not subscribed. Subscribing and unsubscribing are safe from any thread.
+- `StateMachine<TState, TTrigger>.FireFrom`, which connects an observable of triggers, or of payloads for one
+  trigger, and fires each element as `Fire` would. It returns an `IDisposable` that stops that input only. A
+  source's error is thrown on the thread that raised it and ends the input; its completion ends the input
+  silently.
 - `Transition<TState, TTrigger>.IsReentry`, `true` exactly when the kind is `TransitionKind.Reentered`.
 - The package readme has a getting-started example, and links to a page explaining how transitions work.
 

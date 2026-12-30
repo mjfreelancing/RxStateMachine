@@ -288,6 +288,78 @@ public sealed class StateMachine<TState, TTrigger>
 
         return FireTrigger(trigger.Trigger, payload);
     }
+
+    /// <summary>
+    /// Connects an observable of triggers: each trigger the source emits is fired as <see cref="Fire(TTrigger)" />
+    /// would fire it.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The machine subscribes to the source at once. Each trigger is processed on the thread that emits it, before
+    /// the source continues, and in the order the source emits; one emitted from inside an action or a subscriber is
+    /// queued. The result is not reported, so a blocked trigger leaves no trace; the machine's streams show
+    /// the transitions. Connecting leaves the configuration open; the first trigger closes it.
+    /// </para>
+    /// <para>
+    /// Several sources can feed one machine, and each is disposed on its own. Disposing the result while one of its
+    /// triggers is being processed lets that trigger, and what it queued, finish. The machine does not serialise its
+    /// sources: a trigger that arrives while another thread is firing fails, as an overlapping call to
+    /// <see cref="Fire(TTrigger)" /> does.
+    /// </para>
+    /// <para>
+    /// An exception from firing a trigger is thrown back into the source. A source that emits while it is being
+    /// subscribed to therefore throws out of this method, and is then disconnected.
+    /// </para>
+    /// <para>
+    /// When the source fails, its error is thrown, with its original stack trace, on the thread that raised it, and
+    /// that input ends. When the source completes, the input ends silently. To observe or recover from an error,
+    /// use the operators of System.Reactive on the source before connecting it:
+    /// </para>
+    /// <code>
+    /// machine.FireFrom(source.Do(_ =&gt; { }, error =&gt; Log(error)));   // log the error, which is still thrown
+    /// machine.FireFrom(source.Catch(fallbackSource));                 // continue with another source
+    /// machine.FireFrom(source.Retry(3));                              // subscribe again, three attempts in all
+    /// </code>
+    /// </remarks>
+    /// <param name="source">The source of triggers.</param>
+    /// <returns>The connection. Disposing it stops this input only.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="source" /> is <see langword="null" />.</exception>
+    public IDisposable FireFrom(IObservable<TTrigger> source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+
+        return Connect(source, trigger => Fire(trigger));
+    }
+
+    /// <summary>
+    /// Connects an observable of payloads: the trigger is fired with each payload the source emits, as
+    /// <see cref="Fire{TPayload}(TriggerWithPayload{TTrigger, TPayload}, TPayload)" /> would fire it.
+    /// </summary>
+    /// <remarks>
+    /// The input behaves as <see cref="FireFrom(IObservable{TTrigger})" /> describes. The payload type is checked
+    /// when the source is connected, before the machine subscribes to it.
+    /// </remarks>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">The trigger, as the descriptor <see cref="SetTriggerPayload{TPayload}(TTrigger)" /> returned.</param>
+    /// <param name="payloads">The source of payloads.</param>
+    /// <returns>The connection. Disposing it stops this input only.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" /> or <paramref name="payloads" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// The machine does not declare <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    public IDisposable FireFrom<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger, IObservable<TPayload> payloads)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(payloads);
+
+        ThrowIfPayloadTypeDiffers(trigger.Trigger, typeof(TPayload), "was connected to an observable", "Connect it");
+
+        return Connect(payloads, payload => Fire(trigger, payload));
+    }
+
     /// <summary>
     /// Throws when a registration names a trigger with a payload type the machine does not declare for it.
     /// </summary>
@@ -312,6 +384,14 @@ public sealed class StateMachine<TState, TTrigger>
                 $"State '{state}' cannot be configured: configuration closed when the first trigger was fired. " +
                 "Configure every state before firing.");
         }
+    }
+
+    private static TriggerInput<TElement> Connect<TElement>(IObservable<TElement> source, Action<TElement> fire)
+    {
+        var input = new TriggerInput<TElement>(fire);
+        input.Connect(source);
+
+        return input;
     }
 
     private Transition<TState, TTrigger> FireTrigger(TTrigger trigger, object? payload)
