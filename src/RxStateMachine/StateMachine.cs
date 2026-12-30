@@ -28,6 +28,12 @@ namespace RxStateMachine;
 /// before the call that fired the trigger returns, so a slow subscriber delays the firing. Subscribing and
 /// unsubscribing are safe from any thread, including while another thread is firing.
 /// </para>
+/// <para>
+/// A subscriber behaves as an action does. A trigger it fires is queued. An exception it throws leaves the call
+/// that fired the trigger unchanged, and skips the rest of the firing: the subscribers after it, the streams not
+/// yet notified and the remaining actions. The machine stays in the destination, and the subscriber stays
+/// subscribed.
+/// </para>
 /// </remarks>
 /// <typeparam name="TState">The type of the machine's states.</typeparam>
 /// <typeparam name="TTrigger">The type of the machine's triggers.</typeparam>
@@ -55,10 +61,17 @@ public sealed class StateMachine<TState, TTrigger>
     /// configured states.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// The stream is hot, and replays one value: a new subscriber receives the current state while it subscribes,
     /// on the subscribing thread, and then every later change. A change is notified on the thread that is firing,
     /// after <see cref="Transitioned" /> and before the destination's entry actions. A reentry is not notified,
     /// because the state did not change. The stream never calls <see cref="IObserver{T}.OnError" />.
+    /// </para>
+    /// <para>
+    /// When a subscriber to <see cref="Transitioned" /> throws, that change is not notified here; <see cref="State" />
+    /// and a new subscriber still give the new state. When a new subscriber throws while it receives the current
+    /// state, the exception leaves the call that subscribed it, and it is not subscribed.
+    /// </para>
     /// </remarks>
     public IObservable<TState> States => _states;
 
@@ -197,15 +210,17 @@ public sealed class StateMachine<TState, TTrigger>
     /// An exception thrown by a guard, a destination function or an action propagates unchanged, and the rest
     /// of the firing is skipped. Nothing that already ran is undone. When a guard, a destination function, an
     /// exit action or the transition action throws, the state is unchanged; when an entry action throws, the
-    /// machine stays in the destination. A destination function that returns <see langword="null" /> is
+    /// machine stays in the destination. An exception thrown by a subscriber to a stream does the same, because
+    /// subscribers are notified after the commit. A destination function that returns <see langword="null" /> is
     /// treated as a fault: it throws before any action, and the state is unchanged.
     /// </para>
     /// <para>
-    /// Every firing runs to completion before the next starts. A trigger fired from inside an action is not run
-    /// at once: it is queued, and that call returns a result of kind <see cref="TransitionKind.Queued" />, whose
-    /// destination is the current state. Its arguments are checked when it is fired. Queued triggers run in the
-    /// order they were fired, in a loop, after the current firing's last entry action and before the outermost
-    /// call returns; the outermost call returns the transition for its own trigger. When a queued trigger is
+    /// Every firing runs to completion before the next starts. A trigger fired from inside an action or a
+    /// subscriber is not run at once: it is queued, and that call returns a result of kind
+    /// <see cref="TransitionKind.Queued" />, whose destination is the current state. Its arguments are
+    /// checked when it is fired. Queued triggers run in the order they were fired, in a loop, after the current
+    /// firing's last entry action and before the outermost call returns; the outermost call returns the transition
+    /// for its own trigger. When a queued trigger is
     /// unhandled or faults, the exception propagates out of the outermost call, with the state settled as
     /// described above, and the triggers still queued behind it are discarded. A guard or a destination function
     /// that fires a trigger throws <see cref="InvalidOperationException" />.
@@ -214,7 +229,7 @@ public sealed class StateMachine<TState, TTrigger>
     /// <param name="trigger">The trigger to fire.</param>
     /// <returns>
     /// The transition the trigger caused, the blocked result, or a result of kind
-    /// <see cref="TransitionKind.Queued" /> when the trigger was fired from inside an action.
+    /// <see cref="TransitionKind.Queued" /> when the trigger was fired from inside an action or a subscriber.
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="trigger" /> is <see langword="null" />.</exception>
     /// <exception cref="ArgumentException">
@@ -240,15 +255,15 @@ public sealed class StateMachine<TState, TTrigger>
     /// Fires a trigger with its payload in the current state, and returns what happened. The first call that
     /// passes the argument checks closes the configuration. The payload is checked before any guard runs; then
     /// the firing proceeds as <see cref="Fire(TTrigger)" /> describes, including queuing when it is called from
-    /// inside an action, and every payload-aware guard, action and destination function receives the payload.
+    /// inside an action or a subscriber, and every payload-aware guard, action and destination function receives the payload.
     /// </summary>
     /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
     /// <param name="trigger">The trigger, as the descriptor <see cref="SetTriggerPayload{TPayload}(TTrigger)" /> returned.</param>
     /// <param name="payload">The payload.</param>
     /// <returns>
     /// The transition the trigger caused, the blocked result, or a result of kind
-    /// <see cref="TransitionKind.Queued" /> when the trigger was fired from inside an action; each carries the
-    /// payload.
+    /// <see cref="TransitionKind.Queued" /> when the trigger was fired from inside an action or a subscriber;
+    /// each carries the payload.
     /// </returns>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="trigger" /> or <paramref name="payload" /> is <see langword="null" />.

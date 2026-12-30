@@ -88,7 +88,7 @@ recorded in the public API files and XML documentation.
 
 ### C. Subscribers
 
-- **C1.** An exception thrown by a subscriber propagates out of `Fire` unwrapped, exactly as an action's exception does: the state is left as for a fault at that point, the subscribers after it miss that notification, the remaining actions are skipped, and `TransitionCompleted` is not notified. The subscriber that threw stays subscribed. A stream not yet notified is not notified either: when a subscriber to `Transitioned` throws, `States` subscribers miss that change until the next one, while `State` and a new subscriber to `States` give the new state.
+- **C1.** An exception thrown by a subscriber propagates out of `Fire` unwrapped, exactly as an action's exception does: the state is left as for a fault at that point, the subscribers after it miss that notification, the remaining actions are skipped, and `TransitionCompleted` is not notified. The subscriber that threw stays subscribed. A stream not yet notified is not notified either: when a subscriber to `Transitioned` throws, `States` subscribers miss that change until the next one, while `State` and a new subscriber to `States` give the new state. When a new subscriber to `States` throws while receiving the current state, the exception leaves `Subscribe` unwrapped and the subscription is removed, because the caller has nothing to dispose it with.
 - **C2.** A trigger fired from inside a notification is queued, as one fired from an action is: that `Fire` returns `Queued`, and the trigger runs when the current one completes.
 - **C3.** Subscribing and disposing a subscription are safe from any thread at any time, including while another thread is firing. A new subscriber to `States` receives the current state and then every later change, with none missed or duplicated.
 
@@ -138,7 +138,7 @@ recorded in the public API files and XML documentation.
 - **H5.** XML documentation on every new public member says whether its stream is hot or cold, whether it replays, when it completes, on which thread it is notified, and what throws. `FireFrom` documents source errors and completion and shows `Do`, `Catch` and `Retry` on the source for a consumer who wants to recover. `States` says that it carries the current state and each change, not the list of configured states. The `Transitioned` stream says that it also carries reentries, which the `Transitioned` kind excludes.
 - **H6.** `docs/explanation/faq.md`, titled *FAQ and known differences*: short questions and answers for the whole library, each linking to the page that explains the behaviour in full. Later features add to it. Each statement about another library is checked against its documentation or source, and says what that library does and why this one differs. `docs/README.md` lists the page. It covers at least:
   - **For Stateless users:** a refused trigger returns `Blocked` rather than throwing; the `Transitioned` kind excludes reentry; triggers fired during a firing are already queued, as with `FiringMode.Queued`; `States` is the live state, not the list of configured states; there is no `Ignore`, and an internal transition with no action takes its place.
-  - **For Rx.NET users:** disposing the machine completes its subscribers, where a disposed subject sends nothing; an exception thrown while a subscriber is completing is ignored; a chain of operators detaches when its subscriber throws, while a direct subscription stays; only `States` replays; no stream calls `OnError`, so `Catch` and `Retry` on one have nothing to act on.
+  - **For Rx.NET users:** disposing the machine completes its subscribers, where a disposed subject sends nothing; an exception thrown while a subscriber is completing is ignored; a chain of operators detaches when its subscriber throws, while a direct subscription stays; a subscriber that throws on the first value of `States` is removed, where a `BehaviorSubject` keeps it; only `States` replays; no stream calls `OnError`, so `Catch` and `Retry` on one have nothing to act on.
   - **For ReactiveUI users:** how `Errors` compares with `ThrownExceptions`, and `FireFrom` with `InvokeCommand`.
   - **Scenarios for anyone:** a throwing subscriber stops the transition, and `States` can miss that change; an input failure nobody watches usually ends the input; a blocked input trigger leaves no trace; a failure of `Fire` never appears on `Errors`; the `Transitioned` stream carries reentries; sources that emit from several threads need one lock shared by every input (`Synchronize(gate)`), `Merge` or `ObserveOn`, because a separate `Synchronize()` on each input does not stop two inputs from overlapping; `ToList` and `LastAsync` wait until the machine is disposed; `Dispose` called from another thread during a firing returns before the streams complete.
 - **H7.** Every sample, the three existing ones included, has its own `README.md`: a short overview to read before the source, saying what the sample does, why it exists (what it demonstrates), how to run it and where to read more. `samples/README.md` stays the index and links to each. Rule 27 of [testing.md](../standards/testing.md) says that a sample has a readme.
@@ -159,6 +159,7 @@ recorded in the public API files and XML documentation.
 - **I12.** `Dispose` is called from a subscriber, from an action, or from another thread during a firing — F3.
 - **I13.** Subscribing, firing, reading `State` or connecting an input after disposal — `ObjectDisposedException` (F2).
 - **I14.** A subscriber to `Errors` throws — the exception propagates into the source (D4).
+- **I15.** A subscriber to `States` throws while it receives the current state — the exception leaves `Subscribe`, and that subscriber receives nothing more (C1).
 
 ## Requirement Coverage
 
@@ -178,7 +179,7 @@ name after each is the nested test class to be added.
 | B6 | SM.Notifications: queued triggers notified in firing order |
 | B7 | SM.Notifications: faults before and after the commit |
 | B8 | The public API files: no timestamp member and no scheduler parameter |
-| C1 | SM.Subscribers: the exception propagates unchanged, the state left, later subscribers skipped, completed not notified, the subscriber still subscribed |
+| C1 | SM.Subscribers: the exception propagates unchanged, the state left, later subscribers skipped, completed not notified, the subscriber still subscribed; a subscriber that throws on the current state is removed |
 | C2 | SM.Subscribers: a trigger fired from a notification returns `Queued` and runs next |
 | C3 | SM.Subscribers: subscribing and unsubscribing from another thread during a firing; a stress test in the default run, with 10,000 transitions over numbered states on one thread while four threads subscribe to `States` and unsubscribe, each subscription seeing consecutive states, seeded with the seed written to the output |
 | D1–D5 | SM.Errors: each kind of input failure, nothing from `Fire`, the rethrow with no subscriber, a throwing `Errors` subscriber, queued triggers of mixed origin |
@@ -191,7 +192,7 @@ name after each is the nested test class to be added.
 | H5 | The XML documentation; manual test A2 |
 | H6 | The page and `docs/README.md`; manual test B1 |
 | H7 | The ten sample readmes and `samples/README.md`; manual test B2 |
-| I1–I14 | The fixture classes named for the requirements each case cites |
+| I1–I15 | The fixture classes named for the requirements each case cites |
 
 ## Out of Scope
 

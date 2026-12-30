@@ -35,7 +35,18 @@ internal sealed class StateStream<TState> : IObservable<TState>
         lock (_gate)
         {
             var subscription = _subscriptions.Add(observer);
-            subscription.Notify(_state);
+
+            try
+            {
+                subscription.Notify(_state);
+            }
+            catch
+            {
+                // The caller receives the exception instead of the subscription, so nobody else could end it.
+                subscription.Dispose();
+
+                throw;
+            }
 
             return subscription;
         }

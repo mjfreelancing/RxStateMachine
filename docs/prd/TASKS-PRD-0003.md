@@ -6,13 +6,15 @@
 - PRD: `docs/prd/PRD-0003-observable-surface.md`
 - Status: In Progress
 - Started: 2026-12-30
-- Progress: 5/59
+- Progress: 10/59
 
 ## Settled for delivery
 
 Agreed before the plan was written, and recorded in the PRD:
 
 - **A throwing `Transitioned` subscriber** stops `States` from being notified of that change (C1).
+- **A new `States` subscriber that throws on the current state** is removed, and the exception leaves
+  `Subscribe`, because the caller has nothing to dispose the subscription with (C1, I15).
 - **Queued triggers of mixed origin.** A failure goes to `Errors` when the failed trigger came from an
   input or the outermost call is an input (D2, D5).
 - **Elements `Fire` rejects before running them** are input failures; a `null` trigger is always rethrown (D1).
@@ -91,18 +93,22 @@ namespace, one per file. Test classes named below are nested in `StateMachineFix
 ## Stage 2 — Subscribers that throw, fire, and come and go
 
 - Goal: a subscriber behaves as an action does, and subscribing is safe from any thread.
-- Requirements: C1–C3; I2, I7.
+- Requirements: C1–C3; I2, I7, I15.
 - Touches: `StateMachine.cs`, the stream types; `StateMachineFixture.cs`.
 - Validation: as Stage 1.
-- Progress: 0/5 complete
+- Progress: 5/5 complete
 - Notes: much of this may already hold after Stage 1. A test that passes at once is a coverage test, and
   the stage report lists it as already green.
+  - Of 17 new tests, one started red: a new `States` subscriber that throws on the current state. The other 16
+    were already green.
+  - The stress test makes about 4,000 subscriptions a run. It passed 20 of 20 runs on each target. In scratch
+    copies it failed 10 of 10 runs without the `States` lock, and 8 of 10 without the subscription list's lock.
 
-- [ ] 2.1 **Tests (red where behaviour changes, otherwise already green)** — `Subscribers`: an exception reaches the caller of `Fire` as the same instance, for each stream, with the new state kept, later subscribers and remaining actions skipped, and completed not notified; a throwing `Transitioned` subscriber leaves `States` un-notified while `State` and a new subscriber give the new state; the subscriber that threw gets the next notification; a trigger fired from a notification returns `Queued` and runs next, and is discarded when a later subscriber throws; subscribing to `States` from a `Transitioned` notification gives the new state once; unsubscribing from inside a notification
-- [ ] 2.2 **Concurrency tests (as 2.1)** — subscribing and unsubscribing from another thread while an action holds the firing open, using signals; the stress test: 10,000 transitions over numbered states on one thread, four threads subscribing and unsubscribing, every subscription's states consecutive, at least one subscription seeing a change, seed written to the output
-- [ ] 2.3 **Green** — whatever 2.1 and 2.2 show is missing
-- [ ] 2.4 Public API file, XML documentation and `CHANGELOG.md` updated
-- [ ] 2.5 Run the targeted tests on both targets, the stress test 20 times, and format the changed files
+- [x] 2.1 **Tests (red where behaviour changes, otherwise already green)** — `Subscribers`: an exception reaches the caller of `Fire` as the same instance, for each stream, with the new state kept, later subscribers and remaining actions skipped, and completed not notified; a throwing `Transitioned` subscriber leaves `States` un-notified while `State` and a new subscriber give the new state; the subscriber that threw gets the next notification; a new `States` subscriber that throws on the current state makes `Subscribe` throw the same instance and receives nothing more; a trigger fired from a notification returns `Queued` and runs next, and is discarded when a later subscriber throws; subscribing to `States` from a `Transitioned` notification gives the new state once; unsubscribing from inside a notification
+- [x] 2.2 **Concurrency tests (as 2.1)** — subscribing and unsubscribing from another thread while an action holds the firing open, using signals; the stress test: 10,000 transitions over numbered states on one thread, four threads subscribing and unsubscribing, every subscription's states consecutive, at least one subscription seeing a change, seed written to the output
+- [x] 2.3 **Green** — whatever 2.1 and 2.2 show is missing
+- [x] 2.4 Public API file, XML documentation and `CHANGELOG.md` updated
+- [x] 2.5 Run the targeted tests on both targets, the stress test 20 times, and format the changed files
 
 ## Stage 3 — Triggers from observables
 

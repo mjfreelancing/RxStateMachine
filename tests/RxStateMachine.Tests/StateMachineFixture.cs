@@ -2599,6 +2599,456 @@ public class StateMachineFixture
         }
     }
 
+    public class Subscribers : StateMachineFixture
+    {
+        // Holds a firing open inside an action, so that a test can act from another thread at a known point.
+        private sealed class FiringGate : IDisposable
+        {
+            // The continuation must not run on the firing thread, because the test acts as another thread.
+            private readonly TaskCompletionSource _reached = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            private readonly ManualResetEventSlim _release = new();
+
+            public void Dispose()
+            {
+                _release.Dispose();
+            }
+
+            public void Hold()
+            {
+                _reached.SetResult();
+                _release.Wait(TestContext.Current.CancellationToken);
+            }
+
+            public async Task FireAndRunWhileHeld(StateMachine<LightState, LightTrigger> machine, Action whileHeld)
+            {
+                var firing = Task.Run(() => machine.Fire(LightTrigger.SwitchOn), TestContext.Current.CancellationToken);
+
+                // Waiting for either means a firing that never reaches the gate fails the test instead of hanging it.
+                var reached = await Task.WhenAny(_reached.Task, firing);
+
+                try
+                {
+                    reached.ShouldBeSameAs(_reached.Task);
+                    whileHeld.Invoke();
+                }
+                finally
+                {
+                    _release.Set();
+                }
+
+                await firing;
+            }
+        }
+
+        [Fact]
+        public void Should_Propagate_An_Exception_From_Transitioned_And_Skip_What_Follows()
+        {
+            var failure = new TimeoutException();
+            var log = new List<string>();
+            var machine = CreateLightLoggingEntry(log);
+            using var throwing = machine.Transitioned.Subscribe(_ => throw failure);
+            using var later = machine.Transitioned.Subscribe(_ => log.Add("later Transitioned"));
+            using var states = machine.States.Skip(1).Subscribe(_ => log.Add("States"));
+            using var completed = machine.TransitionCompleted.Subscribe(_ => log.Add("TransitionCompleted"));
+
+            var fire = () => machine.Fire(LightTrigger.SwitchOn);
+
+            fire.ShouldThrow<TimeoutException>().ShouldBeSameAs(failure);
+            machine.State.ShouldBe(LightState.On);
+            log.ShouldBeEmpty();
+
+            // Without the failing subscriber everything is notified, which proves the silence is not a dead subscription.
+            throwing.Dispose();
+            machine.Fire(LightTrigger.Reset);
+            machine.Fire(LightTrigger.SwitchOff);
+
+            log.ShouldBe(["later Transitioned", "entry", "TransitionCompleted", "later Transitioned", "States", "TransitionCompleted"]);
+        }
+
+        [Fact]
+        public void Should_Propagate_An_Exception_From_States_And_Skip_What_Follows()
+        {
+            var failure = new TimeoutException();
+            var log = new List<string>();
+            var machine = CreateLightLoggingEntry(log);
+            using var transitioned = machine.Transitioned.Subscribe(_ => log.Add("Transitioned"));
+            using var throwing = machine.States.Skip(1).Subscribe(_ => throw failure);
+            using var later = machine.States.Skip(1).Subscribe(_ => log.Add("later States"));
+            using var completed = machine.TransitionCompleted.Subscribe(_ => log.Add("TransitionCompleted"));
+
+            var fire = () => machine.Fire(LightTrigger.SwitchOn);
+
+            fire.ShouldThrow<TimeoutException>().ShouldBeSameAs(failure);
+            machine.State.ShouldBe(LightState.On);
+            log.ShouldBe(["Transitioned"]);
+        }
+
+        [Fact]
+        public void Should_Propagate_An_Exception_From_TransitionCompleted_And_Skip_Later_Subscribers()
+        {
+            var failure = new TimeoutException();
+            var log = new List<string>();
+            var machine = CreateLightLoggingEntry(log);
+            using var states = machine.States.Skip(1).Subscribe(_ => log.Add("States"));
+            using var throwing = machine.TransitionCompleted.Subscribe(_ => throw failure);
+            using var later = machine.TransitionCompleted.Subscribe(_ => log.Add("later TransitionCompleted"));
+
+            var fire = () => machine.Fire(LightTrigger.SwitchOn);
+
+            fire.ShouldThrow<TimeoutException>().ShouldBeSameAs(failure);
+            machine.State.ShouldBe(LightState.On);
+            log.ShouldBe(["States", "entry"]);
+        }
+
+        [Fact]
+        public void Should_Give_A_New_Subscriber_The_State_That_States_Was_Not_Notified_Of()
+        {
+            var existing = new List<LightState>();
+            var added = new List<LightState>();
+            var machine = CreateSwitchableLight();
+            using var states = machine.States.Subscribe(existing.Add);
+            var throwing = machine.Transitioned.Subscribe(_ => throw new TimeoutException());
+
+            Should.Throw<TimeoutException>(() => machine.Fire(LightTrigger.SwitchOn));
+            using var newStates = machine.States.Subscribe(added.Add);
+            throwing.Dispose();
+            machine.Fire(LightTrigger.SwitchOff);
+
+            existing.ShouldBe([LightState.Off, LightState.Off]);
+            added.ShouldBe([LightState.On, LightState.Off]);
+        }
+
+        [Fact]
+        public void Should_Keep_A_Transitioned_Subscriber_That_Threw()
+        {
+            CountNotificationsOfAThrowingSubscriber((machine, onNotified) => machine.Transitioned.Subscribe(_ => onNotified.Invoke()))
+                .ShouldBe(2);
+        }
+
+        [Fact]
+        public void Should_Keep_A_States_Subscriber_That_Threw()
+        {
+            var received = new List<LightState>();
+            var machine = CreateSwitchableLight();
+
+            using var throwing = machine.States.Subscribe(state =>
+            {
+                received.Add(state);
+
+                // The current state, received while subscribing, is let through; only the changes throw.
+                if (received.Count > 1)
+                {
+                    throw new TimeoutException();
+                }
+            });
+
+            Should.Throw<TimeoutException>(() => machine.Fire(LightTrigger.SwitchOn));
+            Should.Throw<TimeoutException>(() => machine.Fire(LightTrigger.SwitchOff));
+
+            received.ShouldBe([LightState.Off, LightState.On, LightState.Off]);
+        }
+
+        [Fact]
+        public void Should_Keep_A_TransitionCompleted_Subscriber_That_Threw()
+        {
+            CountNotificationsOfAThrowingSubscriber((machine, onNotified) => machine.TransitionCompleted.Subscribe(_ => onNotified.Invoke()))
+                .ShouldBe(2);
+        }
+
+        [Fact]
+        public void Should_Remove_A_States_Subscriber_That_Throws_On_The_Current_State()
+        {
+            var failure = new TimeoutException();
+            var received = new List<LightState>();
+            var others = new List<LightState>();
+            var machine = CreateSwitchableLight();
+
+            var subscribe = () => machine.States.Subscribe(state =>
+            {
+                received.Add(state);
+                throw failure;
+            });
+
+            subscribe.ShouldThrow<TimeoutException>().ShouldBeSameAs(failure);
+
+            using var other = machine.States.Subscribe(others.Add);
+            machine.Fire(LightTrigger.SwitchOn);
+
+            received.ShouldBe([LightState.Off]);
+            others.ShouldBe([LightState.Off, LightState.On]);
+        }
+
+        [Fact]
+        public void Should_Queue_A_Trigger_Fired_From_A_Notification()
+        {
+            var log = new List<string>();
+            var machine = CreateLightLoggingEntry(log);
+
+            using var firing = machine.Transitioned.Take(1).Subscribe(_ =>
+            {
+                var nested = machine.Fire(LightTrigger.SwitchOff);
+                log.Add($"nested {nested.Kind}");
+            });
+
+            using var states = machine.States.Skip(1).Subscribe(state => log.Add($"{state}"));
+            using var completed = machine.TransitionCompleted.Subscribe(transition => log.Add($"{transition.Trigger} completed"));
+
+            var transition = machine.Fire(LightTrigger.SwitchOn);
+
+            transition.Destination.ShouldBe(LightState.On);
+            machine.State.ShouldBe(LightState.Off);
+            log.ShouldBe(["nested Queued", "On", "entry", "SwitchOn completed", "Off", "SwitchOff completed"]);
+        }
+
+        [Fact]
+        public void Should_Discard_A_Trigger_Fired_From_A_Notification_When_A_Later_Subscriber_Throws()
+        {
+            var nestedKinds = new List<TransitionKind>();
+            var machine = CreateSwitchableLight();
+
+            using var firing = machine.Transitioned.Take(1).Subscribe(_ => nestedKinds.Add(machine.Fire(LightTrigger.SwitchOff).Kind));
+            var throwing = machine.Transitioned.Subscribe(_ => throw new TimeoutException());
+
+            Should.Throw<TimeoutException>(() => machine.Fire(LightTrigger.SwitchOn));
+
+            nestedKinds.ShouldBe([TransitionKind.Queued]);
+            machine.State.ShouldBe(LightState.On);
+
+            // One more trigger returns to Off; a trigger left in the queue would then fail, as Off does not handle it.
+            throwing.Dispose();
+            machine.Fire(LightTrigger.SwitchOff);
+
+            machine.State.ShouldBe(LightState.Off);
+        }
+
+        [Fact]
+        public void Should_Receive_The_New_State_Once_When_Subscribing_From_A_Transitioned_Notification()
+        {
+            var received = new List<LightState>();
+            var machine = CreateSwitchableLight();
+            using var subscribing = machine.Transitioned.Take(1).Subscribe(_ => machine.States.Subscribe(received.Add));
+
+            machine.Fire(LightTrigger.SwitchOn);
+            machine.Fire(LightTrigger.SwitchOff);
+
+            received.ShouldBe([LightState.On, LightState.Off]);
+        }
+
+        [Fact]
+        public void Should_Not_Notify_A_Later_Subscriber_That_An_Earlier_One_Unsubscribed()
+        {
+            var log = new List<string>();
+            var machine = CreateSwitchableLight();
+            IDisposable? second = null;
+
+            using var first = machine.Transitioned.Subscribe(_ =>
+            {
+                log.Add("first");
+                second?.Dispose();
+            });
+
+            second = machine.Transitioned.Subscribe(_ => log.Add("second"));
+            using var third = machine.Transitioned.Subscribe(_ => log.Add("third"));
+
+            machine.Fire(LightTrigger.SwitchOn);
+
+            log.ShouldBe(["first", "third"]);
+        }
+
+        [Fact]
+        public void Should_Stop_After_The_Current_Notification_When_A_Subscriber_Unsubscribes_Itself()
+        {
+            var log = new List<string>();
+            var machine = CreateSwitchableLight();
+            IDisposable? own = null;
+
+            own = machine.Transitioned.Subscribe(transition =>
+            {
+                log.Add($"own {transition.Trigger}");
+                own?.Dispose();
+            });
+
+            using var other = machine.Transitioned.Subscribe(transition => log.Add($"other {transition.Trigger}"));
+
+            machine.Fire(LightTrigger.SwitchOn);
+            machine.Fire(LightTrigger.SwitchOff);
+
+            log.ShouldBe(["own SwitchOn", "other SwitchOn", "other SwitchOff"]);
+        }
+
+        [Fact]
+        public async Task Should_Receive_The_Old_State_Then_The_New_When_Another_Thread_Subscribes_Before_The_Commit()
+        {
+            var received = new List<LightState>();
+            using var gate = new FiringGate();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On, gate.Hold);
+
+            await gate.FireAndRunWhileHeld(machine, () => machine.States.Subscribe(received.Add));
+
+            received.ShouldBe([LightState.Off, LightState.On]);
+        }
+
+        [Fact]
+        public async Task Should_Receive_The_New_State_Once_When_Another_Thread_Subscribes_After_The_Commit()
+        {
+            var received = new List<LightState>();
+            using var gate = new FiringGate();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On);
+            machine.Configure(LightState.On).OnEntry(gate.Hold);
+
+            await gate.FireAndRunWhileHeld(machine, () => machine.States.Subscribe(received.Add));
+
+            received.ShouldBe([LightState.On]);
+        }
+
+        [Fact]
+        public async Task Should_Not_Be_Notified_After_Another_Thread_Unsubscribes_During_A_Firing()
+        {
+            var log = new List<string>();
+            using var gate = new FiringGate();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On, gate.Hold);
+            var removed = machine.Transitioned.Subscribe(_ => log.Add("removed"));
+            using var kept = machine.Transitioned.Subscribe(_ => log.Add("kept"));
+
+            await gate.FireAndRunWhileHeld(machine, removed.Dispose);
+
+            log.ShouldBe(["kept"]);
+        }
+
+        // Real threads, because the guarantee is about them: whenever a subscription starts or ends, the states it
+        // receives have no gap and no duplicate. The seed is written out so that a failure can be repeated with it.
+        [Fact]
+        public async Task Should_Receive_Consecutive_States_While_Other_Threads_Subscribe_And_Unsubscribe()
+        {
+            const int transitionCount = 10_000;
+            const int threadCount = 4;
+
+            var cancellationToken = TestContext.Current.CancellationToken;
+            var seed = Random.Shared.Next();
+            TestContext.Current.TestOutputHelper?.WriteLine($"Seed: {seed}");
+
+            var machine = new StateMachine<int, string>(0);
+
+            foreach (var state in Enumerable.Range(0, transitionCount))
+            {
+                machine.Configure(state).Permit("next", state + 1);
+            }
+
+            using var isFinished = new ManualResetEventSlim();
+            using var ready = new CountdownEvent(threadCount);
+
+            var subscribing = Enumerable.Range(0, threadCount)
+                .Select(threadIndex => Task.Factory.StartNew(
+                    () => SubscribeUntilFinished(machine, new Random(seed + threadIndex), ready, isFinished),
+                    cancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default))
+                .ToArray();
+
+            // Each thread holds its first subscription before the first transition, so at least one sees a change.
+            ready.Wait(cancellationToken);
+
+            var pause = new Random(seed + threadCount);
+
+            try
+            {
+                foreach (var _ in Enumerable.Range(0, transitionCount))
+                {
+                    machine.Fire("next");
+
+                    // Without a pause the firing ends before the other threads have subscribed more than a few times.
+                    Thread.SpinWait(pause.Next(500));
+                }
+            }
+            finally
+            {
+                isFinished.Set();
+            }
+
+            var subscriptions = (await Task.WhenAll(subscribing)).SelectMany(received => received).ToList();
+            var broken = subscriptions.Where(received => !received.SequenceEqual(Enumerable.Range(received[0], received.Count)));
+
+            TestContext.Current.TestOutputHelper?.WriteLine($"Subscriptions: {subscriptions.Count}");
+            machine.State.ShouldBe(transitionCount);
+            subscriptions.ShouldContain(received => received.Count > 1);
+            broken.ShouldBeEmpty();
+
+            // Each subscription waits for a second state, so one that has a single state started at the last one.
+            subscriptions.Where(received => received.Count == 1).ShouldAllBe(received => received[0] == transitionCount);
+        }
+
+        // Returns what each subscription received. The lists are read only after the firing has finished, because a
+        // notification already in progress can still arrive while its subscription is being disposed.
+        private static List<List<int>> SubscribeUntilFinished(StateMachine<int, string> machine, Random random, CountdownEvent ready,
+            ManualResetEventSlim isFinished)
+        {
+            var subscriptions = new List<List<int>>();
+
+            do
+            {
+                var received = new List<int>();
+                var receivedCount = 0;
+                var wantedCount = random.Next(2, 20);
+
+                using var subscription = machine.States.Subscribe(state =>
+                {
+                    received.Add(state);
+                    Interlocked.Increment(ref receivedCount);
+                });
+
+                subscriptions.Add(received);
+
+                if (subscriptions.Count == 1)
+                {
+                    ready.Signal();
+                }
+
+                // Never sleeps while it waits, because a sleep would last longer than many transitions.
+                var spinner = new SpinWait();
+
+                while (Volatile.Read(ref receivedCount) < wantedCount && !isFinished.IsSet)
+                {
+                    spinner.SpinOnce(sleep1Threshold: -1);
+                }
+            }
+            while (!isFinished.IsSet);
+
+            return subscriptions;
+        }
+
+        private static int CountNotificationsOfAThrowingSubscriber(
+            Func<StateMachine<LightState, LightTrigger>, Action, IDisposable> subscribe)
+        {
+            var count = 0;
+            var machine = CreateSwitchableLight();
+
+            using var subscription = subscribe.Invoke(machine, () =>
+            {
+                count++;
+                throw new TimeoutException();
+            });
+
+            Should.Throw<TimeoutException>(() => machine.Fire(LightTrigger.SwitchOn));
+            Should.Throw<TimeoutException>(() => machine.Fire(LightTrigger.SwitchOff));
+
+            return count;
+        }
+
+        private static StateMachine<LightState, LightTrigger> CreateLightLoggingEntry(List<string> log)
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On);
+
+            machine.Configure(LightState.On)
+                .OnEntry(() => log.Add("entry"))
+                .PermitReentry(LightTrigger.Reset)
+                .Permit(LightTrigger.SwitchOff, LightState.Off);
+
+            return machine;
+        }
+    }
+
     public class Equality : StateMachineFixture
     {
         private sealed record Step(string Name);

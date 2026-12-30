@@ -69,6 +69,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   each change, and `Transitioned` and `TransitionCompleted`, observables of the transitions that changed or
   re-entered a state. Subscribers are notified on the firing thread before `Fire` returns: `Transitioned` and
   then `States` when the state becomes the destination, and `TransitionCompleted` after the last entry action.
+- A subscriber to a stream behaves as an action does: a trigger it fires is queued, and an exception it throws
+  leaves `Fire` unchanged and skips the rest of the firing. A new subscriber to `States` that throws on the
+  current state is not subscribed. Subscribing and unsubscribing are safe from any thread.
 - `Transition<TState, TTrigger>.IsReentry`, `true` exactly when the kind is `TransitionKind.Reentered`.
 - The package readme has a getting-started example, and links to a page explaining how transitions work.
 
