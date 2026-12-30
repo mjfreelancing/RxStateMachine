@@ -68,6 +68,7 @@ The list of workflows is in `.github/skills/README.md`.
 | Audit packages              | `pwsh ./build.ps1 -Audit` (`docs/standards/build.md`, rule 10)               |
 | Tests only                  | `dotnet test RxStateMachine.slnx`; scoping is in the `run-tests` skill        |
 | Coverage                    | `pwsh ./coverage.ps1 -NoOpen`; the report is in `CoverageReport/` (`Summary.txt` first). The VS Code **Coverage** task runs the same script (`docs/standards/testing.md`, rule 23) |
+| Try the built package       | `pwsh ./consumer.ps1`: builds, clears the cached package and creates a console project that uses it. It asks questions, so it is for a person to run (`docs/standards/packaging.md`, rule 10) |
 | Check the documentation     | `pwsh ./.github/scripts/docs-check/docs-check.ps1` from the repository root |
 | Regenerate the ADR index    | `pwsh ./.github/scripts/docs-check/docs-check.ps1 -Update`                  |
 

@@ -80,3 +80,22 @@ Before `1.0.0`, public API changes freely and `[Obsolete]` is not used. From `1.
 is going away is first marked `[Obsolete]` with a message saying what to use instead, ships that way in
 at least one MINOR release, and is removed only in the next MAJOR. The change is recorded in
 `CHANGELOG.md` under `Deprecated`, then `Removed` ([release.md](release.md) rule 3).
+
+## 10. Trying the package by hand
+
+`consumer.ps1`, at the repository root, creates a console project that uses the package built from the
+working copy, to check it as a user would receive it.
+
+The version does not change between builds (rule 4), and NuGet never replaces a version it has already
+cached, so a consumer would go on using an earlier build. The script therefore:
+
+1. runs the build script, which ends by packing the library, and stops if the build fails;
+2. runs `dotnet build-server shutdown`, because a build server can hold files in the cache open. This stops
+   the current user's build servers for other repositories too; they start again when needed;
+3. asks which cached version of the package to delete, offering the one just built;
+4. asks for a folder outside the repository and a name (`RxStateMachineConsumer` unless another is given),
+   and creates a solution, a project that references the package, and a `nuget.config` that takes
+   `RxStateMachine` only from the local build.
+
+To use an existing consumer again, press Enter when asked for the folder: nothing is created, and restoring
+that consumer picks up the new build. Delete a consumer's folder when it is no longer needed.

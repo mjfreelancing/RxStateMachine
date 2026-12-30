@@ -269,15 +269,28 @@ name after each is the nested test class to be added.
 
 ### Setup
 
-1. Run `pwsh ./build.ps1` on the delivery branch and note the packed `RxStateMachine` package in the build output.
-2. Create a new console project outside the repository, named **the consumer** below, with a local package source pointing at that output.
-3. Delete `rxstatemachine` from the global NuGet cache (`%USERPROFILE%\.nuget\packages\rxstatemachine`) before adding the package, because the version does not change between builds; `dotnet build-server shutdown` releases any locked files.
+1. Run `pwsh ./consumer.ps1` on the delivery branch ([packaging.md](../standards/packaging.md) rule 10). It builds and packs the library.
+2. If it asks which cached version to delete, press Enter to accept the one just built. It does not ask when none is cached.
+3. Give it a folder outside the repository, and press Enter to accept the default name. The project it creates, named **the consumer** below, already references the package.
 
 ### A. Consuming the package
 
-- **A1 — The observable examples.** Add the packed package to the consumer and paste the package readme's state-subscription and observable-input excerpts, with the types they use, into `Program.cs`.
+- **A1 — The observable examples.** Replace the consumer's `Program.cs` with the three code blocks under "Watching a machine, and driving it from an observable" in the package readme (`src/RxStateMachine/README.md`), in order: the state subscription, the observable input, which calls `FireFrom`, and the types they use.
   Expected: it builds with no warnings and prints what the readme says.
-- **A2 — IntelliSense.** Hover over `States`, `Transitioned`, `TransitionCompleted`, `Errors`, `FireFrom`, `Dispose` and `Transition.IsReentry`.
+- **A2 — IntelliSense.** A1 uses only some of the new members, so add these lines to its `Program.cs`, after the call to `FireFrom` and before the type declarations:
+
+  ```csharp
+  using var moves = device.Transitioned.Subscribe(transition =>
+      Console.WriteLine($"Moved to {transition.Destination}; reentry: {transition.IsReentry}."));
+
+  using var completions = device.TransitionCompleted.Subscribe(transition =>
+      Console.WriteLine($"Finished moving to {transition.Destination}."));
+
+  device.Fire(DeviceEvent.Dropped);
+  device.Dispose();
+  ```
+
+  Then hover over `States`, `Transitioned`, `TransitionCompleted`, `Errors`, `FireFrom`, `Dispose` and `IsReentry`.
   Expected: each says whether its stream replays, when it completes, on which thread it is notified and what throws; `FireFrom` shows how to recover from a source error; `IsReentry` explains what `Transitioned` means; `States` and `Transitioned` say what they carry.
 
 ### B. Documentation
@@ -289,7 +302,7 @@ name after each is the nested test class to be added.
 
 ### Cleanup
 
-- Delete the consumer project and the local package source.
+- Delete the consumer's folder.
 
 ### Results
 

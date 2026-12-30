@@ -275,11 +275,15 @@ repository root:
 ./build.ps1          # restore, build, test every target, check formatting and documentation, pack
 ./build.ps1 -Audit   # check every package for known vulnerabilities
 ./coverage.ps1       # write a coverage report to CoverageReport/ and open it
+./consumer.ps1       # build, then create a console project that uses the local package
 ```
 
 `build.ps1` is the same check CI runs on every pull request. In VS Code, the **Coverage** task runs
 `coverage.ps1`. Visual Studio needs a version that can load the pinned SDK
 ([build.md](docs/standards/build.md) rule 12).
+
+Use `consumer.ps1` to try a change by hand as a user of the package would. It asks for the cached version to
+delete, and for the folder and name of the new project ([packaging.md](docs/standards/packaging.md) rule 10).
 
 ## License
 
