@@ -90,14 +90,14 @@ var pay = order.SetTriggerPayload<Payment>(OrderTrigger.Pay);
 // Each state says which triggers it accepts, under which guards, and what runs on the way.
 order.Configure(OrderState.Draft)
     .OnExit(() => Console.WriteLine($"The order is locked with {items.Count} item(s)."))
-    .PermitIf(OrderTrigger.Submit, OrderState.Submitted, () => items.Count > 0, "the order has at least one item");
+    .PermitIf(OrderTrigger.Submit, OrderState.Submitted, () => items.Count > 0, "the order must have at least one item");
 
 order.Configure(OrderState.Submitted)
-    .PermitIf(pay, OrderState.Paid, payment => payment.Amount >= OrderTotal, "the payment covers the total")
+    .PermitIf(pay, OrderState.Paid, payment => payment.Amount >= OrderTotal, "the payment must cover the total")
     .PermitOtherwise(pay, OrderState.PaymentDeclined, payment => Console.WriteLine($"A payment of {payment.Amount} was declined."));
 
 order.Configure(OrderState.PaymentDeclined)
-    .PermitIf(pay, OrderState.Paid, payment => payment.Amount >= OrderTotal, "the payment covers the total");
+    .PermitIf(pay, OrderState.Paid, payment => payment.Amount >= OrderTotal, "the payment must cover the total");
 
 order.Configure(OrderState.Paid)
     .OnEntryFrom(pay, payment => Console.WriteLine($"Received {payment.Amount}; the order is paid."))
@@ -148,7 +148,7 @@ internal sealed record Payment(decimal Amount);
 It prints:
 
 ```text
-Blocked: the order has at least one item
+Blocked: the order must have at least one item
 The order is locked with 1 item(s).
 A payment of 10 was declined.
 Received 25; the order is paid.

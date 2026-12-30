@@ -33,7 +33,7 @@ var order = new StateMachine<OrderState, OrderTrigger>(OrderState.Draft);
 
 order.Configure(OrderState.Draft)
     .OnExit(() => Console.WriteLine("Leaving Draft"))
-    .PermitIf(OrderTrigger.Submit, OrderState.Submitted, () => items.Count > 0, "the order has at least one item");
+    .PermitIf(OrderTrigger.Submit, OrderState.Submitted, () => items.Count > 0, "the order must have at least one item");
 
 var result = order.Fire(OrderTrigger.Submit); // result.Kind is Transitioned, or Blocked when the order is empty
 ```

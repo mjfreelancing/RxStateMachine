@@ -15,7 +15,7 @@ document.Configure(DocumentState.Published)
     // Viewing is handled without leaving the state: an internal transition, here with nothing to run.
     .InternalTransition(DocumentTrigger.View)
     // The guard always fails, so archiving is always refused: the trigger is blocked.
-    .PermitIf(DocumentTrigger.Archive, DocumentState.Archived, () => false, "the document is old enough to archive");
+    .PermitIf(DocumentTrigger.Archive, DocumentState.Archived, () => false, "the document must be old enough to archive");
 
 var rows = new List<ReportRow>();
 
