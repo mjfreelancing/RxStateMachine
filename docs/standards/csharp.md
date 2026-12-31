@@ -540,6 +540,8 @@ Every timestamp and timer comes from the injected `IScheduler` (`scheduler.Now`,
   literals and snippets.
 - A member that exposes an observable says whether the stream is hot or cold, whether it replays, and when
   it completes. A member that deliberately throws documents it with `<exception cref="…" />`.
+- XML documentation stays short: what the member does, what it throws and any constraint on calling it. A longer
+  explanation, a table of cases or a worked example goes in a Markdown page under `docs/explanation/`.
 - Do not add documentation only to silence the analyzer on generated code; suppress with a reason instead.
 
 **Why enforcement stops at public.** A compiler check can only ask whether a comment exists; demanding one

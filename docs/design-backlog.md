@@ -19,7 +19,7 @@
 | Section                                                     | Items                    | Likely home                                     | Status     |
 | ----------------------------------------------------------- | ------------------------ | ----------------------------------------------- | ---------- |
 | [Product: vision, goals, non-goals](#product)               | G1–G6, O1–O6, non-goals  | README; ADRs for scope boundaries               | unsettled  |
-| [Observable model](#observable-model)                       | streams, input modes     | ADR (hybrid architecture); PRDs; explanation    | partly settled (PRD-0003)  |
+| [Observable model](#observable-model)                       | streams, input modes     | ADR (hybrid architecture); PRDs; explanation    | partly settled (PRD-0003, PRD-0004)  |
 | [Design rationale](#design-rationale)                       | hybrid vs `Scan`, ideas  | ADR (hybrid architecture); explanation          | unsettled  |
 | [Use cases](#use-cases)                                     | UC-1–UC-10               | PRD sample requirements; samples                | unsettled  |
 | [Glossary](#glossary)                                       | terms                    | PRD Terms sections                              | partly settled  |
@@ -28,7 +28,7 @@
 | [Engineering standards](#engineering-standards)             | ES-1–ES-12               | `docs/standards/`; ADRs                         | partly settled  |
 | [Candidate test and style conventions](#candidate-test-and-style-conventions) | test, style | `docs/standards/`                    | mostly settled  |
 | [Roadmap](#roadmap)                                         | order, risks, done       | PRD index order; risks into PRDs                | unsettled  |
-| [Feature briefs](#feature-briefs)                           | FND, CORE, OBS, INS, ASY, TES, HIE, PER, EXP, HRD | one PRD each, discovered in turn | FND settled (PRD-0001); CORE settled (PRD-0002); OBS settled (PRD-0003); the rest unsettled |
+| [Feature briefs](#feature-briefs)                           | FND, CORE, OBS, INS, ASY, TES, HIE, PER, EXP, HRD | one PRD each, discovered in turn | FND settled (PRD-0001); CORE settled (PRD-0002); OBS settled (PRD-0003); INS settled (PRD-0004); the rest unsettled |
 | [API sketch](#api-sketch)                                   | shapes                   | PRD Public API sections                         | unsettled  |
 | [Diagram export examples](#diagram-export-examples)         | Mermaid, D2              | Export PRD; samples                             | unsettled  |
 | [Saga exploration](#saga-exploration)                       | open question            | ADR (scope) or dropped                          | unsettled  |
@@ -147,8 +147,8 @@ flowchart LR
 | State changed        | `IObservable<StateChange<TState>>`                | `Previous`, `Current`, `Timestamp`, `IsReentry`, `IsInternal`                               |
 | Transition           | `IObservable<Transition<TState,TTrigger>>`        | `Source`, `Destination`, `Trigger`, payload, kind, timestamp (duration undecided — DD-12)   |
 | Transition completed | `IObservable<Transition<TState,TTrigger>>`        | After the last entry action completes                                                       |
-| Guard result         | `IObservable<GuardResult<TState,TTrigger>>`       | Every guard evaluation (logging, tests, "why blocked?" UI)                                  |
-| Permitted triggers   | `IObservable<PermittedTriggers<TState,TTrigger>>` | Re-emitted when state changes; also queryable via `GetPermittedTriggers()`                  |
+| Guard result         | `IObservable<GuardResult<TState,TTrigger>>`       | Every guard evaluation (logging, tests, "why blocked?" UI) — **settled:** PRD-0004 (narrowed to blocked results)                                  |
+| Permitted triggers   | `IObservable<PermittedTriggers<TState,TTrigger>>` | Re-emitted when state changes; also queryable via `GetPermittedTriggers()` — **settled:** PRD-0004                  |
 | Errors               | `IObservable<StateMachineError>`                  | Unhandled triggers, guard/action exceptions (per policy); never configuration errors        |
 
 **Worked example 1 — producer only (most common).** A checkout UI drives a progress bar and disables
@@ -361,14 +361,14 @@ settled API._
 - **DD-05 Single source of requirements.** A behaviour appearing in several places is defined once, in the owning brief or the DD list. _(Process; the PRD/ADR structure now does this.)_
 - **DD-06 Guards and `otherwise`.** Guards on one trigger are evaluated one at a time in registration order; the first that passes decides the destination. An optional `otherwise` destination applies when none pass. None pass and no `otherwise` → the trigger is _blocked_ (an outcome, not a fault). A guard that throws is a _fault_. — **settled:** PRD-0002 (the `otherwise` destination is an explicit fallback registration)
 - **DD-07 Atomicity.** **ADR?** A guard throws → nothing changes. An exit or transition action throws before the new position is committed → position unchanged. A later action throws → the new position stays. In every case the error policy handles the failure and all streams stay consistent with the actual position. — **settled:** ADR-0003
-- **DD-08 Order of operations and emission timing.** **ADR?** Guards first, before any action, each evaluation reported on the guard-result stream. If permitted: (1) exit actions; (2) transition action; (3) new position committed, state and transition notifications emitted; (4) general entry actions; (5) trigger-specific entry actions; (6) transition-completed notification. — **settled** for the order of operations: ADR-0003; notification timing **settled:** PRD-0003 and ADR-0007 (transition stream then state stream at the commit; transition-completed after the last entry action); the guard-result stream is deferred to Introspection
+- **DD-08 Order of operations and emission timing.** **ADR?** Guards first, before any action, each evaluation reported on the guard-result stream. If permitted: (1) exit actions; (2) transition action; (3) new position committed, state and transition notifications emitted; (4) general entry actions; (5) trigger-specific entry actions; (6) transition-completed notification. — **settled** for the order of operations: ADR-0003; notification timing **settled:** PRD-0003 and ADR-0007 (transition stream then state stream at the commit; transition-completed after the last entry action); the guard-result stream **settled:** PRD-0004 (a stream of blocked results; the stream of every guard is deferred until needed)
 - **DD-09 Firing from inside an action.** In immediate mode a trigger fired from inside an action is queued behind the current firing and runs when it completes; its call returns a transition of kind `Queued`. — **settled:** ADR-0005
 - **DD-10 Disposal and lifecycle.** Disposing completes all streams, releases subscriptions and timers, and makes later `Fire` throw `ObjectDisposedException`; idempotent. No start/stop lifecycle: usable from construction; the only lifecycle operations are disposing an input subscription (stops that input only) and disposing the machine. Activation/deactivation hooks arrive with snapshot persistence (restore is the one moment the machine occupies a state without a transition), with hierarchy semantics defined there. Disposal does not run deactivation hooks. — **partly settled:** PRD-0002 (no start/stop lifecycle; creating a machine runs nothing; not disposable until something needs disposing); disposal **settled:** PRD-0003 (completes every stream and ends every input, idempotent, never throws, then every member throws `ObjectDisposedException`); activation is still open
 - **DD-11 What `Fire` returns, and how failures surface.** **ADR?** `Fire`/`FireAsync` return the resulting transition. Under default `Throw` an unhandled trigger throws; under `Observe`, `Fire` returns a transition whose kind says what happened. The set of kinds is closed, decided at specification; at least: occurred, reentrant, internal, unhandled, blocked, queued. _Unhandled_ = no registration; _blocked_ = registration exists, no guard permitted, no `otherwise`. Blocked is reported on the guard-result stream and in the returned transition, and throws only if the policy says so. A payload of the wrong type is a caller mistake, rejected with an exception naming expected and supplied types, under either policy. — **partly settled:** ADR-0004 and PRD-0002 (kinds `Transitioned`, `Reentered`, `Internal`, `Blocked`, `Queued`; an unhandled trigger throws `InvalidOperationException`; a payload mismatch throws `ArgumentException`); `Observe`, `Unhandled` and `FireAsync` are still open
 - **DD-12 What a transition and a state change carry.** Transition: source, destination, trigger, payload (if any), kind, when it occurred. State change: previous, current, when, whether reentry or internal. Times from the injected scheduler/clock (DD-22). Whether a duration is included: open. — **partly settled:** PRD-0002 (a transition carries source, destination, trigger, kind, payload and failed guards, and no time yet); PRD-0003 adds no state-change type and no duration (both excluded) and defers the time to Timers, timeouts and external state
 - **DD-13 Error policies.** **ADR?** `Throw` (default): failure reaches the caller. `Observe`: failure published as a rich error (trigger, state, exception, policy). Failures from observable-input triggers have no caller and are always published on the errors stream. Configuration errors throw at configuration time and never appear on the errors stream. A handled failure never terminates the errors stream. — **partly settled:** PRD-0003 and ADR-0008 (input failures are published on the errors stream, or rethrown into the source when it has no subscriber; the errors stream never errors); the `Throw`/`Observe` policies are still open
 - **DD-14 State authority with external storage.** **ADR?** With external storage the consumer's store is the single owner of current state; the machine keeps no copy. State is read before each decision and written as part of a transition; if the write fails, the transition is not published.
-- **DD-15 When permitted triggers re-emit.** On every state change, and whenever guard-dependent availability is re-evaluated after an internal or reentrant transition. The on-demand query always evaluates current guards. The stream re-emits on machine events only, not on changes to data a guard reads; a consumer whose guards depend on such data must re-query (or drive a re-emission) — documented, not solved in the core.
+- **DD-15 When permitted triggers re-emit.** On every state change, and whenever guard-dependent availability is re-evaluated after an internal or reentrant transition. The on-demand query always evaluates current guards. The stream re-emits on machine events only, not on changes to data a guard reads; a consumer whose guards depend on such data must re-query (or drive a re-emission) — documented, not solved in the core. — **settled:** PRD-0004 (after each trigger that ran, once its actions are done, and only when the list changed)
 - **DD-16 Cancellation versus error policy.** Cancellation takes precedence over the error policy: a cancelled awaited firing surfaces the standard cancellation exception regardless of policy and is not counted as a failure on the errors stream. Synchronous `Fire` against a configuration requiring async work is rejected rather than blocking.
 - **DD-17 Timers.** A state timeout is armed on entry, cancelled on exit; reentry restarts it; an internal transition leaves it untouched. Pending timers are not persisted. Timeout racing an explicit trigger: whichever the machine processes first wins; the other is an ordinary trigger in the resulting state. ("Confirmed at clarification time" in the old process.)
 - **DD-18 Hierarchy.** The current state is always a leaf. A substate's definition takes precedence over its superstate's for the same trigger. Exits innermost-first, entries outermost-first; the lowest common ancestor is neither exited nor entered. History (none/shallow/deep) determines the re-entered substate. Each state has one parent (a tree; no orthogonal regions). Validated at configuration time; closed after the first trigger.
@@ -574,34 +574,10 @@ feature it names. The brief as captured is in git history: `git show 15d3c69:doc
 Every item is settled by PRD-0003 and ADR-0007 to ADR-0008, or deferred by PRD-0003 to the later
 feature it names. The brief as captured is in git history: `git show 330f911:docs/design-backlog.md`.
 
-### 04 — Introspection and diagnostics (`INS`)
+### 04 — Introspection and diagnostics (`INS`) — **settled:** PRD-0004
 
-**Builds on:** 02, 03. Ask a machine questions without firing: which triggers are permitted now
-(honouring guards), the full configured shape, why a trigger was blocked, whether it is in a state.
-Backs diagnostics, enable/disable UIs, tests, and diagram export.
-
-- **INS-01** A query returns the triggers permitted in the current state, evaluating guards.
-- **INS-02** The query is shaped so an async variant can be added without changing it (delivered with async guards — ASY-15).
-- **INS-03** A machine-description query returns an immutable description of states, transitions, triggers, guards (with descriptions), action metadata and the initial state.
-- **INS-04** Guard descriptions appear in exceptions and the guard-result stream so "why blocked?" is answerable.
-- **INS-05** An "is in state" query (containment extended by hierarchy).
-- **INS-06** A query runs no actions and changes no state.
-- **INS-07** A guard that throws during a query is handled per the error policy (only `Throw` until 05).
-- **INS-08** The machine description is the single data source for diagram export.
-
-_Edge cases:_ **INS-E1** terminal state → empty set, not an error; **INS-E2** a guard with side effects is
-evaluated by the query (documented); **INS-E3** a dynamic-destination trigger reported as permitted
-without resolving the destination; **INS-E4** a query on a disposed machine; **INS-E5** a query from
-inside an action mid-transition; **INS-E6** description of a single-state machine with no transitions;
-**INS-E7** descriptions stable after further configuration is rejected.
-
-_Use cases:_ UC-6, UC-7. _DDs:_ DD-06, DD-13, DD-15.
-
-_Open questions:_ include payload types and action names in the description? Live view or point-in-time
-snapshot? Do query-time guard evaluations appear on the guard-result stream (proposed: no — that stream
-reports evaluations made while firing, so polling UIs don't flood it)?
-
-_Out of scope:_ export formats (09), hierarchy containment (07).
+Every item is settled by PRD-0004 and ADR-0009 to ADR-0010, or deferred by PRD-0004 to the later
+feature it names. The brief as captured is in git history: `git show bb787cc:docs/design-backlog.md`.
 
 ### 05 — Async, cancellation and error policies (`ASY`)
 
