@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0004-introspection.md`
 - Status: In Progress
 - Started: 2026-12-31
-- Progress: 35/64
+- Progress: 39/64
 
 ## Settled for delivery
 
@@ -206,14 +206,25 @@ live in the root `RxStateMachine` namespace, one per file. Test classes named be
 - Requirements: I1.
 - Touches: `benchmarks/RxStateMachine.Benchmarks/`, `docs/allocation-history.md`.
 - Validation: `dotnet run -c Release --project benchmarks/RxStateMachine.Benchmarks --framework <each target> -- --filter *`
-- Progress: 0/4 complete
+- Progress: 4/4 complete
 - Notes: no tests; the benchmarks are infrastructure. If engine code changes after this stage, the entry is re-run
   before close-out.
 
-- [ ] 8.1 **Benchmarks** — `EvaluateTriggers()`, and a transition with one subscriber to `TriggerEvaluations`, reporting allocated bytes
-- [ ] 8.2 **Compare** — run on both targets, and report the existing benchmarks against the baseline from 1.1
-- [ ] 8.3 **History** — a new entry at the top of `docs/allocation-history.md`, and the representative timings replaced
-- [ ] 8.4 Run `pwsh ./build.ps1` and format the changed files
+  Comparison from 8.2, taken on 2027-01-01. The engine before this feature was run again in the same session, one run at a
+  time, because timings from different runs are not comparable. Allocations did not change.
+
+  | Benchmark                            | .NET 10.0 before | after   | .NET 11.0 before | after   |
+  | ------------------------------------ | ---------------: | ------: | ---------------: | ------: |
+  | SimpleTransition                     |          49.3 ns | 39.5 ns |          48.0 ns | 35.5 ns |
+  | GuardedTransition                    |          51.8 ns | 39.7 ns |          51.0 ns | 37.6 ns |
+  | TransitionWithPayload                |          40.5 ns | 42.4 ns |          40.8 ns | 40.9 ns |
+  | TransitionWithStatesSubscriber       |          49.0 ns | 38.3 ns |          48.9 ns | 36.6 ns |
+  | TransitionWithSubscriberToEachStream |          55.2 ns | 46.1 ns |          54.5 ns | 43.4 ns |
+
+- [x] 8.1 **Benchmarks** — `EvaluateTriggers()`, and a transition with one subscriber to `TriggerEvaluations`, reporting allocated bytes
+- [x] 8.2 **Compare** — run on both targets, and report the existing benchmarks against the baseline from 1.1
+- [x] 8.3 **History** — a new entry at the top of `docs/allocation-history.md`, and the representative timings replaced
+- [x] 8.4 Run `pwsh ./build.ps1` and format the changed files
 
 ## Stage 9 — Samples
 
