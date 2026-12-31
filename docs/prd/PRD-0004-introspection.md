@@ -262,7 +262,7 @@ Filled in during delivery with the tests, samples and pages that prove each requ
 
 ### A. Consuming the package
 
-- **A1 — The readme example.** Paste the introspection excerpt from the package readme, with the types it uses, into the consumer's `Program.cs`, and run it.
+- **A1 — The readme example.** In the package readme, under "Asking what is allowed", copy the first two C# blocks (the program, then the types it uses) into the consumer's `Program.cs`, replacing what is there, and run it. The third C# block is part of the sample and does not run on its own.
   Expected: it builds with no warnings and prints what the readme says.
 - **A2 — IntelliSense.** Hover over `EvaluateTriggers`, `EvaluateTrigger`, `TriggerEvaluations`, `Blocked`, `IsInState`, `GetDefinition` and each `TriggerStatus` value. Then type a call to `PermitDynamicIf` and read its parameters.
   Expected: each says what runs, what throws and from where it may be called; the optional parameters are clear enough to pass by name.
