@@ -516,8 +516,8 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
     /// Guards run afresh on every call, so a guard with side effects repeats them. No action or destination function
     /// runs, the state does not change, no stream is notified and configuration stays open. A trigger with a payload
     /// type is evaluated without its payload, as <see cref="EvaluateTrigger(TTrigger)" /> describes. An exception
-    /// thrown by a guard propagates unchanged. An action or a subscriber may call this; the answer is for the state at
-    /// that moment.
+    /// thrown by a guard propagates unchanged. An action or a subscriber may call this, and the answer is for the state at
+    /// that moment; a guard or a destination function may not.
     /// </remarks>
     /// <returns>One evaluation for each trigger; empty when the state has no registrations.</returns>
     /// <exception cref="InvalidOperationException">
@@ -588,7 +588,8 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
     /// The guards run as <see cref="EvaluateTriggers" /> describes. When the trigger has a payload type, the guards that
     /// need the payload are skipped: the status is <see cref="TriggerStatus.DependsOnPayload" /> when one of them would
     /// decide. To include them, use
-    /// <see cref="EvaluateTrigger{TPayload}(TriggerWithPayload{TTrigger, TPayload}, TPayload)" />.
+    /// <see cref="EvaluateTrigger{TPayload}(TriggerWithPayload{TTrigger, TPayload}, TPayload)" />. An action or a subscriber
+    /// may call this; a guard or a destination function may not.
     /// </remarks>
     /// <param name="trigger">The trigger to evaluate.</param>
     /// <returns>The evaluation. Its status is <see cref="TriggerStatus.Unhandled" /> when the state does not register the trigger.</returns>
@@ -609,7 +610,10 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
     /// <summary>
     /// Says what the machine would do with a trigger and its payload in its current state, without firing it.
     /// </summary>
-    /// <remarks>The guards run as <see cref="EvaluateTriggers" /> describes, and those that need the payload receive it.</remarks>
+    /// <remarks>
+    /// The guards run as <see cref="EvaluateTriggers" /> describes, and those that need the payload receive it. An action or
+    /// a subscriber may call this; a guard or a destination function may not.
+    /// </remarks>
     /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
     /// <param name="trigger">The descriptor <see cref="SetTriggerPayload{TPayload}(TTrigger)" /> returned for the trigger.</param>
     /// <param name="payload">The payload to evaluate the trigger with.</param>
