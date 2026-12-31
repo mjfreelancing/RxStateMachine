@@ -44,6 +44,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   trigger is fired. The function is called after the guards and before any action; when it selects the
   current state, the machine re-enters it. An exception it throws propagates and leaves the state
   unchanged, and so does a destination of `null`, which throws `InvalidOperationException`.
+- An optional `possibleDestinations` argument on `PermitDynamic` and `PermitDynamicIf`: the states the function can
+  return. An empty list, or one containing `null`, throws `ArgumentException` when it is configured. Once given, a
+  function that returns any other state throws `InvalidOperationException` before any action, and the state is
+  unchanged.
 - Guarded registrations of every kind share one guard list per trigger, evaluated in registration order.
 - `StateMachine<TState, TTrigger>.SetTriggerPayload<TPayload>`, which declares a trigger's payload type once and
   returns a `TriggerWithPayload<TTrigger, TPayload>` descriptor, and `Fire(descriptor, payload)`. The result
@@ -71,7 +75,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   then `States` when the state becomes the destination, and `TransitionCompleted` after the last entry action.
 - A subscriber to a stream behaves as an action does: a trigger it fires is queued, and an exception it throws
   leaves `Fire` unchanged and skips the rest of the firing. A new subscriber to `States` that throws on the
-  current state is not subscribed. Subscribing and unsubscribing are safe from any thread.
+  current state is not subscribed. Subscribing to these streams and unsubscribing are safe from any thread.
 - `StateMachine<TState, TTrigger>.FireFrom`, which connects an observable of triggers, or of payloads for one
   trigger, and fires each element as `Fire` would. It returns an `IDisposable` that stops that input only. A
   source's error is thrown on the thread that raised it and ends the input; its completion ends the input
@@ -85,7 +89,29 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   still queued. Firing, connecting a source, configuring, reading `State` and subscribing to a stream then
   throw `ObjectDisposedException`.
 - `Transition<TState, TTrigger>.IsReentry`, `true` exactly when the kind is `TransitionKind.Reentered`.
-- The package readme has a getting-started example and an example of watching a machine and driving it from an
-  observable. It links to pages that explain transitions, the observable surface and failures, and to an FAQ.
+- `StateMachine<TState, TTrigger>.EvaluateTriggers`, which says what the machine would do with each trigger the current
+  state registers, and `EvaluateTrigger`, which asks about one, with or without its payload. Neither fires a trigger,
+  runs an action or closes configuration. Each `TriggerEvaluation<TTrigger>` has a `TriggerStatus` (`Permitted`,
+  `Blocked`, `DependsOnPayload` or `Unhandled`) and the guards that failed when the trigger is blocked.
+- A query can be made from an action or a subscriber. From a guard or a dynamic-destination function, or while another
+  thread is firing or running a query, it throws `InvalidOperationException`. While a query runs, firing from another
+  thread, configuring a state and declaring a payload type throw it too.
+- `StateMachine<TState, TTrigger>.TriggerEvaluations`, an observable of the list `EvaluateTriggers` returns. A new subscriber
+  receives the current list, then each list that differs from its last one, after a trigger that moved the machine,
+  re-entered a state or ran an internal transition. No guard runs for it while nobody is subscribed. Unlike the other
+  streams, it cannot be subscribed to from a guard, or while another thread is firing or running a query.
+- `StateMachine<TState, TTrigger>.Blocked`, an observable of the triggers that were blocked, with the guards that failed,
+  whether fired by `Fire`, by a connected source or from the queue. A blocked trigger is still not a failure.
+- `StateMachine<TState, TTrigger>.IsInState`, which says whether the machine is in a state.
+- `StateMachine<TState, TTrigger>.GetDefinition`, which returns a `StateMachineDefinition<TState, TTrigger>`: a read-only
+  snapshot of the initial state, the states with their transitions, and the triggers with their payload types. Each
+  transition has its trigger, kind, destinations, guard, action and whether it is the fallback, and each state has its
+  entry actions, with the trigger each is limited to, and its exit actions. Two definitions with equal
+  content are equal. It runs no guard, action or function, and leaves configuration open.
+- An optional `actionDescription` argument on every configuration method that takes an action, which says how the definition
+  describes it. Without one, the action is described by its source text, as a guard is. A blank description throws.
+- The package readme has a getting-started example, an example of watching a machine and driving it from an
+  observable, and an example of asking what is allowed. It links to pages that explain transitions, the observable
+  surface, failures and asking a machine about itself, and to an FAQ.
 
 [Unreleased]: https://github.com/mjfreelancing/RxStateMachine/commits/main/

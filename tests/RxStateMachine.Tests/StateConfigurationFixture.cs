@@ -991,6 +991,90 @@ public class StateConfigurationFixture
 
             returned.ShouldBeSameAs(configuration);
         }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Is_Empty()
+        {
+            var configuration = new StateMachine<LightState, LightTrigger>(LightState.Off).Configure(LightState.Off);
+
+            var permit = () => configuration.PermitDynamic(LightTrigger.Toggle, () => LightState.On, possibleDestinations: []);
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'Toggle' is registered in state 'Off' with an empty list of possible destinations. " +
+                "List every state its destination function can return, or omit the list when they are not known. " +
+                "(Parameter 'possibleDestinations')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Contains_Null()
+        {
+            var configuration = new StateMachine<string, string>("off").Configure("off");
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var permit = () => configuration.PermitDynamic("flip", () => "on", possibleDestinations: ["on", null]);
+#pragma warning restore CS8625
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'flip' is registered in state 'off' with null among its possible destinations. " +
+                "List only states: a destination function must not return null. (Parameter 'possibleDestinations')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Is_Empty_With_A_Transition_Action()
+        {
+            var configuration = new StateMachine<LightState, LightTrigger>(LightState.Off).Configure(LightState.Off);
+
+            var permit = () => configuration.PermitDynamic(LightTrigger.Toggle, () => LightState.On, () => { }, possibleDestinations: []);
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'Toggle' is registered in state 'Off' with an empty list of possible destinations. " +
+                "List every state its destination function can return, or omit the list when they are not known. " +
+                "(Parameter 'possibleDestinations')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Contains_Null_With_A_Transition_Action()
+        {
+            var configuration = new StateMachine<string, string>("off").Configure("off");
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var permit = () => configuration.PermitDynamic("flip", () => "on", () => { }, possibleDestinations: ["on", null]);
+#pragma warning restore CS8625
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'flip' is registered in state 'off' with null among its possible destinations. " +
+                "List only states: a destination function must not return null. (Parameter 'possibleDestinations')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Is_Empty_With_A_Transition_Action_Receiving_The_Transition()
+        {
+            var configuration = new StateMachine<LightState, LightTrigger>(LightState.Off).Configure(LightState.Off);
+
+            var permit = () => configuration.PermitDynamic(LightTrigger.Toggle, () => LightState.On, _ => { }, possibleDestinations: []);
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'Toggle' is registered in state 'Off' with an empty list of possible destinations. " +
+                "List every state its destination function can return, or omit the list when they are not known. " +
+                "(Parameter 'possibleDestinations')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Contains_Null_With_A_Transition_Action_Receiving_The_Transition()
+        {
+            var configuration = new StateMachine<string, string>("off").Configure("off");
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var permit = () => configuration.PermitDynamic("flip", () => "on", _ => { }, possibleDestinations: ["on", null]);
+#pragma warning restore CS8625
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'flip' is registered in state 'off' with null among its possible destinations. " +
+                "List only states: a destination function must not return null. (Parameter 'possibleDestinations')");
+        }
     }
 
     public class PermitDynamicIf : StateConfigurationFixture
@@ -1066,7 +1150,7 @@ public class StateConfigurationFixture
         {
             var configuration = new StateMachine<LightState, LightTrigger>(LightState.Off).Configure(LightState.Off);
 
-            var permit = () => configuration.PermitDynamicIf(LightTrigger.Toggle, () => LightState.On, () => true, null);
+            var permit = () => configuration.PermitDynamicIf(LightTrigger.Toggle, () => LightState.On, () => true, guardDescription: null);
 
             permit.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("guardDescription");
         }
@@ -1106,6 +1190,92 @@ public class StateConfigurationFixture
             var returned = configuration.PermitDynamicIf(LightTrigger.Toggle, () => LightState.On, () => true, _ => { });
 
             returned.ShouldBeSameAs(configuration);
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Is_Empty()
+        {
+            var configuration = new StateMachine<LightState, LightTrigger>(LightState.Off).Configure(LightState.Off);
+
+            var permit = () => configuration.PermitDynamicIf(LightTrigger.Toggle, () => LightState.On, () => true, possibleDestinations: []);
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'Toggle' is registered in state 'Off' with an empty list of possible destinations. " +
+                "List every state its destination function can return, or omit the list when they are not known. " +
+                "(Parameter 'possibleDestinations')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Contains_Null()
+        {
+            var configuration = new StateMachine<string, string>("off").Configure("off");
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var permit = () => configuration.PermitDynamicIf("flip", () => "on", () => true, possibleDestinations: ["on", null]);
+#pragma warning restore CS8625
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'flip' is registered in state 'off' with null among its possible destinations. " +
+                "List only states: a destination function must not return null. (Parameter 'possibleDestinations')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Is_Empty_With_A_Transition_Action()
+        {
+            var configuration = new StateMachine<LightState, LightTrigger>(LightState.Off).Configure(LightState.Off);
+
+            var permit = () => configuration.PermitDynamicIf(LightTrigger.Toggle, () => LightState.On, () => true, () => { },
+                possibleDestinations: []);
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'Toggle' is registered in state 'Off' with an empty list of possible destinations. " +
+                "List every state its destination function can return, or omit the list when they are not known. " +
+                "(Parameter 'possibleDestinations')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Contains_Null_With_A_Transition_Action()
+        {
+            var configuration = new StateMachine<string, string>("off").Configure("off");
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var permit = () => configuration.PermitDynamicIf("flip", () => "on", () => true, () => { }, possibleDestinations: ["on", null]);
+#pragma warning restore CS8625
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'flip' is registered in state 'off' with null among its possible destinations. " +
+                "List only states: a destination function must not return null. (Parameter 'possibleDestinations')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Is_Empty_With_A_Transition_Action_Receiving_The_Transition()
+        {
+            var configuration = new StateMachine<LightState, LightTrigger>(LightState.Off).Configure(LightState.Off);
+
+            var permit = () => configuration.PermitDynamicIf(LightTrigger.Toggle, () => LightState.On, () => true, _ => { },
+                possibleDestinations: []);
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'Toggle' is registered in state 'Off' with an empty list of possible destinations. " +
+                "List every state its destination function can return, or omit the list when they are not known. " +
+                "(Parameter 'possibleDestinations')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Contains_Null_With_A_Transition_Action_Receiving_The_Transition()
+        {
+            var configuration = new StateMachine<string, string>("off").Configure("off");
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var permit = () => configuration.PermitDynamicIf("flip", () => "on", () => true, _ => { }, possibleDestinations: ["on", null]);
+#pragma warning restore CS8625
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'flip' is registered in state 'off' with null among its possible destinations. " +
+                "List only states: a destination function must not return null. (Parameter 'possibleDestinations')");
         }
     }
 
@@ -1698,6 +1868,96 @@ public class StateConfigurationFixture
 
             returned.ShouldBeSameAs(configuration);
         }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Is_Empty()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            var permit = () => configuration.PermitDynamic(dim, _ => LightState.On, possibleDestinations: []);
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'Dim' is registered in state 'Off' with an empty list of possible destinations. " +
+                "List every state its destination function can return, or omit the list when they are not known. " +
+                "(Parameter 'possibleDestinations')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Contains_Null()
+        {
+            var machine = new StateMachine<string, string>("off");
+            var dim = machine.SetTriggerPayload<int>("dim");
+            var configuration = machine.Configure("off");
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var permit = () => configuration.PermitDynamic(dim, _ => "on", possibleDestinations: ["on", null]);
+#pragma warning restore CS8625
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'dim' is registered in state 'off' with null among its possible destinations. " +
+                "List only states: a destination function must not return null. (Parameter 'possibleDestinations')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Is_Empty_With_A_Transition_Action()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            var permit = () => configuration.PermitDynamic(dim, _ => LightState.On, _ => { }, possibleDestinations: []);
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'Dim' is registered in state 'Off' with an empty list of possible destinations. " +
+                "List every state its destination function can return, or omit the list when they are not known. " +
+                "(Parameter 'possibleDestinations')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Contains_Null_With_A_Transition_Action()
+        {
+            var machine = new StateMachine<string, string>("off");
+            var dim = machine.SetTriggerPayload<int>("dim");
+            var configuration = machine.Configure("off");
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var permit = () => configuration.PermitDynamic(dim, _ => "on", _ => { }, possibleDestinations: ["on", null]);
+#pragma warning restore CS8625
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'dim' is registered in state 'off' with null among its possible destinations. " +
+                "List only states: a destination function must not return null. (Parameter 'possibleDestinations')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Is_Empty_With_A_Transition_Action_Receiving_The_Transition()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            var permit = () => configuration.PermitDynamic(dim, _ => LightState.On, (_, _) => { }, possibleDestinations: []);
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'Dim' is registered in state 'Off' with an empty list of possible destinations. " +
+                "List every state its destination function can return, or omit the list when they are not known. " +
+                "(Parameter 'possibleDestinations')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Contains_Null_With_A_Transition_Action_Receiving_The_Transition()
+        {
+            var machine = new StateMachine<string, string>("off");
+            var dim = machine.SetTriggerPayload<int>("dim");
+            var configuration = machine.Configure("off");
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var permit = () => configuration.PermitDynamic(dim, _ => "on", (_, _) => { }, possibleDestinations: ["on", null]);
+#pragma warning restore CS8625
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'dim' is registered in state 'off' with null among its possible destinations. " +
+                "List only states: a destination function must not return null. (Parameter 'possibleDestinations')");
+        }
     }
 
     public class PermitDynamicIfWithPayload : StateConfigurationFixture
@@ -1791,6 +2051,96 @@ public class StateConfigurationFixture
 
             returned.ShouldBeSameAs(configuration);
         }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Is_Empty()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            var permit = () => configuration.PermitDynamicIf(dim, _ => LightState.On, _ => true, possibleDestinations: []);
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'Dim' is registered in state 'Off' with an empty list of possible destinations. " +
+                "List every state its destination function can return, or omit the list when they are not known. " +
+                "(Parameter 'possibleDestinations')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Contains_Null()
+        {
+            var machine = new StateMachine<string, string>("off");
+            var dim = machine.SetTriggerPayload<int>("dim");
+            var configuration = machine.Configure("off");
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var permit = () => configuration.PermitDynamicIf(dim, _ => "on", _ => true, possibleDestinations: ["on", null]);
+#pragma warning restore CS8625
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'dim' is registered in state 'off' with null among its possible destinations. " +
+                "List only states: a destination function must not return null. (Parameter 'possibleDestinations')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Is_Empty_With_A_Transition_Action()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            var permit = () => configuration.PermitDynamicIf(dim, _ => LightState.On, _ => true, _ => { }, possibleDestinations: []);
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'Dim' is registered in state 'Off' with an empty list of possible destinations. " +
+                "List every state its destination function can return, or omit the list when they are not known. " +
+                "(Parameter 'possibleDestinations')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Contains_Null_With_A_Transition_Action()
+        {
+            var machine = new StateMachine<string, string>("off");
+            var dim = machine.SetTriggerPayload<int>("dim");
+            var configuration = machine.Configure("off");
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var permit = () => configuration.PermitDynamicIf(dim, _ => "on", _ => true, _ => { }, possibleDestinations: ["on", null]);
+#pragma warning restore CS8625
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'dim' is registered in state 'off' with null among its possible destinations. " +
+                "List only states: a destination function must not return null. (Parameter 'possibleDestinations')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Is_Empty_With_A_Transition_Action_Receiving_The_Transition()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            var permit = () => configuration.PermitDynamicIf(dim, _ => LightState.On, _ => true, (_, _) => { }, possibleDestinations: []);
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'Dim' is registered in state 'Off' with an empty list of possible destinations. " +
+                "List every state its destination function can return, or omit the list when they are not known. " +
+                "(Parameter 'possibleDestinations')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Contains_Null_With_A_Transition_Action_Receiving_The_Transition()
+        {
+            var machine = new StateMachine<string, string>("off");
+            var dim = machine.SetTriggerPayload<int>("dim");
+            var configuration = machine.Configure("off");
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var permit = () => configuration.PermitDynamicIf(dim, _ => "on", _ => true, (_, _) => { }, possibleDestinations: ["on", null]);
+#pragma warning restore CS8625
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'dim' is registered in state 'off' with null among its possible destinations. " +
+                "List only states: a destination function must not return null. (Parameter 'possibleDestinations')");
+        }
     }
 
     public class OnEntryFromWithPayload : StateConfigurationFixture
@@ -1856,6 +2206,278 @@ public class StateConfigurationFixture
 
             returned.ShouldBeSameAs(configuration);
         }
+    }
+
+    // Every method that takes an action, each called once without and once with a description of it.
+    public class ActionDescriptions : StateConfigurationFixture
+    {
+        private static readonly Dictionary<string, MethodCase> Cases = new()
+        {
+            ["Permit"] = new(
+                "() => { }", null,
+                (configuration, _) => configuration.Permit(LightTrigger.Toggle, LightState.On, () => { }),
+                (configuration, _, description) => configuration.Permit(LightTrigger.Toggle, LightState.On, () => { },
+                    actionDescription: description)),
+            ["Permit receiving the transition"] = new(
+                "_ => { }", null,
+                (configuration, _) => configuration.Permit(LightTrigger.Toggle, LightState.On, _ => { }),
+                (configuration, _, description) => configuration.Permit(LightTrigger.Toggle, LightState.On, _ => { },
+                    actionDescription: description)),
+            ["Permit receiving the payload"] = new(
+                "_ => { }", null,
+                (configuration, dim) => configuration.Permit(dim, LightState.On, _ => { }),
+                (configuration, dim, description) => configuration.Permit(dim, LightState.On, _ => { },
+                    actionDescription: description)),
+            ["Permit receiving the payload and transition"] = new(
+                "(_, _) => { }", null,
+                (configuration, dim) => configuration.Permit(dim, LightState.On, (_, _) => { }),
+                (configuration, dim, description) => configuration.Permit(dim, LightState.On, (_, _) => { },
+                    actionDescription: description)),
+            ["PermitIf"] = new(
+                "() => { }", "() => true",
+                (configuration, _) => configuration.PermitIf(LightTrigger.Toggle, LightState.On, () => true, () => { }),
+                (configuration, _, description) => configuration.PermitIf(LightTrigger.Toggle, LightState.On, () => true, () => { },
+                    guardDescription: "the guard", actionDescription: description)),
+            ["PermitIf receiving the transition"] = new(
+                "_ => { }", "() => true",
+                (configuration, _) => configuration.PermitIf(LightTrigger.Toggle, LightState.On, () => true, _ => { }),
+                (configuration, _, description) => configuration.PermitIf(LightTrigger.Toggle, LightState.On, () => true, _ => { },
+                    guardDescription: "the guard", actionDescription: description)),
+            ["PermitIf receiving the payload"] = new(
+                "_ => { }", "_ => true",
+                (configuration, dim) => configuration.PermitIf(dim, LightState.On, _ => true, _ => { }),
+                (configuration, dim, description) => configuration.PermitIf(dim, LightState.On, _ => true, _ => { },
+                    guardDescription: "the guard", actionDescription: description)),
+            ["PermitIf receiving the payload and transition"] = new(
+                "(_, _) => { }", "_ => true",
+                (configuration, dim) => configuration.PermitIf(dim, LightState.On, _ => true, (_, _) => { }),
+                (configuration, dim, description) => configuration.PermitIf(dim, LightState.On, _ => true, (_, _) => { },
+                    guardDescription: "the guard", actionDescription: description)),
+            ["PermitOtherwise"] = new(
+                "() => { }", null,
+                (configuration, _) => configuration.PermitOtherwise(LightTrigger.Toggle, LightState.On, () => { }),
+                (configuration, _, description) => configuration.PermitOtherwise(LightTrigger.Toggle, LightState.On, () => { },
+                    actionDescription: description)),
+            ["PermitOtherwise receiving the transition"] = new(
+                "_ => { }", null,
+                (configuration, _) => configuration.PermitOtherwise(LightTrigger.Toggle, LightState.On, _ => { }),
+                (configuration, _, description) => configuration.PermitOtherwise(LightTrigger.Toggle, LightState.On, _ => { },
+                    actionDescription: description)),
+            ["PermitOtherwise receiving the payload"] = new(
+                "_ => { }", null,
+                (configuration, dim) => configuration.PermitOtherwise(dim, LightState.On, _ => { }),
+                (configuration, dim, description) => configuration.PermitOtherwise(dim, LightState.On, _ => { },
+                    actionDescription: description)),
+            ["PermitOtherwise receiving the payload and transition"] = new(
+                "(_, _) => { }", null,
+                (configuration, dim) => configuration.PermitOtherwise(dim, LightState.On, (_, _) => { }),
+                (configuration, dim, description) => configuration.PermitOtherwise(dim, LightState.On, (_, _) => { },
+                    actionDescription: description)),
+            ["InternalTransition"] = new(
+                "() => { }", null,
+                (configuration, _) => configuration.InternalTransition(LightTrigger.Toggle, () => { }),
+                (configuration, _, description) => configuration.InternalTransition(LightTrigger.Toggle, () => { },
+                    actionDescription: description)),
+            ["InternalTransition receiving the transition"] = new(
+                "_ => { }", null,
+                (configuration, _) => configuration.InternalTransition(LightTrigger.Toggle, _ => { }),
+                (configuration, _, description) => configuration.InternalTransition(LightTrigger.Toggle, _ => { },
+                    actionDescription: description)),
+            ["InternalTransition receiving the payload"] = new(
+                "_ => { }", null,
+                (configuration, dim) => configuration.InternalTransition(dim, _ => { }),
+                (configuration, dim, description) => configuration.InternalTransition(dim, _ => { },
+                    actionDescription: description)),
+            ["InternalTransition receiving the payload and transition"] = new(
+                "(_, _) => { }", null,
+                (configuration, dim) => configuration.InternalTransition(dim, (_, _) => { }),
+                (configuration, dim, description) => configuration.InternalTransition(dim, (_, _) => { },
+                    actionDescription: description)),
+            ["InternalTransitionIf"] = new(
+                "() => { }", "() => true",
+                (configuration, _) => configuration.InternalTransitionIf(LightTrigger.Toggle, () => true, () => { }),
+                (configuration, _, description) => configuration.InternalTransitionIf(LightTrigger.Toggle, () => true, () => { },
+                    guardDescription: "the guard", actionDescription: description)),
+            ["InternalTransitionIf receiving the transition"] = new(
+                "_ => { }", "() => true",
+                (configuration, _) => configuration.InternalTransitionIf(LightTrigger.Toggle, () => true, _ => { }),
+                (configuration, _, description) => configuration.InternalTransitionIf(LightTrigger.Toggle, () => true, _ => { },
+                    guardDescription: "the guard", actionDescription: description)),
+            ["InternalTransitionIf receiving the payload"] = new(
+                "_ => { }", "_ => true",
+                (configuration, dim) => configuration.InternalTransitionIf(dim, _ => true, _ => { }),
+                (configuration, dim, description) => configuration.InternalTransitionIf(dim, _ => true, _ => { },
+                    guardDescription: "the guard", actionDescription: description)),
+            ["InternalTransitionIf receiving the payload and transition"] = new(
+                "(_, _) => { }", "_ => true",
+                (configuration, dim) => configuration.InternalTransitionIf(dim, _ => true, (_, _) => { }),
+                (configuration, dim, description) => configuration.InternalTransitionIf(dim, _ => true, (_, _) => { },
+                    guardDescription: "the guard", actionDescription: description)),
+            ["PermitDynamic"] = new(
+                "() => { }", null,
+                (configuration, _) => configuration.PermitDynamic(LightTrigger.Toggle, () => LightState.On, () => { }),
+                (configuration, _, description) => configuration.PermitDynamic(LightTrigger.Toggle, () => LightState.On, () => { },
+                    actionDescription: description)),
+            ["PermitDynamic receiving the transition"] = new(
+                "_ => { }", null,
+                (configuration, _) => configuration.PermitDynamic(LightTrigger.Toggle, () => LightState.On, _ => { }),
+                (configuration, _, description) => configuration.PermitDynamic(LightTrigger.Toggle, () => LightState.On, _ => { },
+                    actionDescription: description)),
+            ["PermitDynamic receiving the payload"] = new(
+                "_ => { }", null,
+                (configuration, dim) => configuration.PermitDynamic(dim, _ => LightState.On, _ => { }),
+                (configuration, dim, description) => configuration.PermitDynamic(dim, _ => LightState.On, _ => { },
+                    actionDescription: description)),
+            ["PermitDynamic receiving the payload and transition"] = new(
+                "(_, _) => { }", null,
+                (configuration, dim) => configuration.PermitDynamic(dim, _ => LightState.On, (_, _) => { }),
+                (configuration, dim, description) => configuration.PermitDynamic(dim, _ => LightState.On, (_, _) => { },
+                    actionDescription: description)),
+            ["PermitDynamicIf"] = new(
+                "() => { }", "() => true",
+                (configuration, _) => configuration.PermitDynamicIf(LightTrigger.Toggle, () => LightState.On, () => true, () => { }),
+                (configuration, _, description) => configuration.PermitDynamicIf(
+                    LightTrigger.Toggle, () => LightState.On, () => true, () => { },
+                    guardDescription: "the guard", actionDescription: description)),
+            ["PermitDynamicIf receiving the transition"] = new(
+                "_ => { }", "() => true",
+                (configuration, _) => configuration.PermitDynamicIf(LightTrigger.Toggle, () => LightState.On, () => true, _ => { }),
+                (configuration, _, description) => configuration.PermitDynamicIf(
+                    LightTrigger.Toggle, () => LightState.On, () => true, _ => { },
+                    guardDescription: "the guard", actionDescription: description)),
+            ["PermitDynamicIf receiving the payload"] = new(
+                "_ => { }", "_ => true",
+                (configuration, dim) => configuration.PermitDynamicIf(dim, _ => LightState.On, _ => true, _ => { }),
+                (configuration, dim, description) => configuration.PermitDynamicIf(dim, _ => LightState.On, _ => true, _ => { },
+                    guardDescription: "the guard", actionDescription: description)),
+            ["PermitDynamicIf receiving the payload and transition"] = new(
+                "(_, _) => { }", "_ => true",
+                (configuration, dim) => configuration.PermitDynamicIf(dim, _ => LightState.On, _ => true, (_, _) => { }),
+                (configuration, dim, description) => configuration.PermitDynamicIf(dim, _ => LightState.On, _ => true, (_, _) => { },
+                    guardDescription: "the guard", actionDescription: description)),
+            ["OnEntry"] = new(
+                "() => { }", null,
+                (configuration, _) => configuration.OnEntry(() => { }),
+                (configuration, _, description) => configuration.OnEntry(() => { },
+                    actionDescription: description)),
+            ["OnEntry receiving the transition"] = new(
+                "_ => { }", null,
+                (configuration, _) => configuration.OnEntry(_ => { }),
+                (configuration, _, description) => configuration.OnEntry(_ => { },
+                    actionDescription: description)),
+            ["OnEntryFrom"] = new(
+                "() => { }", null,
+                (configuration, _) => configuration.OnEntryFrom(LightTrigger.Toggle, () => { }),
+                (configuration, _, description) => configuration.OnEntryFrom(LightTrigger.Toggle, () => { },
+                    actionDescription: description)),
+            ["OnEntryFrom receiving the transition"] = new(
+                "_ => { }", null,
+                (configuration, _) => configuration.OnEntryFrom(LightTrigger.Toggle, _ => { }),
+                (configuration, _, description) => configuration.OnEntryFrom(LightTrigger.Toggle, _ => { },
+                    actionDescription: description)),
+            ["OnEntryFrom receiving the payload"] = new(
+                "_ => { }", null,
+                (configuration, dim) => configuration.OnEntryFrom(dim, _ => { }),
+                (configuration, dim, description) => configuration.OnEntryFrom(dim, _ => { },
+                    actionDescription: description)),
+            ["OnEntryFrom receiving the payload and transition"] = new(
+                "(_, _) => { }", null,
+                (configuration, dim) => configuration.OnEntryFrom(dim, (_, _) => { }),
+                (configuration, dim, description) => configuration.OnEntryFrom(dim, (_, _) => { },
+                    actionDescription: description)),
+            ["OnExit"] = new(
+                "() => { }", null,
+                (configuration, _) => configuration.OnExit(() => { }),
+                (configuration, _, description) => configuration.OnExit(() => { },
+                    actionDescription: description)),
+            ["OnExit receiving the transition"] = new(
+                "_ => { }", null,
+                (configuration, _) => configuration.OnExit(_ => { }),
+                (configuration, _, description) => configuration.OnExit(_ => { },
+                    actionDescription: description)),
+        };
+
+        public static TheoryData<string> Methods => [.. Cases.Keys];
+
+        public static TheoryData<string, string> MethodsWithABlankDescription
+        {
+            get
+            {
+                var data = new TheoryData<string, string>();
+
+                foreach (var method in Cases.Keys)
+                {
+                    data.Add(method, "");
+                    data.Add(method, "   ");
+                }
+
+                return data;
+            }
+        }
+
+        [Theory]
+        [MemberData(nameof(MethodsWithABlankDescription))]
+        public void Should_Throw_When_The_Action_Description_Is_Blank(string method, string description)
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            var configure = () => Cases[method].CallWithDescription.Invoke(configuration, dim, description);
+
+            configure.ShouldThrow<ArgumentException>().ParamName.ShouldBe("actionDescription");
+        }
+
+        [Fact]
+        public void Should_Throw_When_The_Action_Description_Is_Null()
+        {
+            var configuration = new StateMachine<LightState, LightTrigger>(LightState.Off).Configure(LightState.Off);
+
+            var configure = () => configuration.OnEntry(() => { }, actionDescription: null);
+
+            configure.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("actionDescription");
+        }
+
+        [Theory]
+        [MemberData(nameof(Methods))]
+        public void Should_Describe_The_Action_By_Its_Source_Text(string method)
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
+
+            Cases[method].Call.Invoke(machine.Configure(LightState.Off), dim);
+
+            var (action, guard) = GetOnlyActionAndGuard(machine);
+            action.ShouldBe(Cases[method].ActionText);
+            guard.ShouldBe(Cases[method].GuardText);
+        }
+
+        [Theory]
+        [MemberData(nameof(Methods))]
+        public void Should_Describe_The_Action_As_It_Was_Described(string method)
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
+
+            Cases[method].CallWithDescription.Invoke(machine.Configure(LightState.Off), dim, "the action");
+
+            var (action, guard) = GetOnlyActionAndGuard(machine);
+            action.ShouldBe("the action");
+            guard.ShouldBe(Cases[method].GuardText is null ? null : "the guard");
+        }
+
+        private static (string Action, string? Guard) GetOnlyActionAndGuard(StateMachine<LightState, LightTrigger> machine)
+        {
+            var state = machine.GetDefinition().States[0];
+            var transitionActions = state.Transitions.Select(item => item.Action).OfType<ActionDefinition<LightTrigger>>();
+            var action = transitionActions.Concat(state.EntryActions).Concat(state.ExitActions).ShouldHaveSingleItem();
+
+            return (action.Description, state.Transitions.SingleOrDefault()?.Guard?.Description);
+        }
+
+        private sealed record MethodCase(string ActionText, string? GuardText,
+            Func<StateConfiguration<LightState, LightTrigger>, TriggerWithPayload<LightTrigger, int>,
+                StateConfiguration<LightState, LightTrigger>> Call,
+            Func<StateConfiguration<LightState, LightTrigger>, TriggerWithPayload<LightTrigger, int>, string,
+                StateConfiguration<LightState, LightTrigger>> CallWithDescription);
     }
 
     private static (StateConfiguration<LightState, LightTrigger> Configuration, TriggerWithPayload<LightTrigger, int> Dim)

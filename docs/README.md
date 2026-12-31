@@ -8,7 +8,8 @@ Everything written about RxStateMachine, grouped by what you want to do.
 | --------------------------------------------------------------- | ----------------------------------------------------------------------- |
 | [README.md](../README.md)                                       | What the library is, a getting-started example and how to build it      |
 | [How transitions work](explanation/transitions.md)              | The concepts, the kinds of transition, the order of operations, failures and threading, with diagrams |
-| [How the observable surface works](explanation/observable-surface.md) | The four streams, when subscribers are notified, triggers from observables, sources on several threads and disposal, with diagrams |
+| [How the observable surface works](explanation/observable-surface.md) | The streams, when subscribers are notified, triggers from observables, sources on several threads and disposal, with diagrams |
+| [How to ask a machine about itself](explanation/introspection.md) | What each trigger would do and why one was refused, keeping buttons up to date, and reading back the configuration, with tables of cases and a diagram |
 | [How failures surface](explanation/error-handling.md)           | Every way something can go wrong, where you see it and where it leaves the machine |
 | [FAQ and known differences](explanation/faq.md)                 | Short answers, and what may surprise you coming from Stateless, Rx.NET or ReactiveUI |
 | [Samples](../samples/README.md)                                 | Small runnable programs, each showing one thing                          |

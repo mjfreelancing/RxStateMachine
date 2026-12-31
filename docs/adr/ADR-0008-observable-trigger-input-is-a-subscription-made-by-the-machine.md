@@ -54,6 +54,10 @@ The rules this imposes:
 - A source's error is rethrown on the thread that raised it, as the same exception with its original stack trace, and that input ends. A source's completion ends that input silently.
 - Input arriving while another thread is firing is not queued or serialised; it fails like an overlapping `Fire`. Concurrency is only ever enabled explicitly.
 
+**Clarification, 2027-01-01:** a blocked result from an input is now notified on the `Blocked` stream, added by
+[PRD-0004](../prd/PRD-0004-introspection.md). It is still not a failure, and still does nothing to the source. The decision is
+unchanged.
+
 ### Consequences
 
 - Good, because a long-lived source survives a bad trigger when the consumer watches the errors stream, and nothing fails silently when they do not.

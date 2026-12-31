@@ -63,4 +63,7 @@ Each test copies a fixture to a temporary folder first, so `-Update` and the edi
 touch a tracked file. The good fixture's index is committed already generated; after changing its ADRs,
 regenerate it with `pwsh ./.github/scripts/docs-check/docs-check.ps1 -Root ./.github/scripts/docs-check/fixtures/good -Update`.
 
+Many tests run the check on documents that are broken on purpose. The errors it then prints are expected, so they are
+shown only when a test fails.
+
 Keep usage guidance in this README and behaviour rules in `docs-check.ps1`.

@@ -1,69 +1,98 @@
 #nullable enable
+RxStateMachine.ActionDefinition<TTrigger>
+RxStateMachine.ActionDefinition<TTrigger>.<Clone>$() -> RxStateMachine.ActionDefinition<TTrigger>!
+RxStateMachine.ActionDefinition<TTrigger>.Description.get -> string!
+RxStateMachine.ActionDefinition<TTrigger>.Equals(RxStateMachine.ActionDefinition<TTrigger>? other) -> bool
+RxStateMachine.ActionDefinition<TTrigger>.Triggers.get -> System.Collections.Generic.IReadOnlyList<TTrigger>!
+RxStateMachine.GuardDefinition
+RxStateMachine.GuardDefinition.<Clone>$() -> RxStateMachine.GuardDefinition!
+RxStateMachine.GuardDefinition.Description.get -> string!
+RxStateMachine.GuardDefinition.Equals(RxStateMachine.GuardDefinition? other) -> bool
 RxStateMachine.StateConfiguration<TState, TTrigger>
 RxStateMachine.StateConfiguration<TState, TTrigger>.InternalTransition(TTrigger trigger) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
-RxStateMachine.StateConfiguration<TState, TTrigger>.InternalTransition(TTrigger trigger, System.Action! internalAction) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
-RxStateMachine.StateConfiguration<TState, TTrigger>.InternalTransition(TTrigger trigger, System.Action<RxStateMachine.Transition<TState, TTrigger>!>! internalAction) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
-RxStateMachine.StateConfiguration<TState, TTrigger>.InternalTransition<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, System.Action<TPayload, RxStateMachine.Transition<TState, TTrigger>!>! internalAction) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
-RxStateMachine.StateConfiguration<TState, TTrigger>.InternalTransition<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, System.Action<TPayload>! internalAction) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
-RxStateMachine.StateConfiguration<TState, TTrigger>.InternalTransitionIf(TTrigger trigger, System.Func<bool>! guard, System.Action! internalAction, string? guardDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
-RxStateMachine.StateConfiguration<TState, TTrigger>.InternalTransitionIf(TTrigger trigger, System.Func<bool>! guard, System.Action<RxStateMachine.Transition<TState, TTrigger>!>! internalAction, string? guardDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateConfiguration<TState, TTrigger>.InternalTransition(TTrigger trigger, System.Action! internalAction, string? actionDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateConfiguration<TState, TTrigger>.InternalTransition(TTrigger trigger, System.Action<RxStateMachine.Transition<TState, TTrigger>!>! internalAction, string? actionDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateConfiguration<TState, TTrigger>.InternalTransition<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, System.Action<TPayload, RxStateMachine.Transition<TState, TTrigger>!>! internalAction, string? actionDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateConfiguration<TState, TTrigger>.InternalTransition<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, System.Action<TPayload>! internalAction, string? actionDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateConfiguration<TState, TTrigger>.InternalTransitionIf(TTrigger trigger, System.Func<bool>! guard, System.Action! internalAction, string? guardDescription = null, string? actionDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateConfiguration<TState, TTrigger>.InternalTransitionIf(TTrigger trigger, System.Func<bool>! guard, System.Action<RxStateMachine.Transition<TState, TTrigger>!>! internalAction, string? guardDescription = null, string? actionDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
 RxStateMachine.StateConfiguration<TState, TTrigger>.InternalTransitionIf(TTrigger trigger, System.Func<bool>! guard, string? guardDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
-RxStateMachine.StateConfiguration<TState, TTrigger>.InternalTransitionIf<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, System.Func<TPayload, bool>! guard, System.Action<TPayload, RxStateMachine.Transition<TState, TTrigger>!>! internalAction, string? guardDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
-RxStateMachine.StateConfiguration<TState, TTrigger>.InternalTransitionIf<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, System.Func<TPayload, bool>! guard, System.Action<TPayload>! internalAction, string? guardDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateConfiguration<TState, TTrigger>.InternalTransitionIf<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, System.Func<TPayload, bool>! guard, System.Action<TPayload, RxStateMachine.Transition<TState, TTrigger>!>! internalAction, string? guardDescription = null, string? actionDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateConfiguration<TState, TTrigger>.InternalTransitionIf<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, System.Func<TPayload, bool>! guard, System.Action<TPayload>! internalAction, string? guardDescription = null, string? actionDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
 RxStateMachine.StateConfiguration<TState, TTrigger>.InternalTransitionIf<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, System.Func<TPayload, bool>! guard, string? guardDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
-RxStateMachine.StateConfiguration<TState, TTrigger>.OnEntry(System.Action! entryAction) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
-RxStateMachine.StateConfiguration<TState, TTrigger>.OnEntry(System.Action<RxStateMachine.Transition<TState, TTrigger>!>! entryAction) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
-RxStateMachine.StateConfiguration<TState, TTrigger>.OnEntryFrom(TTrigger trigger, System.Action! entryAction) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
-RxStateMachine.StateConfiguration<TState, TTrigger>.OnEntryFrom(TTrigger trigger, System.Action<RxStateMachine.Transition<TState, TTrigger>!>! entryAction) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
-RxStateMachine.StateConfiguration<TState, TTrigger>.OnEntryFrom<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, System.Action<TPayload, RxStateMachine.Transition<TState, TTrigger>!>! entryAction) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
-RxStateMachine.StateConfiguration<TState, TTrigger>.OnEntryFrom<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, System.Action<TPayload>! entryAction) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
-RxStateMachine.StateConfiguration<TState, TTrigger>.OnExit(System.Action! exitAction) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
-RxStateMachine.StateConfiguration<TState, TTrigger>.OnExit(System.Action<RxStateMachine.Transition<TState, TTrigger>!>! exitAction) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateConfiguration<TState, TTrigger>.OnEntry(System.Action! entryAction, string? actionDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateConfiguration<TState, TTrigger>.OnEntry(System.Action<RxStateMachine.Transition<TState, TTrigger>!>! entryAction, string? actionDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateConfiguration<TState, TTrigger>.OnEntryFrom(TTrigger trigger, System.Action! entryAction, string? actionDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateConfiguration<TState, TTrigger>.OnEntryFrom(TTrigger trigger, System.Action<RxStateMachine.Transition<TState, TTrigger>!>! entryAction, string? actionDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateConfiguration<TState, TTrigger>.OnEntryFrom<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, System.Action<TPayload, RxStateMachine.Transition<TState, TTrigger>!>! entryAction, string? actionDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateConfiguration<TState, TTrigger>.OnEntryFrom<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, System.Action<TPayload>! entryAction, string? actionDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateConfiguration<TState, TTrigger>.OnExit(System.Action! exitAction, string? actionDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateConfiguration<TState, TTrigger>.OnExit(System.Action<RxStateMachine.Transition<TState, TTrigger>!>! exitAction, string? actionDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
 RxStateMachine.StateConfiguration<TState, TTrigger>.Permit(TTrigger trigger, TState destinationState) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
-RxStateMachine.StateConfiguration<TState, TTrigger>.Permit(TTrigger trigger, TState destinationState, System.Action! transitionAction) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
-RxStateMachine.StateConfiguration<TState, TTrigger>.Permit(TTrigger trigger, TState destinationState, System.Action<RxStateMachine.Transition<TState, TTrigger>!>! transitionAction) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
-RxStateMachine.StateConfiguration<TState, TTrigger>.Permit<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, TState destinationState, System.Action<TPayload, RxStateMachine.Transition<TState, TTrigger>!>! transitionAction) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
-RxStateMachine.StateConfiguration<TState, TTrigger>.Permit<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, TState destinationState, System.Action<TPayload>! transitionAction) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
-RxStateMachine.StateConfiguration<TState, TTrigger>.PermitDynamic(TTrigger trigger, System.Func<TState>! destinationSelector) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
-RxStateMachine.StateConfiguration<TState, TTrigger>.PermitDynamic(TTrigger trigger, System.Func<TState>! destinationSelector, System.Action! transitionAction) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
-RxStateMachine.StateConfiguration<TState, TTrigger>.PermitDynamic(TTrigger trigger, System.Func<TState>! destinationSelector, System.Action<RxStateMachine.Transition<TState, TTrigger>!>! transitionAction) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
-RxStateMachine.StateConfiguration<TState, TTrigger>.PermitDynamic<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, System.Func<TPayload, TState>! destinationSelector) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
-RxStateMachine.StateConfiguration<TState, TTrigger>.PermitDynamic<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, System.Func<TPayload, TState>! destinationSelector, System.Action<TPayload, RxStateMachine.Transition<TState, TTrigger>!>! transitionAction) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
-RxStateMachine.StateConfiguration<TState, TTrigger>.PermitDynamic<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, System.Func<TPayload, TState>! destinationSelector, System.Action<TPayload>! transitionAction) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
-RxStateMachine.StateConfiguration<TState, TTrigger>.PermitDynamicIf(TTrigger trigger, System.Func<TState>! destinationSelector, System.Func<bool>! guard, System.Action! transitionAction, string? guardDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
-RxStateMachine.StateConfiguration<TState, TTrigger>.PermitDynamicIf(TTrigger trigger, System.Func<TState>! destinationSelector, System.Func<bool>! guard, System.Action<RxStateMachine.Transition<TState, TTrigger>!>! transitionAction, string? guardDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
-RxStateMachine.StateConfiguration<TState, TTrigger>.PermitDynamicIf(TTrigger trigger, System.Func<TState>! destinationSelector, System.Func<bool>! guard, string? guardDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
-RxStateMachine.StateConfiguration<TState, TTrigger>.PermitDynamicIf<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, System.Func<TPayload, TState>! destinationSelector, System.Func<TPayload, bool>! guard, System.Action<TPayload, RxStateMachine.Transition<TState, TTrigger>!>! transitionAction, string? guardDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
-RxStateMachine.StateConfiguration<TState, TTrigger>.PermitDynamicIf<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, System.Func<TPayload, TState>! destinationSelector, System.Func<TPayload, bool>! guard, System.Action<TPayload>! transitionAction, string? guardDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
-RxStateMachine.StateConfiguration<TState, TTrigger>.PermitDynamicIf<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, System.Func<TPayload, TState>! destinationSelector, System.Func<TPayload, bool>! guard, string? guardDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
-RxStateMachine.StateConfiguration<TState, TTrigger>.PermitIf(TTrigger trigger, TState destinationState, System.Func<bool>! guard, System.Action! transitionAction, string? guardDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
-RxStateMachine.StateConfiguration<TState, TTrigger>.PermitIf(TTrigger trigger, TState destinationState, System.Func<bool>! guard, System.Action<RxStateMachine.Transition<TState, TTrigger>!>! transitionAction, string? guardDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateConfiguration<TState, TTrigger>.Permit(TTrigger trigger, TState destinationState, System.Action! transitionAction, string? actionDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateConfiguration<TState, TTrigger>.Permit(TTrigger trigger, TState destinationState, System.Action<RxStateMachine.Transition<TState, TTrigger>!>! transitionAction, string? actionDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateConfiguration<TState, TTrigger>.Permit<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, TState destinationState, System.Action<TPayload, RxStateMachine.Transition<TState, TTrigger>!>! transitionAction, string? actionDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateConfiguration<TState, TTrigger>.Permit<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, TState destinationState, System.Action<TPayload>! transitionAction, string? actionDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateConfiguration<TState, TTrigger>.PermitDynamic(TTrigger trigger, System.Func<TState>! destinationSelector, System.Action! transitionAction, string? actionDescription = null, System.Collections.Generic.IEnumerable<TState>? possibleDestinations = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateConfiguration<TState, TTrigger>.PermitDynamic(TTrigger trigger, System.Func<TState>! destinationSelector, System.Action<RxStateMachine.Transition<TState, TTrigger>!>! transitionAction, string? actionDescription = null, System.Collections.Generic.IEnumerable<TState>? possibleDestinations = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateConfiguration<TState, TTrigger>.PermitDynamic(TTrigger trigger, System.Func<TState>! destinationSelector, System.Collections.Generic.IEnumerable<TState>? possibleDestinations = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateConfiguration<TState, TTrigger>.PermitDynamic<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, System.Func<TPayload, TState>! destinationSelector, System.Action<TPayload, RxStateMachine.Transition<TState, TTrigger>!>! transitionAction, string? actionDescription = null, System.Collections.Generic.IEnumerable<TState>? possibleDestinations = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateConfiguration<TState, TTrigger>.PermitDynamic<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, System.Func<TPayload, TState>! destinationSelector, System.Action<TPayload>! transitionAction, string? actionDescription = null, System.Collections.Generic.IEnumerable<TState>? possibleDestinations = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateConfiguration<TState, TTrigger>.PermitDynamic<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, System.Func<TPayload, TState>! destinationSelector, System.Collections.Generic.IEnumerable<TState>? possibleDestinations = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateConfiguration<TState, TTrigger>.PermitDynamicIf(TTrigger trigger, System.Func<TState>! destinationSelector, System.Func<bool>! guard, System.Action! transitionAction, string? guardDescription = null, string? actionDescription = null, System.Collections.Generic.IEnumerable<TState>? possibleDestinations = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateConfiguration<TState, TTrigger>.PermitDynamicIf(TTrigger trigger, System.Func<TState>! destinationSelector, System.Func<bool>! guard, System.Action<RxStateMachine.Transition<TState, TTrigger>!>! transitionAction, string? guardDescription = null, string? actionDescription = null, System.Collections.Generic.IEnumerable<TState>? possibleDestinations = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateConfiguration<TState, TTrigger>.PermitDynamicIf(TTrigger trigger, System.Func<TState>! destinationSelector, System.Func<bool>! guard, string? guardDescription = null, System.Collections.Generic.IEnumerable<TState>? possibleDestinations = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateConfiguration<TState, TTrigger>.PermitDynamicIf<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, System.Func<TPayload, TState>! destinationSelector, System.Func<TPayload, bool>! guard, System.Action<TPayload, RxStateMachine.Transition<TState, TTrigger>!>! transitionAction, string? guardDescription = null, string? actionDescription = null, System.Collections.Generic.IEnumerable<TState>? possibleDestinations = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateConfiguration<TState, TTrigger>.PermitDynamicIf<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, System.Func<TPayload, TState>! destinationSelector, System.Func<TPayload, bool>! guard, System.Action<TPayload>! transitionAction, string? guardDescription = null, string? actionDescription = null, System.Collections.Generic.IEnumerable<TState>? possibleDestinations = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateConfiguration<TState, TTrigger>.PermitDynamicIf<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, System.Func<TPayload, TState>! destinationSelector, System.Func<TPayload, bool>! guard, string? guardDescription = null, System.Collections.Generic.IEnumerable<TState>? possibleDestinations = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateConfiguration<TState, TTrigger>.PermitIf(TTrigger trigger, TState destinationState, System.Func<bool>! guard, System.Action! transitionAction, string? guardDescription = null, string? actionDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateConfiguration<TState, TTrigger>.PermitIf(TTrigger trigger, TState destinationState, System.Func<bool>! guard, System.Action<RxStateMachine.Transition<TState, TTrigger>!>! transitionAction, string? guardDescription = null, string? actionDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
 RxStateMachine.StateConfiguration<TState, TTrigger>.PermitIf(TTrigger trigger, TState destinationState, System.Func<bool>! guard, string? guardDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
-RxStateMachine.StateConfiguration<TState, TTrigger>.PermitIf<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, TState destinationState, System.Func<TPayload, bool>! guard, System.Action<TPayload, RxStateMachine.Transition<TState, TTrigger>!>! transitionAction, string? guardDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
-RxStateMachine.StateConfiguration<TState, TTrigger>.PermitIf<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, TState destinationState, System.Func<TPayload, bool>! guard, System.Action<TPayload>! transitionAction, string? guardDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateConfiguration<TState, TTrigger>.PermitIf<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, TState destinationState, System.Func<TPayload, bool>! guard, System.Action<TPayload, RxStateMachine.Transition<TState, TTrigger>!>! transitionAction, string? guardDescription = null, string? actionDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateConfiguration<TState, TTrigger>.PermitIf<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, TState destinationState, System.Func<TPayload, bool>! guard, System.Action<TPayload>! transitionAction, string? guardDescription = null, string? actionDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
 RxStateMachine.StateConfiguration<TState, TTrigger>.PermitIf<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, TState destinationState, System.Func<TPayload, bool>! guard, string? guardDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
 RxStateMachine.StateConfiguration<TState, TTrigger>.PermitOtherwise(TTrigger trigger, TState destinationState) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
-RxStateMachine.StateConfiguration<TState, TTrigger>.PermitOtherwise(TTrigger trigger, TState destinationState, System.Action! transitionAction) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
-RxStateMachine.StateConfiguration<TState, TTrigger>.PermitOtherwise(TTrigger trigger, TState destinationState, System.Action<RxStateMachine.Transition<TState, TTrigger>!>! transitionAction) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
-RxStateMachine.StateConfiguration<TState, TTrigger>.PermitOtherwise<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, TState destinationState, System.Action<TPayload, RxStateMachine.Transition<TState, TTrigger>!>! transitionAction) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
-RxStateMachine.StateConfiguration<TState, TTrigger>.PermitOtherwise<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, TState destinationState, System.Action<TPayload>! transitionAction) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateConfiguration<TState, TTrigger>.PermitOtherwise(TTrigger trigger, TState destinationState, System.Action! transitionAction, string? actionDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateConfiguration<TState, TTrigger>.PermitOtherwise(TTrigger trigger, TState destinationState, System.Action<RxStateMachine.Transition<TState, TTrigger>!>! transitionAction, string? actionDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateConfiguration<TState, TTrigger>.PermitOtherwise<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, TState destinationState, System.Action<TPayload, RxStateMachine.Transition<TState, TTrigger>!>! transitionAction, string? actionDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateConfiguration<TState, TTrigger>.PermitOtherwise<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, TState destinationState, System.Action<TPayload>! transitionAction, string? actionDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
 RxStateMachine.StateConfiguration<TState, TTrigger>.PermitReentry(TTrigger trigger) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
 RxStateMachine.StateConfiguration<TState, TTrigger>.PermitReentryIf(TTrigger trigger, System.Func<bool>! guard, string? guardDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
 RxStateMachine.StateConfiguration<TState, TTrigger>.PermitReentryIf<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, System.Func<TPayload, bool>! guard, string? guardDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
+RxStateMachine.StateDefinition<TState, TTrigger>
+RxStateMachine.StateDefinition<TState, TTrigger>.<Clone>$() -> RxStateMachine.StateDefinition<TState, TTrigger>!
+RxStateMachine.StateDefinition<TState, TTrigger>.EntryActions.get -> System.Collections.Generic.IReadOnlyList<RxStateMachine.ActionDefinition<TTrigger>!>!
+RxStateMachine.StateDefinition<TState, TTrigger>.Equals(RxStateMachine.StateDefinition<TState, TTrigger>? other) -> bool
+RxStateMachine.StateDefinition<TState, TTrigger>.ExitActions.get -> System.Collections.Generic.IReadOnlyList<RxStateMachine.ActionDefinition<TTrigger>!>!
+RxStateMachine.StateDefinition<TState, TTrigger>.State.get -> TState
+RxStateMachine.StateDefinition<TState, TTrigger>.Transitions.get -> System.Collections.Generic.IReadOnlyList<RxStateMachine.TransitionDefinition<TState, TTrigger>!>!
 RxStateMachine.StateMachine<TState, TTrigger>
+RxStateMachine.StateMachine<TState, TTrigger>.Blocked.get -> System.IObservable<RxStateMachine.Transition<TState, TTrigger>!>!
 RxStateMachine.StateMachine<TState, TTrigger>.Configure(TState state) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
 RxStateMachine.StateMachine<TState, TTrigger>.Dispose() -> void
 RxStateMachine.StateMachine<TState, TTrigger>.Errors.get -> System.IObservable<RxStateMachine.StateMachineError<TState, TTrigger>!>!
+RxStateMachine.StateMachine<TState, TTrigger>.EvaluateTrigger(TTrigger trigger) -> RxStateMachine.TriggerEvaluation<TTrigger>!
+RxStateMachine.StateMachine<TState, TTrigger>.EvaluateTrigger<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, TPayload payload) -> RxStateMachine.TriggerEvaluation<TTrigger>!
+RxStateMachine.StateMachine<TState, TTrigger>.EvaluateTriggers() -> System.Collections.Generic.IReadOnlyList<RxStateMachine.TriggerEvaluation<TTrigger>!>!
 RxStateMachine.StateMachine<TState, TTrigger>.Fire(TTrigger trigger) -> RxStateMachine.Transition<TState, TTrigger>!
 RxStateMachine.StateMachine<TState, TTrigger>.Fire<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, TPayload payload) -> RxStateMachine.Transition<TState, TTrigger>!
 RxStateMachine.StateMachine<TState, TTrigger>.FireFrom(System.IObservable<TTrigger>! source) -> System.IDisposable!
 RxStateMachine.StateMachine<TState, TTrigger>.FireFrom<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, System.IObservable<TPayload>! payloads) -> System.IDisposable!
+RxStateMachine.StateMachine<TState, TTrigger>.GetDefinition() -> RxStateMachine.StateMachineDefinition<TState, TTrigger>!
+RxStateMachine.StateMachine<TState, TTrigger>.IsInState(TState state) -> bool
 RxStateMachine.StateMachine<TState, TTrigger>.SetTriggerPayload<TPayload>(TTrigger trigger) -> RxStateMachine.TriggerWithPayload<TTrigger, TPayload>!
 RxStateMachine.StateMachine<TState, TTrigger>.State.get -> TState
 RxStateMachine.StateMachine<TState, TTrigger>.StateMachine(TState initialState) -> void
 RxStateMachine.StateMachine<TState, TTrigger>.States.get -> System.IObservable<TState>!
 RxStateMachine.StateMachine<TState, TTrigger>.TransitionCompleted.get -> System.IObservable<RxStateMachine.Transition<TState, TTrigger>!>!
 RxStateMachine.StateMachine<TState, TTrigger>.Transitioned.get -> System.IObservable<RxStateMachine.Transition<TState, TTrigger>!>!
+RxStateMachine.StateMachine<TState, TTrigger>.TriggerEvaluations.get -> System.IObservable<System.Collections.Generic.IReadOnlyList<RxStateMachine.TriggerEvaluation<TTrigger>!>!>!
+RxStateMachine.StateMachineDefinition<TState, TTrigger>
+RxStateMachine.StateMachineDefinition<TState, TTrigger>.<Clone>$() -> RxStateMachine.StateMachineDefinition<TState, TTrigger>!
+RxStateMachine.StateMachineDefinition<TState, TTrigger>.Equals(RxStateMachine.StateMachineDefinition<TState, TTrigger>? other) -> bool
+RxStateMachine.StateMachineDefinition<TState, TTrigger>.InitialState.get -> TState
+RxStateMachine.StateMachineDefinition<TState, TTrigger>.States.get -> System.Collections.Generic.IReadOnlyList<RxStateMachine.StateDefinition<TState, TTrigger>!>!
+RxStateMachine.StateMachineDefinition<TState, TTrigger>.Triggers.get -> System.Collections.Generic.IReadOnlyList<RxStateMachine.TriggerDefinition<TTrigger>!>!
 RxStateMachine.StateMachineError<TState, TTrigger>
 RxStateMachine.StateMachineError<TState, TTrigger>.<Clone>$() -> RxStateMachine.StateMachineError<TState, TTrigger>!
 RxStateMachine.StateMachineError<TState, TTrigger>.Equals(RxStateMachine.StateMachineError<TState, TTrigger>? other) -> bool
@@ -81,28 +110,93 @@ RxStateMachine.Transition<TState, TTrigger>.Kind.get -> RxStateMachine.Transitio
 RxStateMachine.Transition<TState, TTrigger>.Payload.get -> object?
 RxStateMachine.Transition<TState, TTrigger>.Source.get -> TState
 RxStateMachine.Transition<TState, TTrigger>.Trigger.get -> TTrigger
+RxStateMachine.TransitionDefinition<TState, TTrigger>
+RxStateMachine.TransitionDefinition<TState, TTrigger>.<Clone>$() -> RxStateMachine.TransitionDefinition<TState, TTrigger>!
+RxStateMachine.TransitionDefinition<TState, TTrigger>.Action.get -> RxStateMachine.ActionDefinition<TTrigger>?
+RxStateMachine.TransitionDefinition<TState, TTrigger>.Destinations.get -> System.Collections.Generic.IReadOnlyList<TState>!
+RxStateMachine.TransitionDefinition<TState, TTrigger>.Equals(RxStateMachine.TransitionDefinition<TState, TTrigger>? other) -> bool
+RxStateMachine.TransitionDefinition<TState, TTrigger>.Guard.get -> RxStateMachine.GuardDefinition?
+RxStateMachine.TransitionDefinition<TState, TTrigger>.IsDynamic.get -> bool
+RxStateMachine.TransitionDefinition<TState, TTrigger>.IsFallback.get -> bool
+RxStateMachine.TransitionDefinition<TState, TTrigger>.Kind.get -> RxStateMachine.TransitionDefinitionKind
+RxStateMachine.TransitionDefinition<TState, TTrigger>.Trigger.get -> TTrigger
+RxStateMachine.TransitionDefinitionKind
+RxStateMachine.TransitionDefinitionKind.Internal = 2 -> RxStateMachine.TransitionDefinitionKind
+RxStateMachine.TransitionDefinitionKind.Move = 0 -> RxStateMachine.TransitionDefinitionKind
+RxStateMachine.TransitionDefinitionKind.Reentry = 1 -> RxStateMachine.TransitionDefinitionKind
 RxStateMachine.TransitionKind
 RxStateMachine.TransitionKind.Blocked = 3 -> RxStateMachine.TransitionKind
 RxStateMachine.TransitionKind.Internal = 2 -> RxStateMachine.TransitionKind
 RxStateMachine.TransitionKind.Queued = 4 -> RxStateMachine.TransitionKind
 RxStateMachine.TransitionKind.Reentered = 1 -> RxStateMachine.TransitionKind
 RxStateMachine.TransitionKind.Transitioned = 0 -> RxStateMachine.TransitionKind
+RxStateMachine.TriggerDefinition<TTrigger>
+RxStateMachine.TriggerDefinition<TTrigger>.<Clone>$() -> RxStateMachine.TriggerDefinition<TTrigger>!
+RxStateMachine.TriggerDefinition<TTrigger>.Equals(RxStateMachine.TriggerDefinition<TTrigger>? other) -> bool
+RxStateMachine.TriggerDefinition<TTrigger>.PayloadType.get -> System.Type?
+RxStateMachine.TriggerDefinition<TTrigger>.Trigger.get -> TTrigger
+RxStateMachine.TriggerEvaluation<TTrigger>
+RxStateMachine.TriggerEvaluation<TTrigger>.<Clone>$() -> RxStateMachine.TriggerEvaluation<TTrigger>!
+RxStateMachine.TriggerEvaluation<TTrigger>.Equals(RxStateMachine.TriggerEvaluation<TTrigger>? other) -> bool
+RxStateMachine.TriggerEvaluation<TTrigger>.FailedGuards.get -> System.Collections.Generic.IReadOnlyList<string!>!
+RxStateMachine.TriggerEvaluation<TTrigger>.Status.get -> RxStateMachine.TriggerStatus
+RxStateMachine.TriggerEvaluation<TTrigger>.Trigger.get -> TTrigger
+RxStateMachine.TriggerStatus
+RxStateMachine.TriggerStatus.Blocked = 1 -> RxStateMachine.TriggerStatus
+RxStateMachine.TriggerStatus.DependsOnPayload = 2 -> RxStateMachine.TriggerStatus
+RxStateMachine.TriggerStatus.Permitted = 0 -> RxStateMachine.TriggerStatus
+RxStateMachine.TriggerStatus.Unhandled = 3 -> RxStateMachine.TriggerStatus
 RxStateMachine.TriggerWithPayload<TTrigger, TPayload>
 RxStateMachine.TriggerWithPayload<TTrigger, TPayload>.<Clone>$() -> RxStateMachine.TriggerWithPayload<TTrigger, TPayload>!
 RxStateMachine.TriggerWithPayload<TTrigger, TPayload>.Equals(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>? other) -> bool
 RxStateMachine.TriggerWithPayload<TTrigger, TPayload>.Trigger.get -> TTrigger
+override RxStateMachine.ActionDefinition<TTrigger>.Equals(object? obj) -> bool
+override RxStateMachine.ActionDefinition<TTrigger>.GetHashCode() -> int
+override RxStateMachine.ActionDefinition<TTrigger>.ToString() -> string!
+override RxStateMachine.GuardDefinition.Equals(object? obj) -> bool
+override RxStateMachine.GuardDefinition.GetHashCode() -> int
+override RxStateMachine.GuardDefinition.ToString() -> string!
+override RxStateMachine.StateDefinition<TState, TTrigger>.Equals(object? obj) -> bool
+override RxStateMachine.StateDefinition<TState, TTrigger>.GetHashCode() -> int
+override RxStateMachine.StateDefinition<TState, TTrigger>.ToString() -> string!
+override RxStateMachine.StateMachineDefinition<TState, TTrigger>.Equals(object? obj) -> bool
+override RxStateMachine.StateMachineDefinition<TState, TTrigger>.GetHashCode() -> int
+override RxStateMachine.StateMachineDefinition<TState, TTrigger>.ToString() -> string!
 override RxStateMachine.StateMachineError<TState, TTrigger>.Equals(object? obj) -> bool
 override RxStateMachine.StateMachineError<TState, TTrigger>.GetHashCode() -> int
 override RxStateMachine.StateMachineError<TState, TTrigger>.ToString() -> string!
 override RxStateMachine.Transition<TState, TTrigger>.Equals(object? obj) -> bool
 override RxStateMachine.Transition<TState, TTrigger>.GetHashCode() -> int
 override RxStateMachine.Transition<TState, TTrigger>.ToString() -> string!
+override RxStateMachine.TransitionDefinition<TState, TTrigger>.Equals(object? obj) -> bool
+override RxStateMachine.TransitionDefinition<TState, TTrigger>.GetHashCode() -> int
+override RxStateMachine.TransitionDefinition<TState, TTrigger>.ToString() -> string!
+override RxStateMachine.TriggerDefinition<TTrigger>.Equals(object? obj) -> bool
+override RxStateMachine.TriggerDefinition<TTrigger>.GetHashCode() -> int
+override RxStateMachine.TriggerDefinition<TTrigger>.ToString() -> string!
+override RxStateMachine.TriggerEvaluation<TTrigger>.Equals(object? obj) -> bool
+override RxStateMachine.TriggerEvaluation<TTrigger>.GetHashCode() -> int
+override RxStateMachine.TriggerEvaluation<TTrigger>.ToString() -> string!
 override RxStateMachine.TriggerWithPayload<TTrigger, TPayload>.Equals(object? obj) -> bool
 override RxStateMachine.TriggerWithPayload<TTrigger, TPayload>.GetHashCode() -> int
 override RxStateMachine.TriggerWithPayload<TTrigger, TPayload>.ToString() -> string!
+static RxStateMachine.ActionDefinition<TTrigger>.operator !=(RxStateMachine.ActionDefinition<TTrigger>? left, RxStateMachine.ActionDefinition<TTrigger>? right) -> bool
+static RxStateMachine.ActionDefinition<TTrigger>.operator ==(RxStateMachine.ActionDefinition<TTrigger>? left, RxStateMachine.ActionDefinition<TTrigger>? right) -> bool
+static RxStateMachine.GuardDefinition.operator !=(RxStateMachine.GuardDefinition? left, RxStateMachine.GuardDefinition? right) -> bool
+static RxStateMachine.GuardDefinition.operator ==(RxStateMachine.GuardDefinition? left, RxStateMachine.GuardDefinition? right) -> bool
+static RxStateMachine.StateDefinition<TState, TTrigger>.operator !=(RxStateMachine.StateDefinition<TState, TTrigger>? left, RxStateMachine.StateDefinition<TState, TTrigger>? right) -> bool
+static RxStateMachine.StateDefinition<TState, TTrigger>.operator ==(RxStateMachine.StateDefinition<TState, TTrigger>? left, RxStateMachine.StateDefinition<TState, TTrigger>? right) -> bool
+static RxStateMachine.StateMachineDefinition<TState, TTrigger>.operator !=(RxStateMachine.StateMachineDefinition<TState, TTrigger>? left, RxStateMachine.StateMachineDefinition<TState, TTrigger>? right) -> bool
+static RxStateMachine.StateMachineDefinition<TState, TTrigger>.operator ==(RxStateMachine.StateMachineDefinition<TState, TTrigger>? left, RxStateMachine.StateMachineDefinition<TState, TTrigger>? right) -> bool
 static RxStateMachine.StateMachineError<TState, TTrigger>.operator !=(RxStateMachine.StateMachineError<TState, TTrigger>? left, RxStateMachine.StateMachineError<TState, TTrigger>? right) -> bool
 static RxStateMachine.StateMachineError<TState, TTrigger>.operator ==(RxStateMachine.StateMachineError<TState, TTrigger>? left, RxStateMachine.StateMachineError<TState, TTrigger>? right) -> bool
 static RxStateMachine.Transition<TState, TTrigger>.operator !=(RxStateMachine.Transition<TState, TTrigger>? left, RxStateMachine.Transition<TState, TTrigger>? right) -> bool
 static RxStateMachine.Transition<TState, TTrigger>.operator ==(RxStateMachine.Transition<TState, TTrigger>? left, RxStateMachine.Transition<TState, TTrigger>? right) -> bool
+static RxStateMachine.TransitionDefinition<TState, TTrigger>.operator !=(RxStateMachine.TransitionDefinition<TState, TTrigger>? left, RxStateMachine.TransitionDefinition<TState, TTrigger>? right) -> bool
+static RxStateMachine.TransitionDefinition<TState, TTrigger>.operator ==(RxStateMachine.TransitionDefinition<TState, TTrigger>? left, RxStateMachine.TransitionDefinition<TState, TTrigger>? right) -> bool
+static RxStateMachine.TriggerDefinition<TTrigger>.operator !=(RxStateMachine.TriggerDefinition<TTrigger>? left, RxStateMachine.TriggerDefinition<TTrigger>? right) -> bool
+static RxStateMachine.TriggerDefinition<TTrigger>.operator ==(RxStateMachine.TriggerDefinition<TTrigger>? left, RxStateMachine.TriggerDefinition<TTrigger>? right) -> bool
+static RxStateMachine.TriggerEvaluation<TTrigger>.operator !=(RxStateMachine.TriggerEvaluation<TTrigger>? left, RxStateMachine.TriggerEvaluation<TTrigger>? right) -> bool
+static RxStateMachine.TriggerEvaluation<TTrigger>.operator ==(RxStateMachine.TriggerEvaluation<TTrigger>? left, RxStateMachine.TriggerEvaluation<TTrigger>? right) -> bool
 static RxStateMachine.TriggerWithPayload<TTrigger, TPayload>.operator !=(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>? left, RxStateMachine.TriggerWithPayload<TTrigger, TPayload>? right) -> bool
 static RxStateMachine.TriggerWithPayload<TTrigger, TPayload>.operator ==(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>? left, RxStateMachine.TriggerWithPayload<TTrigger, TPayload>? right) -> bool

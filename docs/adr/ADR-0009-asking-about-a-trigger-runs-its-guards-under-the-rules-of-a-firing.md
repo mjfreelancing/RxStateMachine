@@ -1,7 +1,7 @@
 ---
 id: ADR-0009
 title: Asking what a trigger would do runs its guards under the rules of a firing
-status: proposed
+status: accepted
 date: 2026-12-31
 area: core
 related-prds: [PRD-0004]

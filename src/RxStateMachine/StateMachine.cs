@@ -18,21 +18,29 @@ namespace RxStateMachine;
 /// machine may no longer find its configuration.
 /// </para>
 /// <para>
-/// A machine is not thread-safe: the caller serialises access. A call to fire a trigger from another thread
-/// while a firing is in progress throws <see cref="InvalidOperationException" />; calls from different threads
-/// that do not overlap are allowed.
+/// A machine is not thread-safe: the caller serialises access. A call to fire a trigger, or to evaluate one with
+/// <see cref="EvaluateTriggers" />, from another thread while a firing or an evaluation is in progress throws
+/// <see cref="InvalidOperationException" />; calls from different threads that do not overlap are allowed. Finish
+/// configuring the machine before other threads use it: a configuration call that overlaps another call is not always
+/// detected.
 /// </para>
 /// <para>
 /// The machine can be observed through <see cref="States" />, <see cref="Transitioned" />,
-/// <see cref="TransitionCompleted" /> and <see cref="Errors" />. Subscribers are notified synchronously, on the
-/// thread that is firing and before the call that fired the trigger returns, so a slow subscriber delays the
-/// firing. Subscribing and unsubscribing are safe from any thread, including while another thread is firing.
+/// <see cref="TransitionCompleted" />, <see cref="Blocked" /> and <see cref="Errors" />. Subscribers are notified
+/// synchronously, on the thread that is firing and before the call that fired the trigger returns, so a slow subscriber
+/// delays the firing. Subscribing to these streams, and unsubscribing from any stream, are safe from any thread, including
+/// while another thread is firing.
+/// </para>
+/// <para>
+/// <see cref="TriggerEvaluations" /> reports what the machine would do with each trigger, whenever a trigger it ran
+/// changes that. Its values come from running guards, so subscribing to it is not safe while another thread uses the
+/// machine.
 /// </para>
 /// <para>
 /// A subscriber behaves as an action does. A trigger it fires is queued. An exception it throws leaves the call
 /// that fired the trigger unchanged, and skips the rest of the firing: the subscribers after it, the streams not
-/// yet notified and the remaining actions. The machine stays in the destination, and the subscriber stays
-/// subscribed.
+/// yet notified and the remaining actions. The machine stays in the state it is in at that moment, which after a
+/// transition is the destination, and the subscriber stays subscribed.
 /// </para>
 /// <para>
 /// Disposing the machine ends its inputs and completes its streams, which complete at no other time. A machine that
@@ -45,19 +53,28 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
     where TState : notnull
     where TTrigger : notnull
 {
-    // Takes the place of the firing thread's id while the machine is disposed between firings. A thread's id is positive.
+    // Takes the place of the active thread's id while the machine is disposed between firings. A thread's id is positive.
     private const int DisposingThreadId = -1;
 
     private readonly Dictionary<TState, StateConfiguration<TState, TTrigger>> _configurations = [];
     private readonly Dictionary<TTrigger, Type> _payloadTypes = [];
+
+    // What the configuration names, in the order it first names each, which the dictionaries do not promise.
+    private readonly OrderedSet<TState> _namedStates = new();
+    private readonly OrderedSet<TTrigger> _namedTriggers = new();
+    private readonly TState _initialState;
     private readonly Queue<(TTrigger Trigger, object? Payload, bool IsInput)> _queuedTriggers = [];
     private readonly StateStream<TState> _states;
     private readonly NotificationStream<Transition<TState, TTrigger>> _transitioned = new();
     private readonly NotificationStream<Transition<TState, TTrigger>> _transitionCompleted = new();
+    private readonly NotificationStream<Transition<TState, TTrigger>> _blocked = new();
     private readonly ErrorStream<StateMachineError<TState, TTrigger>> _errors = new();
+    private readonly TriggerEvaluationStream<TTrigger> _triggerEvaluations;
     private readonly TriggerInputList _inputs = new();
     private bool _isConfigurationClosed;
-    private int _firingThreadId;
+
+    // The thread that is firing a trigger or running a query, or 0. Guards run only on the thread that holds the machine.
+    private int _activeThreadId;
     private bool _isDeciding;
 
     // Disposal is requested at any time, but takes effect only between triggers, so the two are recorded separately.
@@ -114,7 +131,7 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
     /// The stream carries results of kind <see cref="TransitionKind.Transitioned" /> and
     /// <see cref="TransitionKind.Reentered" />; the kind <see cref="TransitionKind.Transitioned" /> alone excludes
     /// reentries, which <see cref="Transition{TState, TTrigger}.IsReentry" /> identifies. A blocked, internal or
-    /// queued result is returned to the caller that fired the trigger, and never appears here.
+    /// queued result never appears here; a blocked one is notified on <see cref="Blocked" />.
     /// </para>
     /// </remarks>
     public IObservable<Transition<TState, TTrigger>> Transitioned => _transitioned;
@@ -131,6 +148,49 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
     public IObservable<Transition<TState, TTrigger>> TransitionCompleted => _transitionCompleted;
 
     /// <summary>
+    /// Gets the stream of blocked triggers, each with the guards that failed, whether it was fired by a call to
+    /// <see cref="Fire(TTrigger)" />, came from a connected source or was queued.
+    /// </summary>
+    /// <remarks>
+    /// The stream is hot and replays nothing. Each result is of kind <see cref="TransitionKind.Blocked" />, and is notified
+    /// on the thread that is firing, after the guards have failed and before the call that fired the trigger returns it.
+    /// An exception thrown by a subscriber leaves the firing, with the state unchanged. A guard that failed before another
+    /// passed, or before the fallback applied, is not reported. The stream never calls
+    /// <see cref="IObserver{T}.OnError" />, and completes when the machine is disposed; subscribing after that throws
+    /// <see cref="ObjectDisposedException" />.
+    /// </remarks>
+    public IObservable<Transition<TState, TTrigger>> Blocked => _blocked;
+
+    /// <summary>
+    /// Gets the stream of what the machine would do with each trigger: the list <see cref="EvaluateTriggers" /> returns
+    /// now, then each list that differs from the last one the subscriber received.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The stream is hot. A new subscriber receives a freshly evaluated list while it subscribes. After that the guards
+    /// run once for each trigger that moved the machine, re-entered a state or ran an internal transition, after
+    /// <see cref="TransitionCompleted" /> and on the thread that is firing. No guard runs while nobody is subscribed. The
+    /// stream never calls <see cref="IObserver{T}.OnError" />, and completes when the machine is disposed; subscribing
+    /// after that throws <see cref="ObjectDisposedException" />.
+    /// </para>
+    /// <para>
+    /// The list can be out of date: a change to the data a guard reads is not noticed until a trigger is processed, nor is
+    /// a configuration change, and a firing that fails is not notified. <see cref="EvaluateTriggers" /> is always current.
+    /// </para>
+    /// <para>
+    /// An exception thrown by a guard for a notification leaves the firing, as a subscriber's does; the transition has
+    /// already finished. When a guard or the observer throws for the first list, the exception leaves the call that
+    /// subscribed, and the observer is not subscribed. The same happens when a trigger the observer fires from its first
+    /// list fails: that trigger runs after the list is received and before the call returns.
+    /// </para>
+    /// <para>
+    /// Subscribing throws <see cref="InvalidOperationException" /> where <see cref="EvaluateTriggers" /> does: from a guard or
+    /// a destination function, and while another thread is firing or evaluating a trigger.
+    /// </para>
+    /// </remarks>
+    public IObservable<IReadOnlyList<TriggerEvaluation<TTrigger>>> TriggerEvaluations => _triggerEvaluations;
+
+    /// <summary>
     /// Gets the stream of failures of triggers that came from a connected source, and so have no caller to throw to.
     /// </summary>
     /// <remarks>
@@ -142,7 +202,7 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
     /// </para>
     /// <para>
     /// A trigger fails when the state does not handle it, when a guard, an action, a destination function or a
-    /// subscriber throws, when another thread is firing, or when a call to <see cref="Fire(TTrigger)" /> would reject
+    /// subscriber throws, when another thread is firing or evaluating triggers, or when a call to <see cref="Fire(TTrigger)" /> would reject
     /// its arguments. When an action or a subscriber fires a trigger that fails, it is reported here too if a source's
     /// trigger started it all. A blocked trigger is not a failure. A failure of a call to
     /// <see cref="Fire(TTrigger)" /> is thrown to its caller and never appears here.
@@ -150,7 +210,7 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
     /// <para>
     /// The notification arrives on the thread the trigger failed on, after the triggers queued behind it are
     /// discarded. A subscriber can fire a trigger to recover: it is queued, and runs next, unless the failure was
-    /// that another thread is firing. Failures on several threads are notified one at a time. An exception thrown by
+    /// that another thread holds the machine. Failures on several threads are notified one at a time. An exception thrown by
     /// a subscriber is thrown into the source and is not reported again. The stream never calls
     /// <see cref="IObserver{T}.OnError" />, and completes when the machine is disposed; subscribing after that throws
     /// <see cref="ObjectDisposedException" />.
@@ -168,7 +228,10 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
         ArgumentNullException.ThrowIfNull(initialState);
 
         State = initialState;
+        _initialState = initialState;
+        _namedStates.Add(initialState);
         _states = new StateStream<TState>(initialState);
+        _triggerEvaluations = new TriggerEvaluationStream<TTrigger>(SubscribeToTriggerEvaluations);
     }
 
     /// <summary>
@@ -178,19 +241,22 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
     /// <param name="state">The state to configure.</param>
     /// <returns>The state's configuration.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="state" /> is <see langword="null" />.</exception>
-    /// <exception cref="InvalidOperationException">The configuration is closed because a trigger has been fired.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The configuration is closed because a trigger has been fired, or triggers are being evaluated.
+    /// </exception>
     /// <exception cref="ObjectDisposedException">The machine is disposed.</exception>
     public StateConfiguration<TState, TTrigger> Configure(TState state)
     {
         ArgumentNullException.ThrowIfNull(state);
 
         ThrowIfDisposed();
-        ThrowIfConfigurationClosed(state);
+        ThrowIfCannotConfigure(state);
 
         if (!_configurations.TryGetValue(state, out var configuration))
         {
             configuration = new StateConfiguration<TState, TTrigger>(this, state);
             _configurations.Add(state, configuration);
+            _namedStates.Add(state);
         }
 
         return configuration;
@@ -211,8 +277,8 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
     /// <returns>The descriptor for the trigger.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="trigger" /> is <see langword="null" />.</exception>
     /// <exception cref="InvalidOperationException">
-    /// The trigger already has a different payload type, or the configuration is closed because a trigger has
-    /// been fired.
+    /// The trigger already has a different payload type, the configuration is closed because a trigger has
+    /// been fired, or triggers are being evaluated.
     /// </exception>
     /// <exception cref="ObjectDisposedException">The machine is disposed.</exception>
     public TriggerWithPayload<TTrigger, TPayload> SetTriggerPayload<TPayload>(TTrigger trigger)
@@ -229,6 +295,13 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
                 "Declare payload types before firing.");
         }
 
+        if (IsQueryRunning())
+        {
+            throw new InvalidOperationException(
+                $"Trigger '{trigger}' cannot have its payload type declared while a query is evaluating triggers. " +
+                "Declare it before the query or after it.");
+        }
+
         if (_payloadTypes.TryGetValue(trigger, out var declaredType) && declaredType != typeof(TPayload))
         {
             throw new InvalidOperationException(
@@ -238,6 +311,7 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
         }
 
         _payloadTypes[trigger] = typeof(TPayload);
+        _namedTriggers.Add(trigger);
 
         return new TriggerWithPayload<TTrigger, TPayload>(trigger);
     }
@@ -255,7 +329,7 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
     /// <para>
     /// When the trigger is permitted, the machine runs, in order: the source's exit actions; the transition
     /// action; the commit, when <see cref="State" /> becomes the destination and <see cref="Transitioned" /> and
-    /// then <see cref="States" /> are notified; the destination's entry actions; its entry actions for this trigger;
+    /// then, if the state changed, <see cref="States" /> are notified; the destination's entry actions; its entry actions for this trigger;
     /// and the notification of <see cref="TransitionCompleted" />. Every action receives the same transition this method returns.
     /// When the destination is the source, the machine re-enters it: the same actions run, and the result's
     /// kind is <see cref="TransitionKind.Reentered" />. A destination chosen by a function is selected once,
@@ -270,8 +344,10 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
     /// of the firing is skipped. Nothing that already ran is undone. When a guard, a destination function, an
     /// exit action or the transition action throws, the state is unchanged; when an entry action throws, the
     /// machine stays in the destination. An exception thrown by a subscriber to a stream does the same, because
-    /// subscribers are notified after the commit. A destination function that returns <see langword="null" /> is
-    /// treated as a fault: it throws before any action, and the state is unchanged.
+    /// subscribers are notified after the commit; one thrown by a subscriber to <see cref="Blocked" /> leaves the state
+    /// unchanged. A destination function that returns <see langword="null" />,
+    /// or a state missing from the possible destinations it was registered with, is treated as a fault: it throws
+    /// before any action, and the state is unchanged.
     /// </para>
     /// <para>
     /// Every firing runs to completion before the next starts. A trigger fired from inside an action or a
@@ -298,9 +374,9 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The current state has no registration for the trigger, a destination function returned
-    /// <see langword="null" />, the call was made from a guard or a destination function, or another thread is
-    /// firing a trigger on this machine. The trigger that failed leaves the state unchanged; when it was queued
-    /// from an action, what the triggers before it did stays.
+    /// <see langword="null" /> or a state missing from its possible destinations, the call was made from a guard or a
+    /// destination function, or another thread is firing or evaluating a trigger on this machine. The trigger that
+    /// failed leaves the state unchanged; when it was queued from an action, what the triggers before it did stays.
     /// </exception>
     /// <exception cref="ObjectDisposedException">The machine is disposed.</exception>
     public Transition<TState, TTrigger> Fire(TTrigger trigger)
@@ -336,9 +412,9 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The current state has no registration for the trigger, a destination function returned
-    /// <see langword="null" />, the call was made from a guard or a destination function, or another thread is
-    /// firing a trigger on this machine. The trigger that failed leaves the state unchanged; when it was queued
-    /// from an action, what the triggers before it did stays.
+    /// <see langword="null" /> or a state missing from its possible destinations, the call was made from a guard or a
+    /// destination function, or another thread is firing or evaluating a trigger on this machine. The trigger that
+    /// failed leaves the state unchanged; when it was queued from an action, what the triggers before it did stays.
     /// </exception>
     /// <exception cref="ObjectDisposedException">The machine is disposed.</exception>
     public Transition<TState, TTrigger> Fire<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger, TPayload payload)
@@ -361,14 +437,14 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
     /// <para>
     /// The machine subscribes to the source at once. Each trigger is processed on the thread that emits it, before
     /// the source continues, and in the order the source emits; one emitted from inside an action or a subscriber is
-    /// queued. The result is not reported, so a blocked trigger leaves no trace; the machine's streams show
-    /// the transitions. Connecting leaves the configuration open; the first trigger closes it.
+    /// queued. There is no caller to return a result to, so the machine's streams show it: the transitions, and a blocked
+    /// trigger on <see cref="Blocked" />. Connecting leaves the configuration open; the first trigger closes it.
     /// </para>
     /// <para>
     /// Several sources can feed one machine, and each is disposed on its own. Disposing the result while one of its
     /// triggers is being processed lets that trigger, and what it queued, finish. Disposing the machine ends every input.
-    /// The machine does not serialise its sources: a trigger that arrives while another thread is firing fails, as an
-    /// overlapping call to <see cref="Fire(TTrigger)" /> does.
+    /// The machine does not serialise its sources: a trigger that arrives while another thread is firing a trigger or
+    /// evaluating triggers fails, as an overlapping call to <see cref="Fire(TTrigger)" /> does.
     /// </para>
     /// <para>
     /// A trigger that fails is notified on <see cref="Errors" />, and the input stays connected. While
@@ -433,6 +509,136 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
     }
 
     /// <summary>
+    /// Says what the machine would do with each trigger the current state has a registration for, without firing
+    /// any, in the order the state first registered them.
+    /// </summary>
+    /// <remarks>
+    /// Guards run afresh on every call, so a guard with side effects repeats them. No action or destination function
+    /// runs, the state does not change, no stream is notified and configuration stays open. A trigger with a payload
+    /// type is evaluated without its payload, as <see cref="EvaluateTrigger(TTrigger)" /> describes. An exception
+    /// thrown by a guard propagates unchanged. An action or a subscriber may call this, and the answer is for the state at
+    /// that moment; a guard or a destination function may not.
+    /// </remarks>
+    /// <returns>One evaluation for each trigger; empty when the state has no registrations.</returns>
+    /// <exception cref="InvalidOperationException">
+    /// The call was made from a guard or a destination function, or another thread is firing or evaluating a trigger.
+    /// </exception>
+    /// <exception cref="ObjectDisposedException">The machine is disposed.</exception>
+    public IReadOnlyList<TriggerEvaluation<TTrigger>> EvaluateTriggers()
+    {
+        ThrowIfDisposed();
+
+        var isOutermost = TryStartQuery();
+
+        try
+        {
+            return EvaluateAll();
+        }
+        finally
+        {
+            if (isOutermost)
+            {
+                ReleaseMachine();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Describes what the machine was configured to do: its initial state, its states with their transitions and
+    /// actions, and its triggers. The result is a read-only snapshot. Machines are not created from it.
+    /// </summary>
+    /// <remarks>
+    /// No guard, action or destination function runs, configuration stays open, and the current state is not included.
+    /// Once configuration has closed, it can be called from anywhere, on any thread. Before that, it must not be called
+    /// while another thread is configuring the machine.
+    /// </remarks>
+    /// <returns>The machine's definition.</returns>
+    /// <exception cref="ObjectDisposedException">The machine is disposed.</exception>
+    public StateMachineDefinition<TState, TTrigger> GetDefinition()
+    {
+        ThrowIfDisposed();
+
+        return new StateMachineDefinition<TState, TTrigger>(_initialState, [.. _namedStates.Values.Select(CreateStateDefinition)],
+            [.. _namedTriggers.Values.Select(CreateTriggerDefinition)]);
+    }
+
+    /// <summary>
+    /// Says whether the machine is in a state. Prefer it to comparing <see cref="State" />: it is the form that stays right
+    /// once states can be nested.
+    /// </summary>
+    /// <remarks>
+    /// No guard runs, so this can be called from anywhere, a guard included. As with <see cref="State" />, a call that
+    /// overlaps a firing on another thread is not detected.
+    /// </remarks>
+    /// <param name="state">The state to ask about. It need not be one the machine knows.</param>
+    /// <returns><see langword="true" /> when the state is the current one.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="state" /> is <see langword="null" />.</exception>
+    /// <exception cref="ObjectDisposedException">The machine is disposed.</exception>
+    public bool IsInState(TState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+
+        return EqualityComparer<TState>.Default.Equals(State, state);
+    }
+
+    /// <summary>
+    /// Says what the machine would do with a trigger in its current state, without firing it.
+    /// </summary>
+    /// <remarks>
+    /// The guards run as <see cref="EvaluateTriggers" /> describes. When the trigger has a payload type, the guards that
+    /// need the payload are skipped: the status is <see cref="TriggerStatus.DependsOnPayload" /> when one of them would
+    /// decide. To include them, use
+    /// <see cref="EvaluateTrigger{TPayload}(TriggerWithPayload{TTrigger, TPayload}, TPayload)" />. An action or a subscriber
+    /// may call this; a guard or a destination function may not.
+    /// </remarks>
+    /// <param name="trigger">The trigger to evaluate.</param>
+    /// <returns>The evaluation. Its status is <see cref="TriggerStatus.Unhandled" /> when the state does not register the trigger.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="trigger" /> is <see langword="null" />.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The call was made from a guard or a destination function, or another thread is firing or evaluating a trigger.
+    /// </exception>
+    /// <exception cref="ObjectDisposedException">The machine is disposed.</exception>
+    public TriggerEvaluation<TTrigger> EvaluateTrigger(TTrigger trigger)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+
+        ThrowIfDisposed();
+
+        return RunQuery(trigger, null);
+    }
+
+    /// <summary>
+    /// Says what the machine would do with a trigger and its payload in its current state, without firing it.
+    /// </summary>
+    /// <remarks>
+    /// The guards run as <see cref="EvaluateTriggers" /> describes, and those that need the payload receive it. An action or
+    /// a subscriber may call this; a guard or a destination function may not.
+    /// </remarks>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">The descriptor <see cref="SetTriggerPayload{TPayload}(TTrigger)" /> returned for the trigger.</param>
+    /// <param name="payload">The payload to evaluate the trigger with.</param>
+    /// <returns>The evaluation. Its status is <see cref="TriggerStatus.Unhandled" /> when the state does not register the trigger.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" /> or <paramref name="payload" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">The trigger has a different payload type on this machine, or none.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The call was made from a guard or a destination function, or another thread is firing or evaluating a trigger.
+    /// </exception>
+    /// <exception cref="ObjectDisposedException">The machine is disposed.</exception>
+    public TriggerEvaluation<TTrigger> EvaluateTrigger<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger, TPayload payload)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(payload);
+
+        ThrowIfDisposed();
+        ThrowIfPayloadTypeDiffers(trigger.Trigger, typeof(TPayload), "was evaluated", "Evaluate it");
+
+        return RunQuery(trigger.Trigger, payload);
+    }
+
+    /// <summary>
     /// Disposes the machine: ends every input connected with <see cref="FireFrom(IObservable{TTrigger})" />, and completes
     /// every stream. Every subscriber receives <see cref="IObserver{T}.OnCompleted" />, and nothing after it.
     /// </summary>
@@ -441,7 +647,8 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
     /// Disposing never throws, and disposing again does nothing. It is safe from any thread. Called while a trigger is
     /// being fired, from an action, a subscriber or another thread, it returns at once and takes effect when that
     /// trigger finishes, <see cref="TransitionCompleted" /> included; the triggers still queued are discarded. The
-    /// streams then complete on the thread that is firing.
+    /// streams then complete on the thread that is firing. Called while triggers are being evaluated, it takes effect
+    /// when the evaluation finishes.
     /// </para>
     /// <para>
     /// An exception thrown by a subscriber while it completes is ignored, and the remaining subscribers still complete.
@@ -449,15 +656,15 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
     /// handler catches its own failures. An exception thrown by a source while it is unsubscribed is ignored too.
     /// </para>
     /// <para>
-    /// Afterwards firing a trigger, connecting a source, configuring the machine, reading <see cref="State" /> and
-    /// subscribing to a stream throw <see cref="ObjectDisposedException" />.
+    /// Afterwards firing or evaluating a trigger, connecting a source, configuring the machine, reading its definition or
+    /// <see cref="State" />, and subscribing to a stream throw <see cref="ObjectDisposedException" />.
     /// </para>
     /// </remarks>
     public void Dispose()
     {
         _isDisposeRequested = true;
 
-        CompleteDisposalUnlessFiring();
+        CompleteDisposalUnlessHeld();
     }
 
     /// <summary>
@@ -472,11 +679,11 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
     }
 
     /// <summary>
-    /// Throws when the configuration is closed.
+    /// Throws when the configuration is closed, or a query is running guards that a change could affect.
     /// </summary>
     /// <param name="state">The state whose configuration was being changed.</param>
-    /// <exception cref="InvalidOperationException">The configuration is closed.</exception>
-    internal void ThrowIfConfigurationClosed(TState state)
+    /// <exception cref="InvalidOperationException">The configuration is closed, or a query is running.</exception>
+    internal void ThrowIfCannotConfigure(TState state)
     {
         if (_isConfigurationClosed)
         {
@@ -484,6 +691,49 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
                 $"State '{state}' cannot be configured: configuration closed when the first trigger was fired. " +
                 "Configure every state before firing.");
         }
+
+        if (IsQueryRunning())
+        {
+            throw new InvalidOperationException(
+                $"State '{state}' cannot be configured while a query is evaluating triggers. " +
+                "Configure it before the query or after it.");
+        }
+    }
+
+    /// <summary>
+    /// Records the names a registration uses, so that the machine's definition lists each in the order it was first named.
+    /// </summary>
+    /// <param name="trigger">The trigger that was registered.</param>
+    /// <param name="destinations">The states the registration can lead to.</param>
+    internal void RecordNames(TTrigger trigger, IReadOnlyList<TState> destinations)
+    {
+        _namedTriggers.Add(trigger);
+
+        foreach (var destination in destinations)
+        {
+            _namedStates.Add(destination);
+        }
+    }
+
+    private StateDefinition<TState, TTrigger> CreateStateDefinition(TState state)
+    {
+        return _configurations.TryGetValue(state, out var configuration)
+            ? configuration.CreateDefinition()
+            : new StateDefinition<TState, TTrigger>(state, [], [], []);
+    }
+
+    private TriggerDefinition<TTrigger> CreateTriggerDefinition(TTrigger trigger)
+    {
+        return new TriggerDefinition<TTrigger>(trigger, _payloadTypes.GetValueOrDefault(trigger));
+    }
+
+    // Asked only while configuration is open, when nothing but a query can hold the machine for long. The thread that
+    // holds it is running a guard when it is deciding.
+    private bool IsQueryRunning()
+    {
+        var activeThreadId = Volatile.Read(ref _activeThreadId);
+
+        return activeThreadId > 0 && (activeThreadId != Environment.CurrentManagedThreadId || _isDeciding);
     }
 
     private TriggerInput<TElement> Connect<TElement>(IObservable<TElement> source, Action<TElement> fire)
@@ -510,7 +760,7 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
         }
         finally
         {
-            FinishFiring();
+            ReleaseMachine();
         }
     }
 
@@ -552,7 +802,7 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
         }
         finally
         {
-            FinishFiring();
+            ReleaseMachine();
         }
     }
 
@@ -570,23 +820,13 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
     private bool TryStartFiring(TTrigger trigger, object? payload, bool isInput)
     {
         var currentThreadId = Environment.CurrentManagedThreadId;
-        var firingThreadId = Interlocked.CompareExchange(ref _firingThreadId, currentThreadId, 0);
+        var activeThreadId = HoldMachine(currentThreadId);
 
-        if (firingThreadId != 0)
+        if (activeThreadId != 0)
         {
-            // The other thread may be disposing the machine rather than firing.
-            ObjectDisposedException.ThrowIf(_isDisposed || firingThreadId == DisposingThreadId, typeof(StateMachine<,>));
-
-            QueueTrigger(trigger, payload, isInput, firingThreadId == currentThreadId);
+            QueueTrigger(trigger, payload, isInput, activeThreadId == currentThreadId);
 
             return false;
-        }
-
-        if (_isDisposeRequested)
-        {
-            // Another thread asked for disposal since the caller checked, so this one completes it if need be.
-            FinishFiring();
-            ThrowIfDisposed();
         }
 
         _isConfigurationClosed = true;
@@ -594,7 +834,58 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
         return true;
     }
 
-    private void FinishFiring()
+    // Returns false when the calling thread already holds the machine: the query then runs inside that firing.
+    private bool TryStartQuery()
+    {
+        var currentThreadId = Environment.CurrentManagedThreadId;
+        var activeThreadId = HoldMachine(currentThreadId);
+
+        if (activeThreadId == 0)
+        {
+            return true;
+        }
+
+        if (activeThreadId != currentThreadId)
+        {
+            throw new InvalidOperationException(
+                "Triggers cannot be evaluated: another thread is firing a trigger or running a query on this machine. " +
+                "The calls must not overlap; serialise them.");
+        }
+
+        if (_isDeciding)
+        {
+            throw new InvalidOperationException(
+                "Triggers cannot be evaluated from a guard or a destination function: they decide what a trigger does " +
+                "and must not ask about one. Evaluate triggers from an action or a subscriber.");
+        }
+
+        return false;
+    }
+
+    // Returns 0 when the calling thread now holds the machine and must release it, or else the id of the thread that does.
+    private int HoldMachine(int currentThreadId)
+    {
+        var activeThreadId = Interlocked.CompareExchange(ref _activeThreadId, currentThreadId, 0);
+
+        if (activeThreadId != 0)
+        {
+            // The other thread may be disposing the machine rather than firing.
+            ObjectDisposedException.ThrowIf(_isDisposed || activeThreadId == DisposingThreadId, typeof(StateMachine<,>));
+
+            return activeThreadId;
+        }
+
+        if (_isDisposeRequested)
+        {
+            // Another thread asked for disposal since the caller checked, so this one completes it if need be.
+            ReleaseMachine();
+            ThrowIfDisposed();
+        }
+
+        return 0;
+    }
+
+    private void ReleaseMachine()
     {
         // A failure discards the triggers still queued, and the machine accepts the next call. The deciding
         // flag needs no reset here: FindApplicableRegistration and SelectDestination clear it themselves, even
@@ -606,22 +897,23 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
             CompleteDisposal();
         }
 
-        // A full fence, because disposal can be requested after the check above. This thread stops firing and then looks
-        // for a request; the disposing thread makes its request and then looks for a firing. One of them sees the other.
-        Interlocked.Exchange(ref _firingThreadId, 0);
+        // A full fence, because disposal can be requested after the check above. This thread releases the machine and then
+        // looks for a request; the disposing thread makes its request and then looks for a holder. One of them sees the other.
+        Interlocked.Exchange(ref _activeThreadId, 0);
 
         if (_isDisposeRequested && !_isDisposed)
         {
-            CompleteDisposalUnlessFiring();
+            CompleteDisposalUnlessHeld();
         }
     }
 
-    // While a trigger is being fired this does nothing, because the firing thread completes the disposal when it finishes.
-    private void CompleteDisposalUnlessFiring()
+    // While a trigger is being fired or a query is running this does nothing, because the thread that holds the machine
+    // completes the disposal when it finishes.
+    private void CompleteDisposalUnlessHeld()
     {
-        if (Interlocked.CompareExchange(ref _firingThreadId, DisposingThreadId, 0) == 0)
+        if (Interlocked.CompareExchange(ref _activeThreadId, DisposingThreadId, 0) == 0)
         {
-            FinishFiring();
+            ReleaseMachine();
         }
     }
 
@@ -641,7 +933,9 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
         _states.Complete();
         _transitioned.Complete();
         _transitionCompleted.Complete();
+        _blocked.Complete();
         _errors.Complete();
+        _triggerEvaluations.Complete();
     }
 
     private void ThrowIfDisposed()
@@ -698,8 +992,8 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
         if (!isFiringThread)
         {
             throw new InvalidOperationException(
-                $"Trigger '{trigger}' cannot be fired: another thread is firing a trigger on this machine. " +
-                "Concurrent firing is not supported; serialise the calls to Fire.");
+                $"Trigger '{trigger}' cannot be fired: another thread is firing a trigger or running a query on this machine. " +
+                "The calls must not overlap; serialise them.");
         }
 
         if (_isDeciding)
@@ -710,6 +1004,115 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
         }
 
         _queuedTriggers.Enqueue((trigger, payload, isInput));
+    }
+
+    private Subscription<IReadOnlyList<TriggerEvaluation<TTrigger>>> SubscribeToTriggerEvaluations(
+        IObserver<IReadOnlyList<TriggerEvaluation<TTrigger>>> observer)
+    {
+        ThrowIfDisposed();
+
+        var isOutermost = TryStartQuery();
+
+        try
+        {
+            var evaluations = EvaluateAll();
+            var subscription = _triggerEvaluations.Add(observer);
+
+            try
+            {
+                subscription.Notify(evaluations);
+
+                // Inside a firing, a trigger the observer fired waits for that firing's own queue.
+                if (isOutermost)
+                {
+                    RunTriggersQueuedByAnObserver();
+                }
+            }
+            catch
+            {
+                // The caller receives the exception instead of the subscription, so nobody else could end it.
+                subscription.Dispose();
+
+                throw;
+            }
+
+            return subscription;
+        }
+        finally
+        {
+            if (isOutermost)
+            {
+                ReleaseMachine();
+            }
+        }
+    }
+
+    // Queued rather than run at once, so that the observer finishes with its first list before it receives the next.
+    private void RunTriggersQueuedByAnObserver()
+    {
+        if (_queuedTriggers.Count > 0)
+        {
+            _isConfigurationClosed = true;
+            RunQueuedTriggers(isInputOutermost: false);
+        }
+    }
+
+    // Runs guards, so it costs nothing unless somebody is subscribed.
+    private void NotifyTriggerEvaluations()
+    {
+        if (_triggerEvaluations.HasSubscribers && !_isDisposeRequested)
+        {
+            _triggerEvaluations.Notify(EvaluateAll());
+        }
+    }
+
+    // The caller holds the machine.
+    private IReadOnlyList<TriggerEvaluation<TTrigger>> EvaluateAll()
+    {
+        if (!_configurations.TryGetValue(State, out var configuration))
+        {
+            return [];
+        }
+
+        return [.. configuration.RegisteredTriggers.Select(trigger => Evaluate(trigger, null))];
+    }
+
+    private TriggerEvaluation<TTrigger> RunQuery(TTrigger trigger, object? payload)
+    {
+        var isOutermost = TryStartQuery();
+
+        try
+        {
+            return Evaluate(trigger, payload);
+        }
+        finally
+        {
+            if (isOutermost)
+            {
+                ReleaseMachine();
+            }
+        }
+    }
+
+    // A null payload means that none was given, which is allowed here although the trigger could not be fired without it.
+    private TriggerEvaluation<TTrigger> Evaluate(TTrigger trigger, object? payload)
+    {
+        if (!_configurations.TryGetValue(State, out var configuration) ||
+            configuration.FindRegistrationsOrDefault(trigger) is not { } registrations)
+        {
+            return new TriggerEvaluation<TTrigger>(trigger, TriggerStatus.Unhandled, []);
+        }
+
+        var registration = FindApplicableRegistration(registrations, payload, out var failedGuards, out var dependsOnPayload);
+
+        var status = (registration, dependsOnPayload) switch
+        {
+            (not null, _) => TriggerStatus.Permitted,
+            (null, true) => TriggerStatus.DependsOnPayload,
+            (null, false) => TriggerStatus.Blocked
+        };
+
+        return new TriggerEvaluation<TTrigger>(trigger, status, failedGuards);
     }
 
     private Transition<TState, TTrigger> RunTrigger(TTrigger trigger, object? payload)
@@ -724,19 +1127,25 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
                 $"Permit it with Configure({source}).Permit({trigger}, destination), or another registration for the trigger.");
         }
 
-        var registration = FindApplicableRegistration(registrations, payload, out var failedGuards);
+        var registration = FindApplicableRegistration(registrations, payload, out var failedGuards, out _);
 
         if (registration is null)
         {
-            return new Transition<TState, TTrigger>(source, source, trigger, TransitionKind.Blocked, payload, failedGuards);
+            var blockedTransition = new Transition<TState, TTrigger>(source, source, trigger, TransitionKind.Blocked, payload,
+                failedGuards);
+
+            _blocked.Notify(blockedTransition);
+
+            return blockedTransition;
         }
 
-        if (registration.IsInternal)
+        if (registration.Kind is TransitionDefinitionKind.Internal)
         {
             var internalTransition = new Transition<TState, TTrigger>(source, source, trigger, TransitionKind.Internal, payload,
                 failedGuards);
 
-            registration.TransitionAction?.Invoke(internalTransition);
+            registration.TransitionAction?.Action.Invoke(internalTransition);
+            NotifyTriggerEvaluations();
 
             return internalTransition;
         }
@@ -751,11 +1160,19 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
                 "when there is no destination.");
         }
 
+        if (registration is { IsDynamic: true, Destinations: { Count: > 0 } possibleDestinations } &&
+            !possibleDestinations.Contains(destination))
+        {
+            throw new InvalidOperationException(
+                $"Trigger '{trigger}' cannot leave state '{source}': its destination function returned '{destination}', " +
+                $"which is not one of its possible destinations. Add '{destination}' to possibleDestinations, or correct the function.");
+        }
+
         var kind = EqualityComparer<TState>.Default.Equals(destination, source) ? TransitionKind.Reentered : TransitionKind.Transitioned;
         var transition = new Transition<TState, TTrigger>(source, destination, trigger, kind, payload, failedGuards);
 
         sourceConfiguration.RunExitActions(transition);
-        registration.TransitionAction?.Invoke(transition);
+        registration.TransitionAction?.Action.Invoke(transition);
 
         State = destination;
         var stateSubscribers = _states.Commit(destination);
@@ -773,6 +1190,7 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
         }
 
         _transitionCompleted.Notify(transition);
+        NotifyTriggerEvaluations();
 
         return transition;
     }
@@ -780,13 +1198,13 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
     // Guards decide whether a trigger applies, so a Fire from inside one throws rather than queues; the flag marks
     // that window and is cleared however the guards finish.
     private TriggerRegistration<TState, TTrigger>? FindApplicableRegistration(TriggerRegistrations<TState, TTrigger> registrations,
-        object? payload, out IReadOnlyList<string> failedGuards)
+        object? payload, out IReadOnlyList<string> failedGuards, out bool dependsOnPayload)
     {
         _isDeciding = true;
 
         try
         {
-            return registrations.FindApplicableRegistrationOrDefault(payload, out failedGuards);
+            return registrations.FindApplicableRegistrationOrDefault(payload, out failedGuards, out dependsOnPayload);
         }
         finally
         {

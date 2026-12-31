@@ -92,7 +92,8 @@ function Invoke-DocsCheckTests {
     $configuration = New-PesterConfiguration
     $configuration.Run.Path = Join-Path $script:DocsCheckFolder 'docs-check.Tests.ps1'
     $configuration.Run.PassThru = $true
-    $configuration.Output.Verbosity = 'Normal'
+    # Lists each test by name, so the output says what was checked.
+    $configuration.Output.Verbosity = 'Detailed'
 
     $result = Invoke-Pester -Configuration $configuration
     if ($result.Result -ne 'Passed') {
@@ -149,8 +150,11 @@ try {
     Invoke-Step 'Run the samples' {
         $samples = Get-ChildItem -Path $script:SamplesFolder -Filter '*.csproj' -Recurse | Sort-Object -Property FullName
         foreach ($sample in $samples) {
-            Write-Host "--- $($sample.BaseName)"
+            # Coloured, so that the script's own lines stand out from what the sample prints.
+            Write-Host ''
+            Write-Host "Running $($sample.BaseName)" -ForegroundColor Magenta
             Invoke-ExternalCommand 'dotnet' @('run', '--project', $sample.FullName, '--configuration', $script:Configuration, '--no-build')
+            Write-Host "[+] $($sample.BaseName)" -ForegroundColor Green
         }
     }
 

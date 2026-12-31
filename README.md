@@ -23,8 +23,9 @@ and later, built on System.Reactive (Rx.NET).
 </tr>
 </table>
 
-> **Status: in development.** Core transitions (states, triggers, guards, actions and typed payloads) and
-> the observable surface (streams of the state, transitions and errors, and triggers from observables) are
+> **Status: in development.** Core transitions (states, triggers, guards, actions and typed payloads),
+> the observable surface (streams of the state, transitions and errors, and triggers from observables) and
+> introspection (what each trigger would do, why one was refused, and what the machine is configured to do) are
 > available ([Getting started](#getting-started)). The other capabilities below are still being worked out
 > one feature at a time (see [How the project is planned](#how-the-project-is-planned)), so where this
 > README describes them it describes intent, not a shipped API. This README is updated as each feature is
@@ -222,6 +223,83 @@ Dropped could not be processed while Offline.
 The device is Online.
 ```
 
+### Asking what is allowed
+
+A machine can say what it would do with a trigger before you fire it, so a user interface does not have to repeat its rules.
+This example, from the [WizardButtons sample](samples/WizardButtons/Program.cs), asks why the Next button of a wizard is
+disabled:
+
+```csharp
+using RxStateMachine;
+
+var form = new DetailsForm("");
+var isTermsAccepted = false;
+
+using var wizard = new StateMachine<WizardStep, WizardTrigger>(WizardStep.Details);
+
+// Next carries the form, so whether it is allowed depends on what the user has typed.
+var next = wizard.SetTriggerPayload<DetailsForm>(WizardTrigger.Next);
+
+wizard.Configure(WizardStep.Details)
+    .PermitIf(next, WizardStep.Review, details => details.Name.Length > 0, guardDescription: "a name must be given");
+
+wizard.Configure(WizardStep.Review)
+    .Permit(WizardTrigger.Back, WizardStep.Details)
+    .InternalTransition(WizardTrigger.AcceptTerms, () => isTermsAccepted = true)
+    .PermitIf(WizardTrigger.Submit, WizardStep.Submitted, () => isTermsAccepted, guardDescription: "the terms must be accepted");
+
+// Next is disabled, and the machine can say why. This asks about one trigger, with its payload.
+var refusal = wizard.EvaluateTrigger(next, form);
+Console.WriteLine($"          Next is disabled because {string.Join(", ", refusal.FailedGuards)}.");
+```
+
+These are the types it uses:
+
+```csharp
+internal enum WizardStep
+{
+    Details,
+    Review,
+    Submitted
+}
+
+internal enum WizardTrigger
+{
+    Back,
+    Next,
+    Submit,
+    AcceptTerms
+}
+
+internal sealed record DetailsForm(string Name);
+```
+
+It prints:
+
+```text
+          Next is disabled because a name must be given.
+```
+
+To keep every button up to date, the sample subscribes to `TriggerEvaluations`. It delivers what the machine would
+do with each trigger, once now and again after each trigger that changes it:
+
+```csharp
+using var watching = wizard.TriggerEvaluations.Subscribe(evaluations =>
+{
+    foreach (var button in buttons.Keys)
+    {
+        // A trigger the step does not handle is not in the list, so its button has to be disabled too.
+        var evaluation = evaluations.FirstOrDefault(item => item.Trigger == button);
+        buttons[button] = evaluation is not null && IsEnabled(evaluation);
+    }
+
+    Draw();
+});
+```
+
+A machine also reports the triggers it refused, on `Blocked`, and describes its whole configuration, with `GetDefinition()`.
+[How to ask a machine about itself](docs/explanation/introspection.md) covers all of it, with tables of cases.
+
 [How transitions work](docs/explanation/transitions.md) explains what runs when a trigger is fired, in
 what order, and where the machine is left when your code throws.
 [How the observable surface works](docs/explanation/observable-surface.md) covers the streams and triggers from
@@ -245,10 +323,10 @@ becomes next, rather than specified up front.
 | [docs/standards/](docs/standards/README.md)             | Agreed coding and engineering conventions                                              |
 | [docs/README.md](docs/README.md)                        | Map of all the documentation                                                           |
 
-Project foundations (build, packaging, CI), core transitions, and the observable surface and trigger input
-are in place. The capabilities still to come, in no committed order: introspection, async and error
-policies, timers and external state storage, hierarchical states, snapshot persistence, diagram export
-(Mermaid and D2), and an opt-in thread-safe queued mode.
+Project foundations (build, packaging, CI), core transitions, the observable surface and trigger input, and
+introspection are in place. The capabilities still to come, in no committed order: async and error policies,
+timers and external state storage, hierarchical states, snapshot persistence, diagram export (Mermaid and D2),
+and an opt-in thread-safe queued mode.
 
 ## Repository layout
 

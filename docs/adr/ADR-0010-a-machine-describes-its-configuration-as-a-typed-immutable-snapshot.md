@@ -1,7 +1,7 @@
 ---
 id: ADR-0010
 title: A machine describes its configuration as a typed, immutable snapshot, the only source for diagrams and reports
-status: proposed
+status: accepted
 date: 2026-12-31
 area: api
 related-prds: [PRD-0004]
