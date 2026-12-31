@@ -39,6 +39,8 @@ dotnet run --project samples/BlockedTriggers
 
 ## Read more
 
+- [When a trigger is refused](../../docs/explanation/introspection.md#when-a-trigger-is-refused), for how a refusal differs
+  from a failure
 - [DeviceConnection](../DeviceConnection/README.md), for a trigger the state does not handle at all, which is a
   failure and is reported on `Errors`
 - [Triggers from observables](../../docs/explanation/observable-surface.md#triggers-from-observables)

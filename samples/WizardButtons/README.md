@@ -47,6 +47,8 @@ dotnet run --project samples/WizardButtons
 
 ## Read more
 
+- [Watching what is allowed](../../docs/explanation/introspection.md#watching-what-is-allowed), for when the list arrives and
+  when it is out of date
 - [SignupWizard](../SignupWizard/README.md), for a wizard whose steps carry data
 - [Observing a machine](../../docs/explanation/observable-surface.md)
 - [All samples](../README.md)

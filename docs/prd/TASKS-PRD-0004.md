@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0004-introspection.md`
 - Status: In Progress
 - Started: 2026-12-31
-- Progress: 44/64
+- Progress: 49/64
 
 ## Settled for delivery
 
@@ -250,13 +250,13 @@ live in the root `RxStateMachine` namespace, one per file. Test classes named be
 - Requirements: J2.
 - Touches: `docs/explanation/introspection.md` (new), `docs/README.md`, the three sample readmes.
 - Validation: `pwsh ./.github/scripts/docs-check/docs-check.ps1`
-- Progress: 0/5 complete
+- Progress: 5/5 complete
 
-- [ ] 10.1 **Asking** — which member to use; the statuses; where a query may be called from, and why a machine is configured before other threads use it; each with the tables and examples J2 lists
-- [ ] 10.2 **Watching** — when `TriggerEvaluations` is notified, with the Mermaid sequence diagram, and what happens to a refused trigger
-- [ ] 10.3 **The definition** — a configuration beside the definition it produces, and the dynamic-destination table
-- [ ] 10.4 **Links, and every example run** — each example and table row checked in a scratch project against the built library; `docs/README.md` and the sample readmes link to the page; `docs-check`
-- [ ] 10.5 **Cold read** — a reader who has seen neither the PRD nor this plan predicts each table's answers from the page alone; what they get wrong is fixed in the page
+- [x] 10.1 **Asking** — which member to use; the statuses; where a query may be called from, and why a machine is configured before other threads use it; each with the tables and examples J2 lists
+- [x] 10.2 **Watching** — when `TriggerEvaluations` is notified, with the Mermaid sequence diagram, and what happens to a refused trigger
+- [x] 10.3 **The definition** — a configuration beside the definition it produces, and the dynamic-destination table
+- [x] 10.4 **Links, and every example run** — each example and table row checked in a scratch project against the built library; `docs/README.md` and the sample readmes link to the page; `docs-check`
+- [x] 10.5 **Cold read** — a reader who has seen neither the PRD nor this plan predicts each table's answers from the page alone; what they get wrong is fixed in the page
 
 ## Stage 11 — Existing pages, readmes and API documentation
 

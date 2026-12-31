@@ -68,5 +68,6 @@ dotnet run --project samples/MachineReport
 
 ## Read more
 
+- [What a machine is configured to do](../../docs/explanation/introspection.md#what-a-machine-is-configured-to-do)
 - [How transitions work](../../docs/explanation/transitions.md)
 - [All samples](../README.md)
