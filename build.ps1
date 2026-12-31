@@ -92,7 +92,8 @@ function Invoke-DocsCheckTests {
     $configuration = New-PesterConfiguration
     $configuration.Run.Path = Join-Path $script:DocsCheckFolder 'docs-check.Tests.ps1'
     $configuration.Run.PassThru = $true
-    $configuration.Output.Verbosity = 'Normal'
+    # Lists each test by name, so the output says what was checked.
+    $configuration.Output.Verbosity = 'Detailed'
 
     $result = Invoke-Pester -Configuration $configuration
     if ($result.Result -ne 'Passed') {

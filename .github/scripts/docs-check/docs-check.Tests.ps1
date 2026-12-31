@@ -30,14 +30,26 @@ BeforeAll {
         & $Check $errors | Out-Null
         return ($errors -join "`n")
     }
+
+    # Runs the whole check on the current copy. Many tests expect it to report errors, so what it prints is kept back,
+    # and shown only when the exit code is not the expected one.
+    function Assert-ExitCode {
+        param([int] $Expected, [switch] $UpdateIndex)
+
+        $output = @(Invoke-DocsCheck -RepositoryRoot $script:Root -UpdateIndex:$UpdateIndex 6>&1)
+        $printed = @($output | Where-Object { $_ -is [System.Management.Automation.InformationRecord] })
+        $exitCode = $output | Where-Object { $_ -isnot [System.Management.Automation.InformationRecord] }
+
+        $exitCode | Should -Be $Expected -Because "docs-check printed:`n$($printed -join "`n")`n"
+    }
 }
 
 Describe 'docs-check' {
     Context 'a well-formed set' {
         It 'passes in check mode as committed, with the generated index already current' {
-            $root = New-FixtureCopy -Name 'good'
+            New-FixtureCopy -Name 'good' | Out-Null
 
-            Invoke-DocsCheck -RepositoryRoot $root | Should -Be 0
+            Assert-ExitCode -Expected 0
         }
 
         It 'leaves a current index unchanged with -Update' {
@@ -45,7 +57,7 @@ Describe 'docs-check' {
             $readmePath = Join-Path $root 'docs/adr/README.md'
             $before = [IO.File]::ReadAllText($readmePath)
 
-            Invoke-DocsCheck -RepositoryRoot $root -UpdateIndex | Should -Be 0
+            Assert-ExitCode -Expected 0 -UpdateIndex
 
             [IO.File]::ReadAllText($readmePath) | Should -BeExactly $before
         }
@@ -61,9 +73,9 @@ Describe 'docs-check' {
             Get-Errors { param($e) Test-AdrIndex -Records (Get-AdrRecords -Errors $e) -Errors $e } |
                 Should -Match 'generated index is out of date'
 
-            Invoke-DocsCheck -RepositoryRoot $root | Should -Be 1
-            Invoke-DocsCheck -RepositoryRoot $root -UpdateIndex | Should -Be 0
-            Invoke-DocsCheck -RepositoryRoot $root | Should -Be 0
+            Assert-ExitCode -Expected 1
+            Assert-ExitCode -Expected 0 -UpdateIndex
+            Assert-ExitCode -Expected 0
         }
 
         It 'groups the index by the RxStateMachine areas' {
@@ -107,9 +119,9 @@ Describe 'docs-check' {
         }
 
         It 'regenerates an empty index and then passes' {
-            Invoke-DocsCheck -RepositoryRoot $root | Should -Be 1
-            Invoke-DocsCheck -RepositoryRoot $root -UpdateIndex | Should -Be 0
-            Invoke-DocsCheck -RepositoryRoot $root | Should -Be 0
+            Assert-ExitCode -Expected 1
+            Assert-ExitCode -Expected 0 -UpdateIndex
+            Assert-ExitCode -Expected 0
 
             $content = [IO.File]::ReadAllText((Join-Path $root 'docs/adr/README.md'))
             $content | Should -Match 'No records yet\.'
@@ -386,9 +398,9 @@ Describe 'docs-check' {
 
     Context 'the whole run' {
         It 'fails the bad set' {
-            $root = New-FixtureCopy -Name 'bad'
+            New-FixtureCopy -Name 'bad' | Out-Null
 
-            Invoke-DocsCheck -RepositoryRoot $root | Should -Be 1
+            Assert-ExitCode -Expected 1
         }
     }
 }
