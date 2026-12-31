@@ -41,7 +41,7 @@ internal sealed class TriggerRegistration<TState, TTrigger>
     /// Gets the action run between the source's exit actions and the commit, or for an internal registration the
     /// action run in place of a transition; <see langword="null" /> when there is none.
     /// </summary>
-    public Action<Transition<TState, TTrigger>>? TransitionAction { get; }
+    public ConfiguredAction<TState, TTrigger>? TransitionAction { get; }
 
     /// <summary>
     /// Creates a registration.
@@ -53,7 +53,7 @@ internal sealed class TriggerRegistration<TState, TTrigger>
     /// <param name="guard">The guard the registration must pass, or <see langword="null" /> for none.</param>
     /// <param name="transitionAction">The action, or <see langword="null" /> for none.</param>
     public TriggerRegistration(Func<TState, object?, TState> selectDestination, TransitionDefinitionKind kind, bool isDynamic,
-        IReadOnlyList<TState> destinations, TransitionGuard? guard, Action<Transition<TState, TTrigger>>? transitionAction)
+        IReadOnlyList<TState> destinations, TransitionGuard? guard, ConfiguredAction<TState, TTrigger>? transitionAction)
     {
         SelectDestination = selectDestination;
         Kind = kind;

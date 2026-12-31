@@ -1347,7 +1347,8 @@ public class StateMachineFixture
 
             machine.Configure(LightState.Off)
                 .OnExit(() => log.Add("exit"))
-                .PermitDynamic(LightTrigger.Toggle, () => LightState.Broken, () => log.Add("transition action"), [LightState.On]);
+                .PermitDynamic(LightTrigger.Toggle, () => LightState.Broken, () => log.Add("transition action"),
+                    possibleDestinations: [LightState.On]);
 
             machine.Configure(LightState.Broken).OnEntry(() => log.Add("entry"));
 

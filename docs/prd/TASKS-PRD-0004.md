@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0004-introspection.md`
 - Status: In Progress
 - Started: 2026-12-31
-- Progress: 31/64
+- Progress: 35/64
 
 ## Settled for delivery
 
@@ -192,13 +192,13 @@ live in the root `RxStateMachine` namespace, one per file. Test classes named be
 - Touches: `StateConfiguration.cs`, `TriggerRegistration.cs`, the definition types, new `ActionDefinition.cs`; both
   configuration and definition fixtures.
 - Validation: `dotnet test RxStateMachine.slnx`
-- Progress: 0/4 complete
+- Progress: 4/4 complete
 - Notes: all 36 configuration methods that take an action gain the argument.
 
-- [ ] 7.1 **Tests (red)** — `StateConfigurationFixture`, for each method: a blank description throws. `StateMachineDefinitionFixture`, for each method: the source text by default, and a written description in its place; guard and action descriptions given together are not swapped; entry actions with the trigger each is limited to, interleaved `OnEntry` and `OnEntryFrom` in registration order; exit actions in order; equality with actions
-- [ ] 7.2 **Green** — the argument, and actions in the definition
-- [ ] 7.3 Public API file, XML documentation and `CHANGELOG.md` updated
-- [ ] 7.4 Run the whole suite and format the changed files
+- [x] 7.1 **Tests (red)** — `StateConfigurationFixture`, for each method: a blank description throws. `StateMachineDefinitionFixture`, for each method: the source text by default, and a written description in its place; guard and action descriptions given together are not swapped; entry actions with the trigger each is limited to, interleaved `OnEntry` and `OnEntryFrom` in registration order; exit actions in order; equality with actions
+- [x] 7.2 **Green** — the argument, and actions in the definition
+- [x] 7.3 Public API file, XML documentation and `CHANGELOG.md` updated
+- [x] 7.4 Run the whole suite and format the changed files
 
 ## Stage 8 — Benchmarks and the allocation history
 

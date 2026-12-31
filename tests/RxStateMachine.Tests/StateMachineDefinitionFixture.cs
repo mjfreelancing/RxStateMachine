@@ -155,6 +155,7 @@ public class StateMachineDefinitionFixture
             transition.Destinations.ShouldBe([LightState.On]);
             transition.IsDynamic.ShouldBeFalse();
             transition.Guard.ShouldBeNull();
+            transition.Action.ShouldBeNull();
             transition.IsFallback.ShouldBeFalse();
         }
 
@@ -291,6 +292,92 @@ public class StateMachineDefinitionFixture
             transitions[1].Kind.ShouldBe(TransitionDefinitionKind.Move);
             transitions[1].Destinations.ShouldBe([LightState.Broken]);
             transitions[1].Guard.ShouldBeNull();
+        }
+    }
+
+    public class Actions : StateMachineDefinitionFixture
+    {
+        [Fact]
+        public void Should_Describe_The_Action_Of_Each_Transition()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitOtherwise(LightTrigger.Toggle, LightState.Broken, () => { }, actionDescription: "report the fault")
+                .PermitIf(LightTrigger.Toggle, LightState.On, () => true, () => { }, actionDescription: "start the meter")
+                .InternalTransition(LightTrigger.Flicker, () => { }, actionDescription: "count the flicker");
+
+            var actions = GetTransitions(machine, LightState.Off).Select(item => item.Action.ShouldNotBeNull()).ToList();
+
+            actions.Select(item => item.Description).ShouldBe(["start the meter", "report the fault", "count the flicker"]);
+            actions.ShouldAllBe(item => item.Triggers.Count == 0);
+        }
+
+        [Fact]
+        public void Should_List_Entry_Actions_In_Registration_Order_With_The_Trigger_Each_Is_Limited_To()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .OnEntryFrom(LightTrigger.Reset, () => { }, actionDescription: "first")
+                .OnEntry(() => { }, actionDescription: "second")
+                .OnEntryFrom(LightTrigger.SwitchOff, () => { }, actionDescription: "third")
+                .OnEntryFrom(LightTrigger.Reset, () => { }, actionDescription: "fourth")
+                .OnEntry(() => { }, actionDescription: "fifth");
+
+            var entryActions = machine.GetDefinition().States[0].EntryActions;
+
+            entryActions.Select(item => item.Description).ShouldBe(["first", "second", "third", "fourth", "fifth"]);
+            entryActions[0].Triggers.ShouldBe([LightTrigger.Reset]);
+            entryActions[1].Triggers.ShouldBeEmpty();
+            entryActions[2].Triggers.ShouldBe([LightTrigger.SwitchOff]);
+            entryActions[3].Triggers.ShouldBe([LightTrigger.Reset]);
+            entryActions[4].Triggers.ShouldBeEmpty();
+        }
+
+        [Fact]
+        public void Should_List_Exit_Actions_In_Registration_Order()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .OnExit(() => { }, actionDescription: "first")
+                .OnExit(_ => { }, actionDescription: "second");
+
+            var state = machine.GetDefinition().States[0];
+
+            state.ExitActions.Select(item => item.Description).ShouldBe(["first", "second"]);
+            state.ExitActions.ShouldAllBe(item => item.Triggers.Count == 0);
+            state.EntryActions.ShouldBeEmpty();
+        }
+
+        [Fact]
+        public void Should_Leave_An_Earlier_Definition_As_It_Was_When_Actions_Are_Added()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).OnEntry(() => { }).OnExit(() => { });
+            var earlier = machine.GetDefinition();
+
+            machine.Configure(LightState.Off).OnEntry(() => { }).OnExit(() => { });
+
+            earlier.States[0].EntryActions.Count.ShouldBe(1);
+            earlier.States[0].ExitActions.Count.ShouldBe(1);
+        }
+
+        [Fact]
+        public void Should_Compare_Definitions_By_Their_Actions()
+        {
+            var first = DescribeLight("start the meter");
+
+            first.ShouldBe(DescribeLight("start the meter"));
+            first.ShouldNotBe(DescribeLight("stop the meter"));
+
+            static StateMachineDefinition<LightState, LightTrigger> DescribeLight(string actionDescription)
+            {
+                var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+                machine.Configure(LightState.Off).OnExit(() => { }, actionDescription);
+                return machine.GetDefinition();
+            }
         }
     }
 
@@ -476,7 +563,7 @@ public class StateMachineDefinitionFixture
             IEnumerable<LightState> states, IEnumerable<LightTrigger> triggers)
         {
             return new StateMachineDefinition<LightState, LightTrigger>(initialState,
-                [.. states.Select(state => new StateDefinition<LightState, LightTrigger>(state, []))],
+                [.. states.Select(state => new StateDefinition<LightState, LightTrigger>(state, [], [], []))],
                 [.. triggers.Select(trigger => new TriggerDefinition<LightTrigger>(trigger, null))]);
         }
     }
@@ -512,6 +599,42 @@ public class StateMachineDefinitionFixture
             first.Equals(second).ShouldBeFalse();
         }
 
+        [Theory]
+        [InlineData("first")]
+        [InlineData("second", "first")]
+        [InlineData("first", "third")]
+        [InlineData("first", "second", "third")]
+        public void Should_Not_Be_Equal_When_The_Entry_Actions_Differ(params string[] descriptions)
+        {
+            var first = new StateDefinition<LightState, LightTrigger>(LightState.Off, [], CreateActions("first", "second"), []);
+            var second = new StateDefinition<LightState, LightTrigger>(LightState.Off, [], CreateActions(descriptions), []);
+
+            first.Equals(second).ShouldBeFalse();
+        }
+
+        [Theory]
+        [InlineData("first")]
+        [InlineData("second", "first")]
+        [InlineData("first", "third")]
+        [InlineData("first", "second", "third")]
+        public void Should_Not_Be_Equal_When_The_Exit_Actions_Differ(params string[] descriptions)
+        {
+            var first = new StateDefinition<LightState, LightTrigger>(LightState.Off, [], [], CreateActions("first", "second"));
+            var second = new StateDefinition<LightState, LightTrigger>(LightState.Off, [], [], CreateActions(descriptions));
+
+            first.Equals(second).ShouldBeFalse();
+        }
+
+        [Fact]
+        public void Should_Be_Equal_When_The_Actions_Are_Equal()
+        {
+            var first = new StateDefinition<LightState, LightTrigger>(LightState.Off, [], CreateActions("in"), CreateActions("out"));
+            var second = new StateDefinition<LightState, LightTrigger>(LightState.Off, [], CreateActions("in"), CreateActions("out"));
+
+            first.Equals(second).ShouldBeTrue();
+            first.GetHashCode().ShouldBe(second.GetHashCode());
+        }
+
         [Fact]
         public void Should_Not_Be_Equal_To_Null()
         {
@@ -520,7 +643,12 @@ public class StateMachineDefinitionFixture
 
         private static StateDefinition<LightState, LightTrigger> CreateState(LightState state, params LightTrigger[] triggers)
         {
-            return new StateDefinition<LightState, LightTrigger>(state, [.. triggers.Select(trigger => CreateTransition(trigger))]);
+            return new StateDefinition<LightState, LightTrigger>(state, [.. triggers.Select(trigger => CreateTransition(trigger))], [], []);
+        }
+
+        private static IReadOnlyList<ActionDefinition<LightTrigger>> CreateActions(params string[] descriptions)
+        {
+            return [.. descriptions.Select(description => new ActionDefinition<LightTrigger>(description, []))];
         }
     }
 
@@ -577,6 +705,16 @@ public class StateMachineDefinitionFixture
         }
 
         [Fact]
+        public void Should_Not_Be_Equal_When_The_Action_Differs()
+        {
+            var acting = CreateTransition(action: new ActionDefinition<LightTrigger>("start", []));
+
+            acting.Equals(CreateTransition(action: new ActionDefinition<LightTrigger>("start", []))).ShouldBeTrue();
+            acting.Equals(CreateTransition(action: new ActionDefinition<LightTrigger>("stop", []))).ShouldBeFalse();
+            acting.Equals(CreateTransition()).ShouldBeFalse();
+        }
+
+        [Fact]
         public void Should_Not_Be_Equal_When_Only_One_Is_The_Fallback()
         {
             CreateTransition().Equals(CreateTransition(isFallback: true)).ShouldBeFalse();
@@ -619,6 +757,24 @@ public class StateMachineDefinitionFixture
         }
     }
 
+    public class ActionDefinitionEquality : StateMachineDefinitionFixture
+    {
+        [Fact]
+        public void Should_Compare_The_Description_And_The_Triggers()
+        {
+            var action = new ActionDefinition<LightTrigger>("start", [LightTrigger.Reset, LightTrigger.Toggle]);
+            var same = new ActionDefinition<LightTrigger>("start", [LightTrigger.Reset, LightTrigger.Toggle]);
+
+            action.ShouldBe(same);
+            action.GetHashCode().ShouldBe(same.GetHashCode());
+            action.ShouldNotBe(new ActionDefinition<LightTrigger>("stop", [LightTrigger.Reset, LightTrigger.Toggle]));
+            action.ShouldNotBe(new ActionDefinition<LightTrigger>("start", [LightTrigger.Toggle, LightTrigger.Reset]));
+            action.ShouldNotBe(new ActionDefinition<LightTrigger>("start", [LightTrigger.Reset]));
+            action.ShouldNotBe(new ActionDefinition<LightTrigger>("start", []));
+            action.Equals(null).ShouldBeFalse();
+        }
+    }
+
     private static IEnumerable<TState> GetStates<TState, TTrigger>(StateMachine<TState, TTrigger> machine)
         where TState : notnull
         where TTrigger : notnull
@@ -634,9 +790,9 @@ public class StateMachineDefinitionFixture
 
     private static TransitionDefinition<LightState, LightTrigger> CreateTransition(LightTrigger trigger = LightTrigger.SwitchOn,
         TransitionDefinitionKind kind = TransitionDefinitionKind.Move, LightState[]? destinations = null, bool isDynamic = false,
-        GuardDefinition? guard = null, bool isFallback = false)
+        GuardDefinition? guard = null, ActionDefinition<LightTrigger>? action = null, bool isFallback = false)
     {
         return new TransitionDefinition<LightState, LightTrigger>(trigger, kind, destinations ?? [LightState.On], isDynamic, guard,
-            isFallback);
+            action, isFallback);
     }
 }

@@ -41,6 +41,11 @@ public sealed record TransitionDefinition<TState, TTrigger>
     public GuardDefinition? Guard { get; }
 
     /// <summary>
+    /// Gets the action the transition runs, or <see langword="null" /> when it has none.
+    /// </summary>
+    public ActionDefinition<TTrigger>? Action { get; }
+
+    /// <summary>
     /// Gets whether the transition is the fallback, which applies when none of the trigger's guards passes.
     /// </summary>
     public bool IsFallback { get; }
@@ -53,15 +58,17 @@ public sealed record TransitionDefinition<TState, TTrigger>
     /// <param name="destinations">The states the transition can lead to.</param>
     /// <param name="isDynamic">Whether a function selects the destination.</param>
     /// <param name="guard">The guard, or <see langword="null" /> for none.</param>
+    /// <param name="action">The action, or <see langword="null" /> for none.</param>
     /// <param name="isFallback">Whether the transition is the fallback.</param>
     internal TransitionDefinition(TTrigger trigger, TransitionDefinitionKind kind, IReadOnlyList<TState> destinations, bool isDynamic,
-        GuardDefinition? guard, bool isFallback)
+        GuardDefinition? guard, ActionDefinition<TTrigger>? action, bool isFallback)
     {
         Trigger = trigger;
         Kind = kind;
         Destinations = destinations;
         IsDynamic = isDynamic;
         Guard = guard;
+        Action = action;
         IsFallback = isFallback;
     }
 
@@ -76,6 +83,7 @@ public sealed record TransitionDefinition<TState, TTrigger>
             Destinations.SequenceEqual(other.Destinations) &&
             IsDynamic == other.IsDynamic &&
             Guard == other.Guard &&
+            Action == other.Action &&
             IsFallback == other.IsFallback;
     }
 
@@ -87,6 +95,7 @@ public sealed record TransitionDefinition<TState, TTrigger>
         hashCode.Add(Kind);
         hashCode.Add(IsDynamic);
         hashCode.Add(Guard);
+        hashCode.Add(Action);
         hashCode.Add(IsFallback);
 
         foreach (var destination in Destinations)

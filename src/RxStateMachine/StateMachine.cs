@@ -542,8 +542,8 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
     }
 
     /// <summary>
-    /// Describes what the machine was configured to do: its initial state, its states with their transitions, and its
-    /// triggers. The result is a read-only snapshot. Machines are not created from it.
+    /// Describes what the machine was configured to do: its initial state, its states with their transitions and
+    /// actions, and its triggers. The result is a read-only snapshot. Machines are not created from it.
     /// </summary>
     /// <remarks>
     /// No guard, action or destination function runs, configuration stays open, and the current state is not included.
@@ -713,7 +713,7 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
     {
         return _configurations.TryGetValue(state, out var configuration)
             ? configuration.CreateDefinition()
-            : new StateDefinition<TState, TTrigger>(state, []);
+            : new StateDefinition<TState, TTrigger>(state, [], [], []);
     }
 
     private TriggerDefinition<TTrigger> CreateTriggerDefinition(TTrigger trigger)
@@ -1138,7 +1138,7 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
             var internalTransition = new Transition<TState, TTrigger>(source, source, trigger, TransitionKind.Internal, payload,
                 failedGuards);
 
-            registration.TransitionAction?.Invoke(internalTransition);
+            registration.TransitionAction?.Action.Invoke(internalTransition);
             NotifyTriggerEvaluations();
 
             return internalTransition;
@@ -1166,7 +1166,7 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
         var transition = new Transition<TState, TTrigger>(source, destination, trigger, kind, payload, failedGuards);
 
         sourceConfiguration.RunExitActions(transition);
-        registration.TransitionAction?.Invoke(transition);
+        registration.TransitionAction?.Action.Invoke(transition);
 
         State = destination;
         var stateSubscribers = _states.Commit(destination);
