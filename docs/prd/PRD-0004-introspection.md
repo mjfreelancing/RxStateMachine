@@ -264,10 +264,40 @@ Filled in during delivery with the tests, samples and pages that prove each requ
 
 - **A1 — The readme example.** In the package readme, under "Asking what is allowed", copy the first two C# blocks (the program, then the types it uses) into the consumer's `Program.cs`, replacing what is there, and run it. The third C# block is part of the sample and does not run on its own.
   Expected: it builds with no warnings and prints what the readme says.
-- **A2 — IntelliSense.** Hover over `EvaluateTriggers`, `EvaluateTrigger`, `TriggerEvaluations`, `Blocked`, `IsInState`, `GetDefinition` and each `TriggerStatus` value. Then type a call to `PermitDynamicIf` and read its parameters.
-  Expected: each says what runs, what throws and from where it may be called; the optional parameters are clear enough to pass by name.
-- **A3 — Default action description.** In the consumer, give a state an entry action with no description, and print it from `GetDefinition()`.
-  Expected: the action's source text, as written in the consumer's code.
+- **A2 — IntelliSense.** A1 uses only some of the new members, so add these lines to its `Program.cs`, after the last `Console.WriteLine` and before the type declarations:
+
+  ```csharp
+  wizard.Configure(WizardStep.Details)
+      .PermitDynamicIf(WizardTrigger.Submit, () => WizardStep.Submitted, () => isTermsAccepted,
+          guardDescription: "the terms must be accepted", possibleDestinations: [WizardStep.Submitted]);
+
+  foreach (var evaluation in wizard.EvaluateTriggers())
+  {
+      Console.WriteLine($"{evaluation.Trigger}: {evaluation.Status}");
+  }
+
+  using var watching = wizard.TriggerEvaluations.Subscribe(evaluations => Console.WriteLine($"{evaluations.Count} triggers"));
+  using var refusals = wizard.Blocked.Subscribe(transition => Console.WriteLine($"{transition.Trigger} was blocked."));
+
+  Console.WriteLine($"In Details: {wizard.IsInState(WizardStep.Details)}");
+  Console.WriteLine($"{wizard.GetDefinition().States.Count} states");
+
+  TriggerStatus[] statuses = [TriggerStatus.Permitted, TriggerStatus.Blocked, TriggerStatus.DependsOnPayload, TriggerStatus.Unhandled];
+  Console.WriteLine($"{statuses.Length} statuses");
+  ```
+
+  Then hover over `EvaluateTrigger` (in A1's code), `EvaluateTriggers`, `TriggerEvaluations`, `Blocked`, `IsInState`, `GetDefinition` and each `TriggerStatus` value, and read the parameters of `PermitDynamicIf` as you retype its opening bracket.
+  Expected: the four methods say what they answer, what runs, from where they may be called and which exceptions they throw; the editor lists the exception types only, not when each is thrown. The two streams say when they notify, whether they start with a value and when they complete. Each status says what it means. The optional parameters of `PermitDynamicIf` are clear enough to pass by name.
+- **A3 — Default action description.** Add these lines after those of A2, and run the program:
+
+  ```csharp
+  wizard.Configure(WizardStep.Submitted).OnEntry(() => Console.WriteLine("Thank you."));
+
+  var submitted = wizard.GetDefinition().States.Single(state => state.State == WizardStep.Submitted);
+  Console.WriteLine(submitted.EntryActions[0].Description);
+  ```
+
+  Expected: the last line printed is the action's source text, `() => Console.WriteLine("Thank you.")`.
 
 ### B. Documentation
 
