@@ -1,8 +1,8 @@
 # Observable Surface and Trigger Input PRD
 
 **Status:** Complete
-**Last Updated:** 2026-12-31
-<!-- **Amended:** <yyyy-mm-dd> — <count> amendments, see [Amendments](#amendments). Uncomment only once the document is Complete and a later change has overtaken it. -->
+**Last Updated:** 2027-01-01
+**Amended:** 2027-01-01 — 1 amendment, see [Amendments](#amendments).
 **Feature ID:** 0003
 **Discovery:** complete
 **Builds on:** [PRD-0002](PRD-0002-core-transitions.md)
@@ -348,7 +348,12 @@ Append-only, oldest first. The text above is this document as approved; read it 
 Each entry: `### AM-n — <yyyy-mm-dd> — <Superseded | Obsoleted | Corrected | Clarified>`, then what
 changed, which requirement IDs it affects, and the PRD or ADR that caused it.
 
-None.
+### AM-1 — 2027-01-01 — Superseded
+
+By [PRD-0004](PRD-0004-introspection.md), which adds the `Blocked` and `TriggerEvaluations` streams.
+
+- **B4 and E3:** a blocked trigger, whether fired by `Fire` or by an input, is now notified on `Blocked`. It is still absent from the transition streams and is still not a failure, so an input that sends one stays connected. An internal result is still not reported. The FAQ scenario and the accepted limitation that say a blocked input trigger leaves no trace no longer hold.
+- **C3:** subscribing to `TriggerEvaluations` runs guards, so it throws while another thread is firing or running a query. Subscribing to every other stream, and disposing any subscription, are as C3 says.
 
 ## Verification Evidence
 

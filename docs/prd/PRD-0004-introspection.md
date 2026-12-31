@@ -1,7 +1,7 @@
 # Introspection and Diagnostics PRD
 
-**Status:** In Progress
-**Last Updated:** 2026-12-31
+**Status:** Complete
+**Last Updated:** 2027-01-01
 <!-- **Amended:** <yyyy-mm-dd> — <count> amendments, see [Amendments](#amendments). Uncomment only once the document is Complete and a later change has overtaken it. -->
 **Feature ID:** 0004
 **Discovery:** complete
@@ -186,10 +186,84 @@ recorded in the public API files and XML documentation.
 
 ## Requirement Coverage
 
-Filled in during delivery with the tests, samples and pages that prove each requirement.
+Every requirement and edge case above, with the tests, page, sample or manual scenario that fails if it stops holding. SM, SC,
+SD and TE are `StateMachineFixture`, `StateConfigurationFixture`, `StateMachineDefinitionFixture` and `TriggerEvaluationFixture`
+in `tests/RxStateMachine.Tests/`; the name after it is the nested test class. "Page" is
+[introspection.md](../explanation/introspection.md), whose examples were run and whose table rows were checked against the built
+library.
 
 | Requirement | Verified by |
 | ----------- | ----------- |
+| A1 | SM.EvaluateTriggers: empty lists, each trigger once in order first registered |
+| A2 | SM.EvaluateTrigger, with and without a payload |
+| A3 | SM.EvaluateTriggers.Should_Give_The_Status_And_Failed_Guards_Of_Each_Trigger; SM.EvaluateTrigger: every failed guard in order, none listed for other statuses; the public API files show no destination or payload type |
+| A4 | TE.Equality |
+| A5 | The public API files show no public constructor; the XML documentation of `TriggerStatus` |
+| B1 | SM.EvaluateTrigger: one or more tests for each status |
+| B2 | SM.EvaluateTrigger.Should_Decide_With_The_Payload_As_Firing_Does and …Should_Stop_At_The_First_Guard_That_Passes… |
+| B3 | SM.EvaluateTrigger: the six `…Without_The_Payload…` and `Should_Depend_On_The_Payload…` tests |
+| B4 | The same tests; the XML documentation of `TriggerStatus.Permitted`; Page |
+| B5 | SM.EvaluateTrigger: the five `Should_Throw…` tests |
+| C1 | SM.Queries: no action or destination function, no state change or notification, configuration left open; SM.DynamicDestinations.Should_Evaluate_As_Permitted_When_The_Function_Would_Return_An_Unlisted_State |
+| C2 | SM.Queries.Should_Run_The_Guards_Afresh_Each_Time; the XML documentation of `EvaluateTriggers` |
+| C3 | SM.Queries.Should_Let_An_Exception_From_A_Guard_Leave_Unchanged |
+| C4 | SM.Queries: exit and entry actions, a subscriber, a guard, a destination function, and firing from a guard a query runs |
+| C5 | SM.Queries: the four tests with another thread, a source on another thread, and the stress test |
+| C6 | SM.Queries: configuration left open, and the four tests that configure during a query |
+| C7 | `Should_Throw_After_Disposal` in SM.Queries, SM.IsInState and SD.GetDefinition; SM.TriggerEvaluations and SM.Blocked after disposal; SM.Queries: the two tests that dispose during a query |
+| D1 | SM.TriggerEvaluations: the current list while subscribing, evaluated afresh |
+| D2 | SM.TriggerEvaluations: after each move, a reentry or an internal transition, and not after a blocked trigger |
+| D3 | SM.TriggerEvaluations: unchanged list, order only, and the last list of each subscriber |
+| D4 | SM.TriggerEvaluations.Should_Run_No_Guard_Without_A_Subscriber_And_Each_Guard_Once_With_Several |
+| D5 | SM.TriggerEvaluations.Should_Not_Be_Notified_Of_Configuration…; Page, "When the list is out of date" |
+| D6 | SM.TriggerEvaluations: a guard that throws for a notification, from `Fire` and from a source, and for the first list |
+| D7 | SM.TriggerEvaluations.Should_Not_Be_Notified_When_An_Entry_Action_Throws; Page |
+| D8 | SM.TriggerEvaluations: subscribing from a guard, a destination function and during another thread's firing or query |
+| D9 | SM.TriggerEvaluations.Should_Complete_Without_Another_List_When_The_Machine_Is_Disposed_During_A_Trigger |
+| D10 | SM.TriggerEvaluations: triggers fired from a notification and from the first list, and one that fails; SM.Disposal.Should_Complete_Every_Stream |
+| E1 | SM.Blocked: from `Fire`, a source and the queue |
+| E2 | SM.Blocked.Should_Be_Notified_Before_Fire_Returns_And_Not_Replay and …Should_Allow_Another_Thread_To_Subscribe… |
+| E3 | SM.Blocked: a subscriber's exception from `Fire` and from a source; a trigger fired from a notification |
+| E4 | SM.Blocked.Should_Carry_A_Trigger_From_A_Source_Which_Is_Not_A_Failure…; the BlockedTriggers sample |
+| E5 | SM.Blocked.Should_Not_Carry_A_Guard_That_Failed_Before_Another_Passed_Or_The_Fallback_Applied |
+| F1 | SM.IsInState; its XML documentation |
+| F2 | SM.IsInState.Should_Answer_From_A_Guard |
+| G1 | SD.GetDefinition: runs nothing, leaves configuration open, an earlier definition unchanged, lists that cannot be changed; SD.States.Should_Keep_The_Initial_State_After_The_Machine_Has_Moved |
+| G2, G3 | SD.States |
+| G4 | SD.Triggers |
+| G5 | SD.Transitions.Should_Group_Transitions_By_Trigger…; SD.Actions |
+| G6 | SD.Transitions |
+| G7 | SD.GuardDefinitionEquality, SD.ActionDefinitionEquality; the public API files |
+| G8 | The public API files: the definition's types hold no text except descriptions |
+| G9 | SD.GetDefinition: from a guard, a function, an action and another thread; its XML documentation |
+| G10 | The six equality classes in SD |
+| H1 | SC.ActionDescriptions, each for every method |
+| H2 | SC: the `…Possible_Destinations…` tests of every method; SM.DynamicDestinations.Should_Accept_A_Destination_Listed_Twice; SD.Transitions: a dynamic permit without a list |
+| H3 | SM.DynamicDestinations: the four tests that return an unlisted state, with the whole message asserted |
+| H4 | Review of the samples and pages |
+| I1 | `TriggerEvaluationBenchmarks`; the 2027-01-01 entry in `docs/allocation-history.md`. No engine code changed after it was measured |
+| J1 | The three samples, run by `build.ps1`; each was shown to exit with 1 when broken |
+| J2 | Page; two cold reads; manual test B1 |
+| J3 | The FAQ: Stateless checked by running version 5.21.0, ReactiveUI against its source |
+| J4 | The corrected pages, sample and XML documentation; manual test B1 |
+| J5 | `docs-check` proves that both excerpts come from the sample; each was run as pasted; manual test A1 |
+| J6 | CS1591 fails the build for a missing comment; review; manual test A2 |
+| K1 | SM.EvaluateTriggers.Should_Evaluate_Every_Kind_Of_Registration |
+| K2, K3, K4 | SM.EvaluateTrigger: a later guard that needs no payload, a fallback, and a failed guard beside one that needs the payload |
+| K5 | SM.Queries.Should_Answer_For_The_Source_From_An_Exit_Action_And_The_Destination_From_An_Entry_Action |
+| K6 | SM.TriggerEvaluations.Should_Be_Notified_After_A_Reentry_Or_An_Internal_Transition_Changes_The_Data_A_Guard_Reads |
+| K7 | SM.TriggerEvaluations.Should_Be_Notified_After_Each_Move_Completes_And_Before_The_Next_Queued_Trigger |
+| K8 | SM.TriggerEvaluations.Should_Evaluate_Afresh_For_A_New_Subscriber_And_Not_Notify_The_Others |
+| K9 | SM.TriggerEvaluations.Should_Let_A_Guard_That_Throws_For_A_Notification_Leave_Fire_With_The_Transition_Finished |
+| K10 | SM.TriggerEvaluations.Should_Not_Be_Notified_Of_Configuration_Until_A_Trigger_Is_Processed |
+| K11, K12 | SD.States: only the initial state, and a state that is only a destination |
+| K13 | SD.GetDefinition.Should_Leave_Configuration_Open_And_An_Earlier_Definition_As_It_Was |
+| K14 | SM.DynamicDestinations.Should_Throw_When_The_Function_Returns_The_Current_State_And_It_Is_Not_Listed |
+| K15 | The same tests as H2 |
+| K16 | SM.Queries.Should_Throw_When_A_Guard_That_A_Query_Runs_Configures_A_State |
+| K17 | SM.TriggerEvaluations.Should_Run_A_Trigger_Fired_From_The_First_List_After_That_List_And_Before_Subscribe_Returns |
+| K18 | SD.GetDefinition.Should_Return_Equal_Definitions_When_Nothing_Is_Configured_Between |
+| K19 | SD.Transitions.Should_List_The_Fallback_Last_When_It_Was_Registered_First |
 
 ## Out of Scope
 
@@ -314,11 +388,11 @@ Filled in during delivery with the tests, samples and pages that prove each requ
 
 | ID | Scenario | Result | Notes |
 | -- | -------- | ------ | ----- |
-| A1 | Consuming the package | | |
-| A2 | Consuming the package | | |
-| A3 | Consuming the package | | |
-| B1 | Documentation | | |
-| B2 | Documentation | | |
+| A1 | Consuming the package | Pass | The readme's example could not be run as pasted, so it was made complete first; the step now says which blocks to copy and where the readme is |
+| A2 | Consuming the package | Pass | A1's code uses only one of the new members; the step now gives the rest, and expects only what an editor shows. An editor lists exception types without when each is thrown, so the evaluation methods now say in their remarks from where they may be called |
+| A3 | Consuming the package | Pass | The step now gives its code |
+| B1 | Documentation | Pass | |
+| B2 | Documentation | Pass | |
 
 ## Amendments
 
@@ -330,4 +404,37 @@ None.
 
 ## Verification Evidence
 
-Filled in at close-out.
+Each fault was injected on 2027-01-01 against the finished library code (`3202808`), one at a time in a copy of the repository,
+and the whole test project was run on `net10.0`. Only XML documentation has changed in the library since. The full suite of 763
+tests passes unbroken on `net10.0` and `net11.0`. Coverage of the library is 100% of branches and 99.8% of lines; the two
+uncovered lines predate this feature and are closing braces after a statement that always throws. One method is excluded from
+coverage, with its reason in the code: the `OnError` of the observer inside `TriggerEvaluations`, which no stream calls.
+
+### Deliberately broken, one at a time
+
+| Fault introduced | Tests that failed | Proves |
+| ---------------- | ----------------- | ------ |
+| A query does not hold the machine | 1, after which the run stopped early | C5 |
+| A guard may ask | The run stopped early; run alone, Queries.Should_Throw_From_A_Guard_While_Firing fails | C4 |
+| Configuring is allowed while a query runs | 4 | C6, K16 |
+| A guard that needs a missing payload counts as failed | 3 | B3, K4 |
+| A later guard that passes does not decide after one was skipped | 1 | B3, K2 |
+| Subscribers receive unchanged lists | 2 | D3 |
+| Guards run for the stream with nobody subscribed | 1 | D4 |
+| The list is evaluated after disposal was requested | 1 | D9 |
+| The list is delivered before `TransitionCompleted` | 2 | D2 |
+| A trigger fired from the first list never runs | 4 | D10, K17 |
+| `Blocked` is not notified | 13 | E1 |
+| An unlisted destination is accepted | 5 | H3, K14 |
+| The fallback is listed first | 2 | G6, K19 |
+| An action that receives the payload loses its description | 8 | H1 |
+| The caller can change the list of destinations after configuring | 1 | H2 |
+
+### What the evidence cannot show
+
+- The first two faults ended the test run early, so how many tests would have failed is not known. Each fails at least one named test.
+- The stress test for overlapping calls depends on threads meeting. The other tests of an overlap use signals, so they do not.
+- The faults were run on Windows and on `net10.0` only, through the test project rather than the whole `build.ps1`.
+- No fault was injected for the equality of the definition's types, disposal during a query, `IsInState` or the documentation. Each has tests, `docs-check` or a manual scenario, but those were not shown to fail at the close. Each new sample was broken once during delivery, and each then exited with a non-zero code.
+- What the FAQ says about Stateless was checked by running version 5.21.0. What it says about ReactiveUI was checked against its source only.
+- The timings and allocated bytes are one machine's, and no latency or allocation requirement applies.
