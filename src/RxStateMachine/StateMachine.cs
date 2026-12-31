@@ -26,7 +26,7 @@ namespace RxStateMachine;
 /// </para>
 /// <para>
 /// The machine can be observed through <see cref="States" />, <see cref="Transitioned" />,
-/// <see cref="TransitionCompleted" /> and <see cref="Errors" />. Subscribers are notified synchronously, on the
+/// <see cref="TransitionCompleted" />, <see cref="Blocked" /> and <see cref="Errors" />. Subscribers are notified synchronously, on the
 /// thread that is firing and before the call that fired the trigger returns, so a slow subscriber delays the
 /// firing. Subscribing and unsubscribing are safe from any thread, including while another thread is firing.
 /// </para>
@@ -61,6 +61,7 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
     private readonly StateStream<TState> _states;
     private readonly NotificationStream<Transition<TState, TTrigger>> _transitioned = new();
     private readonly NotificationStream<Transition<TState, TTrigger>> _transitionCompleted = new();
+    private readonly NotificationStream<Transition<TState, TTrigger>> _blocked = new();
     private readonly ErrorStream<StateMachineError<TState, TTrigger>> _errors = new();
     private readonly TriggerEvaluationStream<TTrigger> _triggerEvaluations;
     private readonly TriggerInputList _inputs = new();
@@ -139,6 +140,20 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
     /// after that throws <see cref="ObjectDisposedException" />.
     /// </remarks>
     public IObservable<Transition<TState, TTrigger>> TransitionCompleted => _transitionCompleted;
+
+    /// <summary>
+    /// Gets the stream of blocked triggers, each with the guards that failed, whether it was fired by a call to
+    /// <see cref="Fire(TTrigger)" />, came from a connected source or was queued.
+    /// </summary>
+    /// <remarks>
+    /// The stream is hot and replays nothing. Each result is of kind <see cref="TransitionKind.Blocked" />, and is notified
+    /// on the thread that is firing, after the guards have failed and before the call that fired the trigger returns it.
+    /// An exception thrown by a subscriber leaves the firing, with the state unchanged. A guard that failed before another
+    /// passed, or before the fallback applied, is not reported. The stream never calls
+    /// <see cref="IObserver{T}.OnError" />, and completes when the machine is disposed; subscribing after that throws
+    /// <see cref="ObjectDisposedException" />.
+    /// </remarks>
+    public IObservable<Transition<TState, TTrigger>> Blocked => _blocked;
 
     /// <summary>
     /// Gets the stream of what the machine would do with each trigger: the list <see cref="EvaluateTriggers" /> returns
@@ -410,8 +425,8 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
     /// <para>
     /// The machine subscribes to the source at once. Each trigger is processed on the thread that emits it, before
     /// the source continues, and in the order the source emits; one emitted from inside an action or a subscriber is
-    /// queued. The result is not reported, so a blocked trigger leaves no trace; the machine's streams show
-    /// the transitions. Connecting leaves the configuration open; the first trigger closes it.
+    /// queued. There is no caller to return a result to, so the machine's streams show it: the transitions, and a blocked
+    /// trigger on <see cref="Blocked" />. Connecting leaves the configuration open; the first trigger closes it.
     /// </para>
     /// <para>
     /// Several sources can feed one machine, and each is disposed on its own. Disposing the result while one of its
@@ -514,6 +529,25 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
                 ReleaseMachine();
             }
         }
+    }
+
+    /// <summary>
+    /// Says whether the machine is in a state. Prefer it to comparing <see cref="State" />: it is the form that stays right
+    /// once states can be nested.
+    /// </summary>
+    /// <remarks>
+    /// No guard runs, so this can be called from anywhere, a guard included. As with <see cref="State" />, a call that
+    /// overlaps a firing on another thread is not detected.
+    /// </remarks>
+    /// <param name="state">The state to ask about. It need not be one the machine knows.</param>
+    /// <returns><see langword="true" /> when the state is the current one.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="state" /> is <see langword="null" />.</exception>
+    /// <exception cref="ObjectDisposedException">The machine is disposed.</exception>
+    public bool IsInState(TState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+
+        return EqualityComparer<TState>.Default.Equals(State, state);
     }
 
     /// <summary>
@@ -837,6 +871,7 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
         _states.Complete();
         _transitioned.Complete();
         _transitionCompleted.Complete();
+        _blocked.Complete();
         _errors.Complete();
         _triggerEvaluations.Complete();
     }
@@ -1034,7 +1069,12 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
 
         if (registration is null)
         {
-            return new Transition<TState, TTrigger>(source, source, trigger, TransitionKind.Blocked, payload, failedGuards);
+            var blockedTransition = new Transition<TState, TTrigger>(source, source, trigger, TransitionKind.Blocked, payload,
+                failedGuards);
+
+            _blocked.Notify(blockedTransition);
+
+            return blockedTransition;
         }
 
         if (registration.IsInternal)

@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0004-introspection.md`
 - Status: In Progress
 - Started: 2026-12-31
-- Progress: 17/64
+- Progress: 22/64
 
 ## Settled for delivery
 
@@ -147,13 +147,13 @@ live in the root `RxStateMachine` namespace, one per file. Test classes named be
 - Requirements: E1–E5, F1, F2, C7 for both.
 - Touches: `StateMachine.cs`; `StateMachineFixture.cs`.
 - Validation: as Stage 1.
-- Progress: 0/5 complete
+- Progress: 5/5 complete
 
-- [ ] 4.1 **Tests (red)** — `Blocked`: the transition and its failed guards from `Fire`, a source and the queue; before `Fire` returns; no replay; a subscriber's exception leaves `Fire` or is an input failure, with the state unchanged; a trigger fired from it is queued; nothing on `Errors`, and the source carries on; nothing for a guard that failed before another passed or the fallback applied; subscribing from another thread while one fires; completion and subscribing after disposal
-- [ ] 4.2 **Tests (red)** — `IsInState`: the current state, another, one the machine does not know, `null`, from a guard, after disposal
-- [ ] 4.3 **Green** — the stream, its notification and the method
-- [ ] 4.4 Public API file, XML documentation and `CHANGELOG.md` updated
-- [ ] 4.5 Run the targeted tests and format the changed files
+- [x] 4.1 **Tests (red)** — `Blocked`: the transition and its failed guards from `Fire`, a source and the queue; before `Fire` returns; no replay; a subscriber's exception leaves `Fire` or is an input failure, with the state unchanged; a trigger fired from it is queued; nothing on `Errors`, and the source carries on; nothing for a guard that failed before another passed or the fallback applied; subscribing from another thread while one fires; completion and subscribing after disposal
+- [x] 4.2 **Tests (red)** — `IsInState`: the current state, another, one the machine does not know, `null`, from a guard, after disposal
+- [x] 4.3 **Green** — the stream, its notification and the method
+- [x] 4.4 Public API file, XML documentation and `CHANGELOG.md` updated
+- [x] 4.5 Run the targeted tests and format the changed files
 
 ## Stage 5 — Possible destinations
 

@@ -96,6 +96,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   receives the current list, then each list that differs from its last one, after a trigger that moved the machine,
   re-entered a state or ran an internal transition. No guard runs for it while nobody is subscribed. Unlike the other
   streams, it cannot be subscribed to from a guard, or while another thread is firing or running a query.
+- `StateMachine<TState, TTrigger>.Blocked`, an observable of the triggers that were blocked, with the guards that failed,
+  whether fired by `Fire`, by a connected source or from the queue. A blocked trigger is still not a failure.
+- `StateMachine<TState, TTrigger>.IsInState`, which says whether the machine is in a state.
 - The package readme has a getting-started example and an example of watching a machine and driving it from an
   observable. It links to pages that explain transitions, the observable surface and failures, and to an FAQ.
 

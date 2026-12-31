@@ -51,6 +51,7 @@ RxStateMachine.StateConfiguration<TState, TTrigger>.PermitReentry(TTrigger trigg
 RxStateMachine.StateConfiguration<TState, TTrigger>.PermitReentryIf(TTrigger trigger, System.Func<bool>! guard, string? guardDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
 RxStateMachine.StateConfiguration<TState, TTrigger>.PermitReentryIf<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, System.Func<TPayload, bool>! guard, string? guardDescription = null) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
 RxStateMachine.StateMachine<TState, TTrigger>
+RxStateMachine.StateMachine<TState, TTrigger>.Blocked.get -> System.IObservable<RxStateMachine.Transition<TState, TTrigger>!>!
 RxStateMachine.StateMachine<TState, TTrigger>.Configure(TState state) -> RxStateMachine.StateConfiguration<TState, TTrigger>!
 RxStateMachine.StateMachine<TState, TTrigger>.Dispose() -> void
 RxStateMachine.StateMachine<TState, TTrigger>.Errors.get -> System.IObservable<RxStateMachine.StateMachineError<TState, TTrigger>!>!
@@ -61,6 +62,7 @@ RxStateMachine.StateMachine<TState, TTrigger>.Fire(TTrigger trigger) -> RxStateM
 RxStateMachine.StateMachine<TState, TTrigger>.Fire<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, TPayload payload) -> RxStateMachine.Transition<TState, TTrigger>!
 RxStateMachine.StateMachine<TState, TTrigger>.FireFrom(System.IObservable<TTrigger>! source) -> System.IDisposable!
 RxStateMachine.StateMachine<TState, TTrigger>.FireFrom<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, System.IObservable<TPayload>! payloads) -> System.IDisposable!
+RxStateMachine.StateMachine<TState, TTrigger>.IsInState(TState state) -> bool
 RxStateMachine.StateMachine<TState, TTrigger>.SetTriggerPayload<TPayload>(TTrigger trigger) -> RxStateMachine.TriggerWithPayload<TTrigger, TPayload>!
 RxStateMachine.StateMachine<TState, TTrigger>.State.get -> TState
 RxStateMachine.StateMachine<TState, TTrigger>.StateMachine(TState initialState) -> void
