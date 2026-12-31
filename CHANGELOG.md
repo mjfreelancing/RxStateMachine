@@ -44,6 +44,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   trigger is fired. The function is called after the guards and before any action; when it selects the
   current state, the machine re-enters it. An exception it throws propagates and leaves the state
   unchanged, and so does a destination of `null`, which throws `InvalidOperationException`.
+- An optional `possibleDestinations` argument on `PermitDynamic` and `PermitDynamicIf`: the states the function can
+  return. An empty list, or one containing `null`, throws `ArgumentException` when it is configured. Once given, a
+  function that returns any other state throws `InvalidOperationException` before any action, and the state is
+  unchanged.
 - Guarded registrations of every kind share one guard list per trigger, evaluated in registration order.
 - `StateMachine<TState, TTrigger>.SetTriggerPayload<TPayload>`, which declares a trigger's payload type once and
   returns a `TriggerWithPayload<TTrigger, TPayload>` descriptor, and `Fire(descriptor, payload)`. The result

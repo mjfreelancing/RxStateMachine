@@ -1074,6 +1074,12 @@ public sealed class StateConfiguration<TState, TTrigger>
 
 #pragma warning restore RS0026
 
+    // RS0026 objects to several overloads with optional parameters. The guard description has to be optional
+    // for [CallerArgumentExpression] to fill it in; the overloads differ by a required parameter, so a call is
+    // never ambiguous. The possible destinations are optional because a machine works without them. With both, a
+    // bare null after the guard is ambiguous; it was never a valid description.
+#pragma warning disable RS0026
+
     /// <summary>
     /// Permits a trigger, moving the machine to the state a function selects when the trigger is fired. The
     /// function runs after the guards and before any action, so every action receives the selected state. When
@@ -1084,19 +1090,30 @@ public sealed class StateConfiguration<TState, TTrigger>
     /// The function that selects the destination, called once per firing and only when this registration
     /// applies. It must not return <see langword="null" />: a null destination throws when the trigger is fired.
     /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
     /// <returns>This configuration, so calls can be chained.</returns>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="trigger" /> or <paramref name="destinationSelector" /> is <see langword="null" />.
     /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />.
+    /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The trigger already has a registration in this state, or the machine's configuration is closed.
     /// </exception>
-    public StateConfiguration<TState, TTrigger> PermitDynamic(TTrigger trigger, Func<TState> destinationSelector)
+    public StateConfiguration<TState, TTrigger> PermitDynamic(TTrigger trigger, Func<TState> destinationSelector,
+        IEnumerable<TState>? possibleDestinations = null)
     {
         ArgumentNullException.ThrowIfNull(trigger);
         ArgumentNullException.ThrowIfNull(destinationSelector);
 
-        return AddUnguardedRegistration(trigger, CreateDynamicRegistration(destinationSelector, null, null));
+        var destinations = CopyPossibleDestinations(trigger, possibleDestinations);
+
+        return AddUnguardedRegistration(trigger,
+            CreateDynamicRegistration(destinationSelector, null, null, destinations));
     }
 
     /// <summary>
@@ -1109,21 +1126,32 @@ public sealed class StateConfiguration<TState, TTrigger>
     /// applies. It must not return <see langword="null" />: a null destination throws when the trigger is fired.
     /// </param>
     /// <param name="transitionAction">The action to run on the way.</param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
     /// <returns>This configuration, so calls can be chained.</returns>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="trigger" />, <paramref name="destinationSelector" /> or <paramref name="transitionAction" />
     /// is <see langword="null" />.
     /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />.
+    /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The trigger already has a registration in this state, or the machine's configuration is closed.
     /// </exception>
-    public StateConfiguration<TState, TTrigger> PermitDynamic(TTrigger trigger, Func<TState> destinationSelector, Action transitionAction)
+    public StateConfiguration<TState, TTrigger> PermitDynamic(TTrigger trigger, Func<TState> destinationSelector, Action transitionAction,
+        IEnumerable<TState>? possibleDestinations = null)
     {
         ArgumentNullException.ThrowIfNull(trigger);
         ArgumentNullException.ThrowIfNull(destinationSelector);
         ArgumentNullException.ThrowIfNull(transitionAction);
 
-        return AddUnguardedRegistration(trigger, CreateDynamicRegistration(destinationSelector, null, _ => transitionAction.Invoke()));
+        var destinations = CopyPossibleDestinations(trigger, possibleDestinations);
+
+        return AddUnguardedRegistration(trigger,
+            CreateDynamicRegistration(destinationSelector, null, _ => transitionAction.Invoke(), destinations));
     }
 
     /// <summary>
@@ -1137,22 +1165,33 @@ public sealed class StateConfiguration<TState, TTrigger>
     /// applies. It must not return <see langword="null" />: a null destination throws when the trigger is fired.
     /// </param>
     /// <param name="transitionAction">The action to run on the way.</param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
     /// <returns>This configuration, so calls can be chained.</returns>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="trigger" />, <paramref name="destinationSelector" /> or <paramref name="transitionAction" />
     /// is <see langword="null" />.
     /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />.
+    /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The trigger already has a registration in this state, or the machine's configuration is closed.
     /// </exception>
     public StateConfiguration<TState, TTrigger> PermitDynamic(TTrigger trigger, Func<TState> destinationSelector,
-        Action<Transition<TState, TTrigger>> transitionAction)
+        Action<Transition<TState, TTrigger>> transitionAction,
+        IEnumerable<TState>? possibleDestinations = null)
     {
         ArgumentNullException.ThrowIfNull(trigger);
         ArgumentNullException.ThrowIfNull(destinationSelector);
         ArgumentNullException.ThrowIfNull(transitionAction);
 
-        return AddUnguardedRegistration(trigger, CreateDynamicRegistration(destinationSelector, null, transitionAction));
+        var destinations = CopyPossibleDestinations(trigger, possibleDestinations);
+
+        return AddUnguardedRegistration(trigger,
+            CreateDynamicRegistration(destinationSelector, null, transitionAction, destinations));
     }
 
     /// <summary>
@@ -1169,24 +1208,33 @@ public sealed class StateConfiguration<TState, TTrigger>
     /// registration applies. It must not return <see langword="null" />: a null destination throws when the
     /// trigger is fired.
     /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
     /// <returns>This configuration, so calls can be chained.</returns>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="trigger" /> or <paramref name="destinationSelector" /> is <see langword="null" />.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// The machine does not declare <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />, or the machine does not
+    /// declare <typeparamref name="TPayload" /> as the trigger's payload type.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The trigger already has a registration in this state, or the machine's configuration is closed.
     /// </exception>
     public StateConfiguration<TState, TTrigger> PermitDynamic<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
-        Func<TPayload, TState> destinationSelector)
+        Func<TPayload, TState> destinationSelector,
+        IEnumerable<TState>? possibleDestinations = null)
         where TPayload : notnull
     {
         ArgumentNullException.ThrowIfNull(trigger);
         ArgumentNullException.ThrowIfNull(destinationSelector);
 
-        return AddUnguardedRegistration(GetDeclaredTrigger(trigger), CreateDynamicRegistration(destinationSelector, null, null));
+        var destinations = CopyPossibleDestinations(trigger.Trigger, possibleDestinations);
+
+        return AddUnguardedRegistration(GetDeclaredTrigger(trigger),
+            CreateDynamicRegistration(destinationSelector, null, null, destinations));
     }
 
     /// <summary>
@@ -1205,27 +1253,35 @@ public sealed class StateConfiguration<TState, TTrigger>
     /// trigger is fired.
     /// </param>
     /// <param name="transitionAction">The action to run on the way.</param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
     /// <returns>This configuration, so calls can be chained.</returns>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="trigger" />, <paramref name="destinationSelector" /> or <paramref name="transitionAction" />
     /// is <see langword="null" />.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// The machine does not declare <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />, or the machine does not
+    /// declare <typeparamref name="TPayload" /> as the trigger's payload type.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The trigger already has a registration in this state, or the machine's configuration is closed.
     /// </exception>
     public StateConfiguration<TState, TTrigger> PermitDynamic<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
-        Func<TPayload, TState> destinationSelector, Action<TPayload> transitionAction)
+        Func<TPayload, TState> destinationSelector, Action<TPayload> transitionAction,
+        IEnumerable<TState>? possibleDestinations = null)
         where TPayload : notnull
     {
         ArgumentNullException.ThrowIfNull(trigger);
         ArgumentNullException.ThrowIfNull(destinationSelector);
         ArgumentNullException.ThrowIfNull(transitionAction);
 
+        var destinations = CopyPossibleDestinations(trigger.Trigger, possibleDestinations);
+
         return AddUnguardedRegistration(GetDeclaredTrigger(trigger),
-            CreateDynamicRegistration(destinationSelector, null, CreateAction(transitionAction)));
+            CreateDynamicRegistration(destinationSelector, null, CreateAction(transitionAction), destinations));
     }
 
     /// <summary>
@@ -1244,33 +1300,36 @@ public sealed class StateConfiguration<TState, TTrigger>
     /// trigger is fired.
     /// </param>
     /// <param name="transitionAction">The action to run on the way.</param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
     /// <returns>This configuration, so calls can be chained.</returns>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="trigger" />, <paramref name="destinationSelector" /> or <paramref name="transitionAction" />
     /// is <see langword="null" />.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// The machine does not declare <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />, or the machine does not
+    /// declare <typeparamref name="TPayload" /> as the trigger's payload type.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The trigger already has a registration in this state, or the machine's configuration is closed.
     /// </exception>
     public StateConfiguration<TState, TTrigger> PermitDynamic<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
-        Func<TPayload, TState> destinationSelector, Action<TPayload, Transition<TState, TTrigger>> transitionAction)
+        Func<TPayload, TState> destinationSelector, Action<TPayload, Transition<TState, TTrigger>> transitionAction,
+        IEnumerable<TState>? possibleDestinations = null)
         where TPayload : notnull
     {
         ArgumentNullException.ThrowIfNull(trigger);
         ArgumentNullException.ThrowIfNull(destinationSelector);
         ArgumentNullException.ThrowIfNull(transitionAction);
 
-        return AddUnguardedRegistration(GetDeclaredTrigger(trigger),
-            CreateDynamicRegistration(destinationSelector, null, CreateAction(transitionAction)));
-    }
+        var destinations = CopyPossibleDestinations(trigger.Trigger, possibleDestinations);
 
-    // RS0026 objects to several overloads with optional parameters. The guard description has to be optional
-    // for [CallerArgumentExpression] to fill it in; the overloads differ by a required parameter, so a call is
-    // never ambiguous.
-#pragma warning disable RS0026
+        return AddUnguardedRegistration(GetDeclaredTrigger(trigger),
+            CreateDynamicRegistration(destinationSelector, null, CreateAction(transitionAction), destinations));
+    }
 
     /// <summary>
     /// Permits a trigger when a guard passes, moving the machine to the state a function selects. The function
@@ -1287,17 +1346,25 @@ public sealed class StateConfiguration<TState, TTrigger>
     /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
     /// did not pass: "the order must have at least one item".
     /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
     /// <returns>This configuration, so calls can be chained.</returns>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" /> or
     /// <paramref name="guardDescription" /> is <see langword="null" />.
     /// </exception>
-    /// <exception cref="ArgumentException"><paramref name="guardDescription" /> is empty or white space.</exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> is empty or white space, or <paramref name="possibleDestinations" /> is empty
+    /// or contains <see langword="null" />.
+    /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
     /// </exception>
     public StateConfiguration<TState, TTrigger> PermitDynamicIf(TTrigger trigger, Func<TState> destinationSelector, Func<bool> guard,
-        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null)
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
     {
         ArgumentNullException.ThrowIfNull(trigger);
         ArgumentNullException.ThrowIfNull(destinationSelector);
@@ -1305,8 +1372,10 @@ public sealed class StateConfiguration<TState, TTrigger>
         ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
 
         var transitionGuard = CreateGuard(guard, guardDescription);
+        var destinations = CopyPossibleDestinations(trigger, possibleDestinations);
 
-        return AddGuardedRegistration(trigger, CreateDynamicRegistration(destinationSelector, transitionGuard, null));
+        return AddGuardedRegistration(trigger,
+            CreateDynamicRegistration(destinationSelector, transitionGuard, null, destinations));
     }
 
     /// <summary>
@@ -1325,17 +1394,25 @@ public sealed class StateConfiguration<TState, TTrigger>
     /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
     /// did not pass: "the order must have at least one item".
     /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
     /// <returns>This configuration, so calls can be chained.</returns>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" />,
     /// <paramref name="transitionAction" /> or <paramref name="guardDescription" /> is <see langword="null" />.
     /// </exception>
-    /// <exception cref="ArgumentException"><paramref name="guardDescription" /> is empty or white space.</exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> is empty or white space, or <paramref name="possibleDestinations" /> is empty
+    /// or contains <see langword="null" />.
+    /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
     /// </exception>
     public StateConfiguration<TState, TTrigger> PermitDynamicIf(TTrigger trigger, Func<TState> destinationSelector, Func<bool> guard,
-        Action transitionAction, [CallerArgumentExpression(nameof(guard))] string? guardDescription = null)
+        Action transitionAction, [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
     {
         ArgumentNullException.ThrowIfNull(trigger);
         ArgumentNullException.ThrowIfNull(destinationSelector);
@@ -1344,9 +1421,10 @@ public sealed class StateConfiguration<TState, TTrigger>
         ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
 
         var transitionGuard = CreateGuard(guard, guardDescription);
+        var destinations = CopyPossibleDestinations(trigger, possibleDestinations);
 
         return AddGuardedRegistration(trigger,
-            CreateDynamicRegistration(destinationSelector, transitionGuard, _ => transitionAction.Invoke()));
+            CreateDynamicRegistration(destinationSelector, transitionGuard, _ => transitionAction.Invoke(), destinations));
     }
 
     /// <summary>
@@ -1366,17 +1444,25 @@ public sealed class StateConfiguration<TState, TTrigger>
     /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
     /// did not pass: "the order must have at least one item".
     /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
     /// <returns>This configuration, so calls can be chained.</returns>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" />,
     /// <paramref name="transitionAction" /> or <paramref name="guardDescription" /> is <see langword="null" />.
     /// </exception>
-    /// <exception cref="ArgumentException"><paramref name="guardDescription" /> is empty or white space.</exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> is empty or white space, or <paramref name="possibleDestinations" /> is empty
+    /// or contains <see langword="null" />.
+    /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
     /// </exception>
     public StateConfiguration<TState, TTrigger> PermitDynamicIf(TTrigger trigger, Func<TState> destinationSelector, Func<bool> guard,
-        Action<Transition<TState, TTrigger>> transitionAction, [CallerArgumentExpression(nameof(guard))] string? guardDescription = null)
+        Action<Transition<TState, TTrigger>> transitionAction, [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
     {
         ArgumentNullException.ThrowIfNull(trigger);
         ArgumentNullException.ThrowIfNull(destinationSelector);
@@ -1385,8 +1471,10 @@ public sealed class StateConfiguration<TState, TTrigger>
         ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
 
         var transitionGuard = CreateGuard(guard, guardDescription);
+        var destinations = CopyPossibleDestinations(trigger, possibleDestinations);
 
-        return AddGuardedRegistration(trigger, CreateDynamicRegistration(destinationSelector, transitionGuard, transitionAction));
+        return AddGuardedRegistration(trigger,
+            CreateDynamicRegistration(destinationSelector, transitionGuard, transitionAction, destinations));
     }
 
     /// <summary>
@@ -1411,21 +1499,27 @@ public sealed class StateConfiguration<TState, TTrigger>
     /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
     /// did not pass: "the order must have at least one item".
     /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
     /// <returns>This configuration, so calls can be chained.</returns>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" /> or
     /// <paramref name="guardDescription" /> is <see langword="null" />.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="guardDescription" /> is empty or white space, or the machine does not declare
-    /// <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// <paramref name="guardDescription" /> is empty or white space, <paramref name="possibleDestinations" /> is empty or
+    /// contains <see langword="null" />, or the machine does not declare <typeparamref name="TPayload" /> as the
+    /// trigger's payload type.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
     /// </exception>
     public StateConfiguration<TState, TTrigger> PermitDynamicIf<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
         Func<TPayload, TState> destinationSelector, Func<TPayload, bool> guard,
-        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null)
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
         where TPayload : notnull
     {
         ArgumentNullException.ThrowIfNull(trigger);
@@ -1433,8 +1527,10 @@ public sealed class StateConfiguration<TState, TTrigger>
         ArgumentNullException.ThrowIfNull(guard);
         ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
 
+        var destinations = CopyPossibleDestinations(trigger.Trigger, possibleDestinations);
+
         return AddGuardedRegistration(GetDeclaredTrigger(trigger),
-            CreateDynamicRegistration(destinationSelector, CreateGuard(guard, guardDescription), null));
+            CreateDynamicRegistration(destinationSelector, CreateGuard(guard, guardDescription), null, destinations));
     }
 
     /// <summary>
@@ -1461,21 +1557,27 @@ public sealed class StateConfiguration<TState, TTrigger>
     /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
     /// did not pass: "the order must have at least one item".
     /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
     /// <returns>This configuration, so calls can be chained.</returns>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" />,
     /// <paramref name="transitionAction" /> or <paramref name="guardDescription" /> is <see langword="null" />.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="guardDescription" /> is empty or white space, or the machine does not declare
-    /// <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// <paramref name="guardDescription" /> is empty or white space, <paramref name="possibleDestinations" /> is empty or
+    /// contains <see langword="null" />, or the machine does not declare <typeparamref name="TPayload" /> as the
+    /// trigger's payload type.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
     /// </exception>
     public StateConfiguration<TState, TTrigger> PermitDynamicIf<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
         Func<TPayload, TState> destinationSelector, Func<TPayload, bool> guard, Action<TPayload> transitionAction,
-        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null)
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
         where TPayload : notnull
     {
         ArgumentNullException.ThrowIfNull(trigger);
@@ -1484,8 +1586,11 @@ public sealed class StateConfiguration<TState, TTrigger>
         ArgumentNullException.ThrowIfNull(transitionAction);
         ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
 
+        var destinations = CopyPossibleDestinations(trigger.Trigger, possibleDestinations);
+
         return AddGuardedRegistration(GetDeclaredTrigger(trigger),
-            CreateDynamicRegistration(destinationSelector, CreateGuard(guard, guardDescription), CreateAction(transitionAction)));
+            CreateDynamicRegistration(destinationSelector, CreateGuard(guard, guardDescription), CreateAction(transitionAction),
+                destinations));
     }
 
     /// <summary>
@@ -1512,14 +1617,19 @@ public sealed class StateConfiguration<TState, TTrigger>
     /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
     /// did not pass: "the order must have at least one item".
     /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
     /// <returns>This configuration, so calls can be chained.</returns>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" />,
     /// <paramref name="transitionAction" /> or <paramref name="guardDescription" /> is <see langword="null" />.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="guardDescription" /> is empty or white space, or the machine does not declare
-    /// <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// <paramref name="guardDescription" /> is empty or white space, <paramref name="possibleDestinations" /> is empty or
+    /// contains <see langword="null" />, or the machine does not declare <typeparamref name="TPayload" /> as the
+    /// trigger's payload type.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
@@ -1527,7 +1637,8 @@ public sealed class StateConfiguration<TState, TTrigger>
     public StateConfiguration<TState, TTrigger> PermitDynamicIf<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
         Func<TPayload, TState> destinationSelector, Func<TPayload, bool> guard,
         Action<TPayload, Transition<TState, TTrigger>> transitionAction,
-        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null)
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
         where TPayload : notnull
     {
         ArgumentNullException.ThrowIfNull(trigger);
@@ -1536,8 +1647,11 @@ public sealed class StateConfiguration<TState, TTrigger>
         ArgumentNullException.ThrowIfNull(transitionAction);
         ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
 
+        var destinations = CopyPossibleDestinations(trigger.Trigger, possibleDestinations);
+
         return AddGuardedRegistration(GetDeclaredTrigger(trigger),
-            CreateDynamicRegistration(destinationSelector, CreateGuard(guard, guardDescription), CreateAction(transitionAction)));
+            CreateDynamicRegistration(destinationSelector, CreateGuard(guard, guardDescription), CreateAction(transitionAction),
+                destinations));
     }
 
 #pragma warning restore RS0026
@@ -1862,17 +1976,47 @@ public sealed class StateConfiguration<TState, TTrigger>
     }
 
     private static TriggerRegistration<TState, TTrigger> CreateDynamicRegistration(Func<TState> destinationSelector,
-        TransitionGuard? guard, Action<Transition<TState, TTrigger>>? transitionAction)
+        TransitionGuard? guard, Action<Transition<TState, TTrigger>>? transitionAction, IReadOnlyList<TState>? possibleDestinations)
     {
-        return new TriggerRegistration<TState, TTrigger>((_, _) => destinationSelector.Invoke(), false, guard, transitionAction);
+        return new TriggerRegistration<TState, TTrigger>((_, _) => destinationSelector.Invoke(), false, guard, transitionAction,
+            possibleDestinations);
     }
 
     private static TriggerRegistration<TState, TTrigger> CreateDynamicRegistration<TPayload>(Func<TPayload, TState> destinationSelector,
-        TransitionGuard? guard, Action<Transition<TState, TTrigger>>? transitionAction)
+        TransitionGuard? guard, Action<Transition<TState, TTrigger>>? transitionAction, IReadOnlyList<TState>? possibleDestinations)
         where TPayload : notnull
     {
         return new TriggerRegistration<TState, TTrigger>((_, payload) => destinationSelector.Invoke((TPayload)payload!), false, guard,
-            transitionAction);
+            transitionAction, possibleDestinations);
+    }
+
+    // The copy keeps a later change to the caller's collection from changing what the machine accepts.
+    private List<TState>? CopyPossibleDestinations(TTrigger trigger, IEnumerable<TState>? possibleDestinations)
+    {
+        if (possibleDestinations is null)
+        {
+            return null;
+        }
+
+        var destinations = possibleDestinations.Distinct().ToList();
+
+        if (destinations.Count == 0)
+        {
+            throw new ArgumentException(
+                $"Trigger '{trigger}' is registered in state '{State}' with an empty list of possible destinations. " +
+                "List every state its destination function can return, or omit the list when they are not known.",
+                nameof(possibleDestinations));
+        }
+
+        if (destinations.Any(destination => destination is null))
+        {
+            throw new ArgumentException(
+                $"Trigger '{trigger}' is registered in state '{State}' with null among its possible destinations. " +
+                "List only states: a destination function must not return null.",
+                nameof(possibleDestinations));
+        }
+
+        return destinations;
     }
 
     private static TransitionGuard CreateGuard(Func<bool> guard, string guardDescription)

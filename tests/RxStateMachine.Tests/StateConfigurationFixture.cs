@@ -991,6 +991,90 @@ public class StateConfigurationFixture
 
             returned.ShouldBeSameAs(configuration);
         }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Is_Empty()
+        {
+            var configuration = new StateMachine<LightState, LightTrigger>(LightState.Off).Configure(LightState.Off);
+
+            var permit = () => configuration.PermitDynamic(LightTrigger.Toggle, () => LightState.On, possibleDestinations: []);
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'Toggle' is registered in state 'Off' with an empty list of possible destinations. " +
+                "List every state its destination function can return, or omit the list when they are not known. " +
+                "(Parameter 'possibleDestinations')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Contains_Null()
+        {
+            var configuration = new StateMachine<string, string>("off").Configure("off");
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var permit = () => configuration.PermitDynamic("flip", () => "on", possibleDestinations: ["on", null]);
+#pragma warning restore CS8625
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'flip' is registered in state 'off' with null among its possible destinations. " +
+                "List only states: a destination function must not return null. (Parameter 'possibleDestinations')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Is_Empty_With_A_Transition_Action()
+        {
+            var configuration = new StateMachine<LightState, LightTrigger>(LightState.Off).Configure(LightState.Off);
+
+            var permit = () => configuration.PermitDynamic(LightTrigger.Toggle, () => LightState.On, () => { }, possibleDestinations: []);
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'Toggle' is registered in state 'Off' with an empty list of possible destinations. " +
+                "List every state its destination function can return, or omit the list when they are not known. " +
+                "(Parameter 'possibleDestinations')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Contains_Null_With_A_Transition_Action()
+        {
+            var configuration = new StateMachine<string, string>("off").Configure("off");
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var permit = () => configuration.PermitDynamic("flip", () => "on", () => { }, possibleDestinations: ["on", null]);
+#pragma warning restore CS8625
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'flip' is registered in state 'off' with null among its possible destinations. " +
+                "List only states: a destination function must not return null. (Parameter 'possibleDestinations')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Is_Empty_With_A_Transition_Action_Receiving_The_Transition()
+        {
+            var configuration = new StateMachine<LightState, LightTrigger>(LightState.Off).Configure(LightState.Off);
+
+            var permit = () => configuration.PermitDynamic(LightTrigger.Toggle, () => LightState.On, _ => { }, possibleDestinations: []);
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'Toggle' is registered in state 'Off' with an empty list of possible destinations. " +
+                "List every state its destination function can return, or omit the list when they are not known. " +
+                "(Parameter 'possibleDestinations')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Contains_Null_With_A_Transition_Action_Receiving_The_Transition()
+        {
+            var configuration = new StateMachine<string, string>("off").Configure("off");
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var permit = () => configuration.PermitDynamic("flip", () => "on", _ => { }, possibleDestinations: ["on", null]);
+#pragma warning restore CS8625
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'flip' is registered in state 'off' with null among its possible destinations. " +
+                "List only states: a destination function must not return null. (Parameter 'possibleDestinations')");
+        }
     }
 
     public class PermitDynamicIf : StateConfigurationFixture
@@ -1066,7 +1150,7 @@ public class StateConfigurationFixture
         {
             var configuration = new StateMachine<LightState, LightTrigger>(LightState.Off).Configure(LightState.Off);
 
-            var permit = () => configuration.PermitDynamicIf(LightTrigger.Toggle, () => LightState.On, () => true, null);
+            var permit = () => configuration.PermitDynamicIf(LightTrigger.Toggle, () => LightState.On, () => true, guardDescription: null);
 
             permit.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("guardDescription");
         }
@@ -1106,6 +1190,92 @@ public class StateConfigurationFixture
             var returned = configuration.PermitDynamicIf(LightTrigger.Toggle, () => LightState.On, () => true, _ => { });
 
             returned.ShouldBeSameAs(configuration);
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Is_Empty()
+        {
+            var configuration = new StateMachine<LightState, LightTrigger>(LightState.Off).Configure(LightState.Off);
+
+            var permit = () => configuration.PermitDynamicIf(LightTrigger.Toggle, () => LightState.On, () => true, possibleDestinations: []);
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'Toggle' is registered in state 'Off' with an empty list of possible destinations. " +
+                "List every state its destination function can return, or omit the list when they are not known. " +
+                "(Parameter 'possibleDestinations')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Contains_Null()
+        {
+            var configuration = new StateMachine<string, string>("off").Configure("off");
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var permit = () => configuration.PermitDynamicIf("flip", () => "on", () => true, possibleDestinations: ["on", null]);
+#pragma warning restore CS8625
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'flip' is registered in state 'off' with null among its possible destinations. " +
+                "List only states: a destination function must not return null. (Parameter 'possibleDestinations')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Is_Empty_With_A_Transition_Action()
+        {
+            var configuration = new StateMachine<LightState, LightTrigger>(LightState.Off).Configure(LightState.Off);
+
+            var permit = () => configuration.PermitDynamicIf(LightTrigger.Toggle, () => LightState.On, () => true, () => { },
+                possibleDestinations: []);
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'Toggle' is registered in state 'Off' with an empty list of possible destinations. " +
+                "List every state its destination function can return, or omit the list when they are not known. " +
+                "(Parameter 'possibleDestinations')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Contains_Null_With_A_Transition_Action()
+        {
+            var configuration = new StateMachine<string, string>("off").Configure("off");
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var permit = () => configuration.PermitDynamicIf("flip", () => "on", () => true, () => { }, possibleDestinations: ["on", null]);
+#pragma warning restore CS8625
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'flip' is registered in state 'off' with null among its possible destinations. " +
+                "List only states: a destination function must not return null. (Parameter 'possibleDestinations')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Is_Empty_With_A_Transition_Action_Receiving_The_Transition()
+        {
+            var configuration = new StateMachine<LightState, LightTrigger>(LightState.Off).Configure(LightState.Off);
+
+            var permit = () => configuration.PermitDynamicIf(LightTrigger.Toggle, () => LightState.On, () => true, _ => { },
+                possibleDestinations: []);
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'Toggle' is registered in state 'Off' with an empty list of possible destinations. " +
+                "List every state its destination function can return, or omit the list when they are not known. " +
+                "(Parameter 'possibleDestinations')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Contains_Null_With_A_Transition_Action_Receiving_The_Transition()
+        {
+            var configuration = new StateMachine<string, string>("off").Configure("off");
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var permit = () => configuration.PermitDynamicIf("flip", () => "on", () => true, _ => { }, possibleDestinations: ["on", null]);
+#pragma warning restore CS8625
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'flip' is registered in state 'off' with null among its possible destinations. " +
+                "List only states: a destination function must not return null. (Parameter 'possibleDestinations')");
         }
     }
 
@@ -1698,6 +1868,96 @@ public class StateConfigurationFixture
 
             returned.ShouldBeSameAs(configuration);
         }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Is_Empty()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            var permit = () => configuration.PermitDynamic(dim, _ => LightState.On, possibleDestinations: []);
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'Dim' is registered in state 'Off' with an empty list of possible destinations. " +
+                "List every state its destination function can return, or omit the list when they are not known. " +
+                "(Parameter 'possibleDestinations')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Contains_Null()
+        {
+            var machine = new StateMachine<string, string>("off");
+            var dim = machine.SetTriggerPayload<int>("dim");
+            var configuration = machine.Configure("off");
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var permit = () => configuration.PermitDynamic(dim, _ => "on", possibleDestinations: ["on", null]);
+#pragma warning restore CS8625
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'dim' is registered in state 'off' with null among its possible destinations. " +
+                "List only states: a destination function must not return null. (Parameter 'possibleDestinations')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Is_Empty_With_A_Transition_Action()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            var permit = () => configuration.PermitDynamic(dim, _ => LightState.On, _ => { }, possibleDestinations: []);
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'Dim' is registered in state 'Off' with an empty list of possible destinations. " +
+                "List every state its destination function can return, or omit the list when they are not known. " +
+                "(Parameter 'possibleDestinations')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Contains_Null_With_A_Transition_Action()
+        {
+            var machine = new StateMachine<string, string>("off");
+            var dim = machine.SetTriggerPayload<int>("dim");
+            var configuration = machine.Configure("off");
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var permit = () => configuration.PermitDynamic(dim, _ => "on", _ => { }, possibleDestinations: ["on", null]);
+#pragma warning restore CS8625
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'dim' is registered in state 'off' with null among its possible destinations. " +
+                "List only states: a destination function must not return null. (Parameter 'possibleDestinations')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Is_Empty_With_A_Transition_Action_Receiving_The_Transition()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            var permit = () => configuration.PermitDynamic(dim, _ => LightState.On, (_, _) => { }, possibleDestinations: []);
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'Dim' is registered in state 'Off' with an empty list of possible destinations. " +
+                "List every state its destination function can return, or omit the list when they are not known. " +
+                "(Parameter 'possibleDestinations')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Contains_Null_With_A_Transition_Action_Receiving_The_Transition()
+        {
+            var machine = new StateMachine<string, string>("off");
+            var dim = machine.SetTriggerPayload<int>("dim");
+            var configuration = machine.Configure("off");
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var permit = () => configuration.PermitDynamic(dim, _ => "on", (_, _) => { }, possibleDestinations: ["on", null]);
+#pragma warning restore CS8625
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'dim' is registered in state 'off' with null among its possible destinations. " +
+                "List only states: a destination function must not return null. (Parameter 'possibleDestinations')");
+        }
     }
 
     public class PermitDynamicIfWithPayload : StateConfigurationFixture
@@ -1790,6 +2050,96 @@ public class StateConfigurationFixture
             var returned = configuration.PermitDynamicIf(dim, _ => LightState.On, _ => true, (_, _) => { });
 
             returned.ShouldBeSameAs(configuration);
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Is_Empty()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            var permit = () => configuration.PermitDynamicIf(dim, _ => LightState.On, _ => true, possibleDestinations: []);
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'Dim' is registered in state 'Off' with an empty list of possible destinations. " +
+                "List every state its destination function can return, or omit the list when they are not known. " +
+                "(Parameter 'possibleDestinations')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Contains_Null()
+        {
+            var machine = new StateMachine<string, string>("off");
+            var dim = machine.SetTriggerPayload<int>("dim");
+            var configuration = machine.Configure("off");
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var permit = () => configuration.PermitDynamicIf(dim, _ => "on", _ => true, possibleDestinations: ["on", null]);
+#pragma warning restore CS8625
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'dim' is registered in state 'off' with null among its possible destinations. " +
+                "List only states: a destination function must not return null. (Parameter 'possibleDestinations')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Is_Empty_With_A_Transition_Action()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            var permit = () => configuration.PermitDynamicIf(dim, _ => LightState.On, _ => true, _ => { }, possibleDestinations: []);
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'Dim' is registered in state 'Off' with an empty list of possible destinations. " +
+                "List every state its destination function can return, or omit the list when they are not known. " +
+                "(Parameter 'possibleDestinations')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Contains_Null_With_A_Transition_Action()
+        {
+            var machine = new StateMachine<string, string>("off");
+            var dim = machine.SetTriggerPayload<int>("dim");
+            var configuration = machine.Configure("off");
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var permit = () => configuration.PermitDynamicIf(dim, _ => "on", _ => true, _ => { }, possibleDestinations: ["on", null]);
+#pragma warning restore CS8625
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'dim' is registered in state 'off' with null among its possible destinations. " +
+                "List only states: a destination function must not return null. (Parameter 'possibleDestinations')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Is_Empty_With_A_Transition_Action_Receiving_The_Transition()
+        {
+            var (configuration, dim) = CreateDimmableLight();
+
+            var permit = () => configuration.PermitDynamicIf(dim, _ => LightState.On, _ => true, (_, _) => { }, possibleDestinations: []);
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'Dim' is registered in state 'Off' with an empty list of possible destinations. " +
+                "List every state its destination function can return, or omit the list when they are not known. " +
+                "(Parameter 'possibleDestinations')");
+        }
+
+        [Fact]
+        public void Should_Throw_When_Possible_Destinations_Contains_Null_With_A_Transition_Action_Receiving_The_Transition()
+        {
+            var machine = new StateMachine<string, string>("off");
+            var dim = machine.SetTriggerPayload<int>("dim");
+            var configuration = machine.Configure("off");
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            var permit = () => configuration.PermitDynamicIf(dim, _ => "on", _ => true, (_, _) => { }, possibleDestinations: ["on", null]);
+#pragma warning restore CS8625
+
+            permit.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'dim' is registered in state 'off' with null among its possible destinations. " +
+                "List only states: a destination function must not return null. (Parameter 'possibleDestinations')");
         }
     }
 

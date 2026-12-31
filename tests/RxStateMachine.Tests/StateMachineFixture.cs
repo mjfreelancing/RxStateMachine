@@ -1269,6 +1269,140 @@ public class StateMachineFixture
             log.ShouldBeEmpty();
         }
 
+        [Fact]
+        public void Should_Move_To_A_Listed_Destination()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitDynamic(LightTrigger.Toggle, () => LightState.Broken, possibleDestinations: [LightState.On, LightState.Broken]);
+
+            var transition = machine.Fire(LightTrigger.Toggle);
+
+            transition.Destination.ShouldBe(LightState.Broken);
+            machine.State.ShouldBe(LightState.Broken);
+        }
+
+        [Fact]
+        public void Should_Reenter_When_The_Current_State_Is_Listed()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitDynamic(LightTrigger.Toggle, () => LightState.Off, possibleDestinations: [LightState.On, LightState.Off]);
+
+            var transition = machine.Fire(LightTrigger.Toggle);
+
+            transition.Kind.ShouldBe(TransitionKind.Reentered);
+        }
+
+        [Fact]
+        public void Should_Accept_A_Destination_Listed_Twice()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitDynamic(LightTrigger.Toggle, () => LightState.On, possibleDestinations: [LightState.On, LightState.On]);
+
+            machine.Fire(LightTrigger.Toggle);
+
+            machine.State.ShouldBe(LightState.On);
+        }
+
+        [Fact]
+        public void Should_Throw_When_The_Function_Returns_An_Unlisted_State()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitDynamic(LightTrigger.Toggle, () => LightState.Broken, possibleDestinations: [LightState.On]);
+
+            var fire = () => machine.Fire(LightTrigger.Toggle);
+
+            fire.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+                "Trigger 'Toggle' cannot leave state 'Off': its destination function returned 'Broken', which is not one of its " +
+                "possible destinations. Add 'Broken' to possibleDestinations, or correct the function.");
+        }
+
+        [Fact]
+        public void Should_Throw_When_The_Function_Returns_The_Current_State_And_It_Is_Not_Listed()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitDynamic(LightTrigger.Toggle, () => LightState.Off, possibleDestinations: [LightState.On]);
+
+            var fire = () => machine.Fire(LightTrigger.Toggle);
+
+            fire.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+                "Trigger 'Toggle' cannot leave state 'Off': its destination function returned 'Off', which is not one of its " +
+                "possible destinations. Add 'Off' to possibleDestinations, or correct the function.");
+        }
+
+        [Fact]
+        public void Should_Leave_The_State_Unchanged_And_Run_No_Action_When_The_Function_Returns_An_Unlisted_State()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .OnExit(() => log.Add("exit"))
+                .PermitDynamic(LightTrigger.Toggle, () => LightState.Broken, () => log.Add("transition action"), [LightState.On]);
+
+            machine.Configure(LightState.Broken).OnEntry(() => log.Add("entry"));
+
+            Should.Throw<InvalidOperationException>(() => machine.Fire(LightTrigger.Toggle));
+
+            machine.State.ShouldBe(LightState.Off);
+            log.ShouldBeEmpty();
+        }
+
+        [Fact]
+        public void Should_Throw_When_A_Function_Given_The_Payload_Returns_An_Unlisted_State()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
+
+            machine.Configure(LightState.Off)
+                .PermitDynamicIf(dim, level => level > 100 ? LightState.Broken : LightState.On, level => level > 0,
+                    "the level must be above zero", [LightState.On]);
+
+            var fire = () => machine.Fire(dim, 101);
+
+            fire.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+                "Trigger 'Dim' cannot leave state 'Off': its destination function returned 'Broken', which is not one of its " +
+                "possible destinations. Add 'Broken' to possibleDestinations, or correct the function.");
+        }
+
+        [Fact]
+        public void Should_Evaluate_As_Permitted_When_The_Function_Would_Return_An_Unlisted_State()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitDynamic(LightTrigger.Toggle, () => LightState.Broken, possibleDestinations: [LightState.On]);
+
+            var evaluation = machine.EvaluateTrigger(LightTrigger.Toggle);
+
+            evaluation.Status.ShouldBe(TriggerStatus.Permitted);
+        }
+
+        [Fact]
+        public void Should_Keep_The_Listed_Destinations_When_The_Collection_Is_Changed_Afterwards()
+        {
+            var destinations = new List<LightState> { LightState.On };
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitDynamic(LightTrigger.Toggle, () => LightState.Broken, possibleDestinations: destinations);
+
+            destinations.Add(LightState.Broken);
+
+            Should.Throw<InvalidOperationException>(() => machine.Fire(LightTrigger.Toggle));
+
+            machine.State.ShouldBe(LightState.Off);
+        }
+
         private static LightState SelectOn(List<string> calls)
         {
             calls.Add("select");

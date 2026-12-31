@@ -334,8 +334,9 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
     /// of the firing is skipped. Nothing that already ran is undone. When a guard, a destination function, an
     /// exit action or the transition action throws, the state is unchanged; when an entry action throws, the
     /// machine stays in the destination. An exception thrown by a subscriber to a stream does the same, because
-    /// subscribers are notified after the commit. A destination function that returns <see langword="null" /> is
-    /// treated as a fault: it throws before any action, and the state is unchanged.
+    /// subscribers are notified after the commit. A destination function that returns <see langword="null" />,
+    /// or a state missing from the possible destinations it was registered with, is treated as a fault: it throws
+    /// before any action, and the state is unchanged.
     /// </para>
     /// <para>
     /// Every firing runs to completion before the next starts. A trigger fired from inside an action or a
@@ -362,9 +363,9 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The current state has no registration for the trigger, a destination function returned
-    /// <see langword="null" />, the call was made from a guard or a destination function, or another thread is
-    /// firing or evaluating a trigger on this machine. The trigger that failed leaves the state unchanged; when it was queued
-    /// from an action, what the triggers before it did stays.
+    /// <see langword="null" /> or a state missing from its possible destinations, the call was made from a guard or a
+    /// destination function, or another thread is firing or evaluating a trigger on this machine. The trigger that
+    /// failed leaves the state unchanged; when it was queued from an action, what the triggers before it did stays.
     /// </exception>
     /// <exception cref="ObjectDisposedException">The machine is disposed.</exception>
     public Transition<TState, TTrigger> Fire(TTrigger trigger)
@@ -400,9 +401,9 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The current state has no registration for the trigger, a destination function returned
-    /// <see langword="null" />, the call was made from a guard or a destination function, or another thread is
-    /// firing or evaluating a trigger on this machine. The trigger that failed leaves the state unchanged; when it was queued
-    /// from an action, what the triggers before it did stays.
+    /// <see langword="null" /> or a state missing from its possible destinations, the call was made from a guard or a
+    /// destination function, or another thread is firing or evaluating a trigger on this machine. The trigger that
+    /// failed leaves the state unchanged; when it was queued from an action, what the triggers before it did stays.
     /// </exception>
     /// <exception cref="ObjectDisposedException">The machine is disposed.</exception>
     public Transition<TState, TTrigger> Fire<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger, TPayload payload)
@@ -1096,6 +1097,13 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
                 $"Trigger '{trigger}' cannot leave state '{source}': its destination function returned null. " +
                 "Return a state from the function, or guard the registration with PermitDynamicIf so the trigger is blocked " +
                 "when there is no destination.");
+        }
+
+        if (registration.PossibleDestinations is { } possibleDestinations && !possibleDestinations.Contains(destination))
+        {
+            throw new InvalidOperationException(
+                $"Trigger '{trigger}' cannot leave state '{source}': its destination function returned '{destination}', " +
+                $"which is not one of its possible destinations. Add '{destination}' to possibleDestinations, or correct the function.");
         }
 
         var kind = EqualityComparer<TState>.Default.Equals(destination, source) ? TransitionKind.Reentered : TransitionKind.Transitioned;

@@ -33,18 +33,26 @@ internal sealed class TriggerRegistration<TState, TTrigger>
     public Action<Transition<TState, TTrigger>>? TransitionAction { get; }
 
     /// <summary>
+    /// Gets the states <see cref="SelectDestination" /> is limited to, each listed once, or <see langword="null" />
+    /// when it is not limited.
+    /// </summary>
+    public IReadOnlyList<TState>? PossibleDestinations { get; }
+
+    /// <summary>
     /// Creates a registration.
     /// </summary>
     /// <param name="selectDestination">The function that receives the source and the payload and returns the destination.</param>
     /// <param name="isInternal">Whether the registration handles the trigger without leaving the state.</param>
     /// <param name="guard">The guard the registration must pass, or <see langword="null" /> for none.</param>
     /// <param name="transitionAction">The action, or <see langword="null" /> for none.</param>
+    /// <param name="possibleDestinations">The states the destination is limited to, or <see langword="null" /> for no limit.</param>
     public TriggerRegistration(Func<TState, object?, TState> selectDestination, bool isInternal, TransitionGuard? guard,
-        Action<Transition<TState, TTrigger>>? transitionAction)
+        Action<Transition<TState, TTrigger>>? transitionAction, IReadOnlyList<TState>? possibleDestinations = null)
     {
         SelectDestination = selectDestination;
         IsInternal = isInternal;
         Guard = guard;
         TransitionAction = transitionAction;
+        PossibleDestinations = possibleDestinations;
     }
 }

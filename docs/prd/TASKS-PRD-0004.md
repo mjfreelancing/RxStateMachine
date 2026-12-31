@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0004-introspection.md`
 - Status: In Progress
 - Started: 2026-12-31
-- Progress: 22/64
+- Progress: 26/64
 
 ## Settled for delivery
 
@@ -161,13 +161,13 @@ live in the root `RxStateMachine` namespace, one per file. Test classes named be
 - Requirements: H2, H3; K14, K15.
 - Touches: `StateConfiguration.cs`, `TriggerRegistration.cs`, `StateMachine.cs`; both fixtures.
 - Validation: `dotnet test RxStateMachine.slnx`
-- Progress: 0/4 complete
+- Progress: 4/4 complete
 - Notes: all 12 `PermitDynamic` and `PermitDynamicIf` methods gain the argument.
 
-- [ ] 5.1 **Tests (red)** — `StateConfigurationFixture`, for each method: an empty list, and one containing `null`, throw. `DynamicDestinations`: a listed state is accepted; an unlisted one, the current state included, throws before any action with the state unchanged and the whole message asserted; a query still says permitted; changing the caller's collection afterwards has no effect. **Already green:** no list behaves as before
-- [ ] 5.2 **Green** — the argument, its checks and the enforcement
-- [ ] 5.3 Public API file, XML documentation and `CHANGELOG.md` updated
-- [ ] 5.4 Run the targeted tests and format the changed files
+- [x] 5.1 **Tests (red)** — `StateConfigurationFixture`, for each method: an empty list, and one containing `null`, throw. `DynamicDestinations`: a listed state is accepted; an unlisted one, the current state included, throws before any action with the state unchanged and the whole message asserted; a query still says permitted; changing the caller's collection afterwards has no effect. **Already green:** no list behaves as before
+- [x] 5.2 **Green** — the argument, its checks and the enforcement
+- [x] 5.3 Public API file, XML documentation and `CHANGELOG.md` updated
+- [x] 5.4 Run the targeted tests and format the changed files
 
 ## Stage 6 — The definition: states, triggers and transitions
 
