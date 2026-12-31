@@ -55,4 +55,5 @@ The build fails on an undocumented public or protected member. Beyond that:
 - `<summary>`: one or two sentences saying what, not how; do not restate the member name. Write a `<param>` for every parameter. Write `<returns>` only when the return type does not already say what the value means.
 - Use `<see cref="..." />` rather than plain type names, `<see langword="..." />` for keywords, and `<c>...</c>` for literals or snippets.
 - For a member that exposes an observable, say whether the stream is hot or cold, whether it replays, and when it completes. For a member that deliberately throws, document the exceptions with `<exception cref="..."/>`.
+- Keep it short: what the member does, what it throws and any constraint on calling it. A longer explanation, a table of cases or a worked example goes in a Markdown page under `docs/explanation/`.
 - Internal notes are regular code comments that explain why, not what.
