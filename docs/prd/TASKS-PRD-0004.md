@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0004-introspection.md`
 - Status: In Progress
 - Started: 2026-12-31
-- Progress: 39/64
+- Progress: 44/64
 
 ## Settled for delivery
 
@@ -233,16 +233,16 @@ live in the root `RxStateMachine` namespace, one per file. Test classes named be
 - Touches: `samples/WizardButtons/`, `samples/BlockedTriggers/`, `samples/MachineReport/` (new); `samples/README.md`,
   `RxStateMachine.slnx`.
 - Validation: `pwsh ./build.ps1`, which builds and runs every sample.
-- Progress: 0/5 complete
+- Progress: 5/5 complete
 - Notes: Stages 1–7 already cover every behaviour shown, so no new tests. Each sample has its own readme. The code
   the root and package readmes will excerpt (from WizardButtons) is kept in blocks that can be lifted whole. Links to
   the page Stage 10 creates are added in 10.4.
 
-- [ ] 9.1 **WizardButtons** and its readme — buttons enabled and disabled from `TriggerEvaluations`, those absent from the list included, and "Next" checked against form data with `EvaluateTrigger`
-- [ ] 9.2 **BlockedTriggers** and its readme — triggers refused from an observable source, logged with their reasons while the source carries on
-- [ ] 9.3 **MachineReport** and its readme — a machine's definition printed, with described actions and listed destinations
-- [ ] 9.4 **Index** — all three added to the solution and to `samples/README.md`
-- [ ] 9.5 Run `pwsh ./build.ps1`, check that each sample exits non-zero when its result is wrong, and format the changed files
+- [x] 9.1 **WizardButtons** and its readme — buttons enabled and disabled from `TriggerEvaluations`, those absent from the list included, and "Next" checked against form data with `EvaluateTrigger`
+- [x] 9.2 **BlockedTriggers** and its readme — triggers refused from an observable source, logged with their reasons while the source carries on
+- [x] 9.3 **MachineReport** and its readme — a machine's definition printed, with described actions and listed destinations
+- [x] 9.4 **Index** — all three added to the solution and to `samples/README.md`
+- [x] 9.5 Run `pwsh ./build.ps1`, check that each sample exits non-zero when its result is wrong, and format the changed files
 
 ## Stage 10 — The explanation page
 
