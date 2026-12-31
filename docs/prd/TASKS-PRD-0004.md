@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0004-introspection.md`
 - Status: In Progress
 - Started: 2026-12-31
-- Progress: 11/64
+- Progress: 17/64
 
 ## Settled for delivery
 
@@ -132,14 +132,14 @@ live in the root `RxStateMachine` namespace, one per file. Test classes named be
 - Requirements: D1–D10, C7 for the stream; K6–K10, K17.
 - Touches: `StateMachine.cs`, a new internal stream type; `StateMachineFixture.cs`.
 - Validation: as Stage 1.
-- Progress: 0/6 complete
+- Progress: 6/6 complete
 
-- [ ] 3.1 **Tests (red)** — `TriggerEvaluations`: a fresh list on subscribing; a notification after a move, a reentry and an internal transition, after `TransitionCompleted` and before the next queued trigger; none after a blocked trigger, an unchanged list, or data or configuration that changed without a trigger; the same evaluations in another order do notify; each subscriber compared with its own last list; no guard run without a subscriber, and once per notification with several
-- [ ] 3.2 **Tests (red)** — failures and lifetime: a guard that throws during a notification leaves `Fire`, or is an input failure, with the transition finished and the queue discarded; one that throws while subscribing leaves `Subscribe` and removes the subscription; an entry action that throws means no notification; disposal requested while a trigger is processed means no further list, then completion; subscribing after disposal throws
-- [ ] 3.3 **Tests (red)** — subscribing and firing: from a guard or a destination function, and while another thread fires or queries, throws; a trigger fired from a notification is queued; one fired from the first list runs after it and before `Subscribe` returns, and its failure leaves `Subscribe` and removes the subscription; subscribing joins the stress test
-- [ ] 3.4 **Green** — the stream type, the property, and the evaluation in the firing pipeline
-- [ ] 3.5 Public API file, XML documentation and `CHANGELOG.md` updated
-- [ ] 3.6 Run the targeted tests on both targets, the stress test 20 times, and format the changed files
+- [x] 3.1 **Tests (red)** — `TriggerEvaluations`: a fresh list on subscribing; a notification after a move, a reentry and an internal transition, after `TransitionCompleted` and before the next queued trigger; none after a blocked trigger, an unchanged list, or data or configuration that changed without a trigger; the same evaluations in another order do notify; each subscriber compared with its own last list; no guard run without a subscriber, and once per notification with several
+- [x] 3.2 **Tests (red)** — failures and lifetime: a guard that throws during a notification leaves `Fire`, or is an input failure, with the transition finished and the queue discarded; one that throws while subscribing leaves `Subscribe` and removes the subscription; an entry action that throws means no notification; disposal requested while a trigger is processed means no further list, then completion; subscribing after disposal throws
+- [x] 3.3 **Tests (red)** — subscribing and firing: from a guard or a destination function, and while another thread fires or queries, throws; a trigger fired from a notification is queued; one fired from the first list runs after it and before `Subscribe` returns, and its failure leaves `Subscribe` and removes the subscription; subscribing joins the stress test
+- [x] 3.4 **Green** — the stream type, the property, and the evaluation in the firing pipeline
+- [x] 3.5 Public API file, XML documentation and `CHANGELOG.md` updated
+- [x] 3.6 Run the targeted tests on both targets, the stress test 20 times, and format the changed files
 
 ## Stage 4 — Blocked triggers, and `IsInState`
 

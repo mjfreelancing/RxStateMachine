@@ -67,6 +67,7 @@ RxStateMachine.StateMachine<TState, TTrigger>.StateMachine(TState initialState) 
 RxStateMachine.StateMachine<TState, TTrigger>.States.get -> System.IObservable<TState>!
 RxStateMachine.StateMachine<TState, TTrigger>.TransitionCompleted.get -> System.IObservable<RxStateMachine.Transition<TState, TTrigger>!>!
 RxStateMachine.StateMachine<TState, TTrigger>.Transitioned.get -> System.IObservable<RxStateMachine.Transition<TState, TTrigger>!>!
+RxStateMachine.StateMachine<TState, TTrigger>.TriggerEvaluations.get -> System.IObservable<System.Collections.Generic.IReadOnlyList<RxStateMachine.TriggerEvaluation<TTrigger>!>!>!
 RxStateMachine.StateMachineError<TState, TTrigger>
 RxStateMachine.StateMachineError<TState, TTrigger>.<Clone>$() -> RxStateMachine.StateMachineError<TState, TTrigger>!
 RxStateMachine.StateMachineError<TState, TTrigger>.Equals(RxStateMachine.StateMachineError<TState, TTrigger>? other) -> bool

@@ -52,7 +52,9 @@ internal sealed class TriggerRegistrations<TState, TTrigger>
     /// are not evaluated, and an exception from a guard propagates unchanged. Without a payload, a guard that
     /// requires one is skipped.
     /// </summary>
-    /// <param name="payload">The trigger's payload, given to each guard, or <see langword="null" /> when it has none or none was given.</param>
+    /// <param name="payload">
+    /// The trigger's payload, given to each guard, or <see langword="null" /> when it has none or none was given.
+    /// </param>
     /// <param name="failedGuards">
     /// The descriptions of the guards that did not pass, in evaluation order, when the trigger is blocked;
     /// otherwise empty.

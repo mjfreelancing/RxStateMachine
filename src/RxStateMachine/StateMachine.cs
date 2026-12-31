@@ -31,6 +31,11 @@ namespace RxStateMachine;
 /// firing. Subscribing and unsubscribing are safe from any thread, including while another thread is firing.
 /// </para>
 /// <para>
+/// <see cref="TriggerEvaluations" /> reports what the machine would do with each trigger, after every trigger it
+/// processes. Its values come from running guards, so subscribing to it is not safe while another thread uses the
+/// machine.
+/// </para>
+/// <para>
 /// A subscriber behaves as an action does. A trigger it fires is queued. An exception it throws leaves the call
 /// that fired the trigger unchanged, and skips the rest of the firing: the subscribers after it, the streams not
 /// yet notified and the remaining actions. The machine stays in the destination, and the subscriber stays
@@ -57,6 +62,7 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
     private readonly NotificationStream<Transition<TState, TTrigger>> _transitioned = new();
     private readonly NotificationStream<Transition<TState, TTrigger>> _transitionCompleted = new();
     private readonly ErrorStream<StateMachineError<TState, TTrigger>> _errors = new();
+    private readonly TriggerEvaluationStream<TTrigger> _triggerEvaluations;
     private readonly TriggerInputList _inputs = new();
     private bool _isConfigurationClosed;
 
@@ -135,6 +141,35 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
     public IObservable<Transition<TState, TTrigger>> TransitionCompleted => _transitionCompleted;
 
     /// <summary>
+    /// Gets the stream of what the machine would do with each trigger: the list <see cref="EvaluateTriggers" /> returns
+    /// now, then each list that differs from the last one the subscriber received.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The stream is hot. A new subscriber receives a freshly evaluated list while it subscribes. After that the guards
+    /// run once for each trigger that moved the machine, re-entered a state or ran an internal transition, after
+    /// <see cref="TransitionCompleted" /> and on the thread that is firing. No guard runs while nobody is subscribed. The
+    /// stream never calls <see cref="IObserver{T}.OnError" />, and completes when the machine is disposed; subscribing
+    /// after that throws <see cref="ObjectDisposedException" />.
+    /// </para>
+    /// <para>
+    /// The list can be out of date: a change to the data a guard reads is not noticed until a trigger is processed, nor is
+    /// a configuration change, and a firing that fails is not notified. <see cref="EvaluateTriggers" /> is always current.
+    /// </para>
+    /// <para>
+    /// An exception thrown by a guard for a notification leaves the firing, as a subscriber's does; the transition has
+    /// already finished. When a guard or the observer throws for the first list, the exception leaves the call that
+    /// subscribed, and the observer is not subscribed. The same happens when a trigger the observer fires from its first
+    /// list fails: that trigger runs after the list is received and before the call returns.
+    /// </para>
+    /// <para>
+    /// Subscribing throws <see cref="InvalidOperationException" /> where <see cref="EvaluateTriggers" /> does: from a guard or
+    /// a destination function, and while another thread is firing or evaluating a trigger.
+    /// </para>
+    /// </remarks>
+    public IObservable<IReadOnlyList<TriggerEvaluation<TTrigger>>> TriggerEvaluations => _triggerEvaluations;
+
+    /// <summary>
     /// Gets the stream of failures of triggers that came from a connected source, and so have no caller to throw to.
     /// </summary>
     /// <remarks>
@@ -173,6 +208,7 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
 
         State = initialState;
         _states = new StateStream<TState>(initialState);
+        _triggerEvaluations = new TriggerEvaluationStream<TTrigger>(SubscribeToTriggerEvaluations);
     }
 
     /// <summary>
@@ -469,12 +505,7 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
 
         try
         {
-            if (!_configurations.TryGetValue(State, out var configuration))
-            {
-                return [];
-            }
-
-            return [.. configuration.RegisteredTriggers.Select(trigger => Evaluate(trigger, null))];
+            return EvaluateAll();
         }
         finally
         {
@@ -807,6 +838,7 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
         _transitioned.Complete();
         _transitionCompleted.Complete();
         _errors.Complete();
+        _triggerEvaluations.Complete();
     }
 
     private void ThrowIfDisposed()
@@ -877,6 +909,77 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
         _queuedTriggers.Enqueue((trigger, payload, isInput));
     }
 
+    private Subscription<IReadOnlyList<TriggerEvaluation<TTrigger>>> SubscribeToTriggerEvaluations(
+        IObserver<IReadOnlyList<TriggerEvaluation<TTrigger>>> observer)
+    {
+        ThrowIfDisposed();
+
+        var isOutermost = TryStartQuery();
+
+        try
+        {
+            var evaluations = EvaluateAll();
+            var subscription = _triggerEvaluations.Add(observer);
+
+            try
+            {
+                subscription.Notify(evaluations);
+
+                // Inside a firing, a trigger the observer fired waits for that firing's own queue.
+                if (isOutermost)
+                {
+                    RunTriggersQueuedByAnObserver();
+                }
+            }
+            catch
+            {
+                // The caller receives the exception instead of the subscription, so nobody else could end it.
+                subscription.Dispose();
+
+                throw;
+            }
+
+            return subscription;
+        }
+        finally
+        {
+            if (isOutermost)
+            {
+                ReleaseMachine();
+            }
+        }
+    }
+
+    // Queued rather than run at once, so that the observer finishes with its first list before it receives the next.
+    private void RunTriggersQueuedByAnObserver()
+    {
+        if (_queuedTriggers.Count > 0)
+        {
+            _isConfigurationClosed = true;
+            RunQueuedTriggers(isInputOutermost: false);
+        }
+    }
+
+    // Runs guards, so it costs nothing unless somebody is subscribed.
+    private void NotifyTriggerEvaluations()
+    {
+        if (_triggerEvaluations.HasSubscribers && !_isDisposeRequested)
+        {
+            _triggerEvaluations.Notify(EvaluateAll());
+        }
+    }
+
+    // The caller holds the machine.
+    private IReadOnlyList<TriggerEvaluation<TTrigger>> EvaluateAll()
+    {
+        if (!_configurations.TryGetValue(State, out var configuration))
+        {
+            return [];
+        }
+
+        return [.. configuration.RegisteredTriggers.Select(trigger => Evaluate(trigger, null))];
+    }
+
     private TriggerEvaluation<TTrigger> RunQuery(TTrigger trigger, object? payload)
     {
         var isOutermost = TryStartQuery();
@@ -940,6 +1043,7 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
                 failedGuards);
 
             registration.TransitionAction?.Invoke(internalTransition);
+            NotifyTriggerEvaluations();
 
             return internalTransition;
         }
@@ -976,6 +1080,7 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
         }
 
         _transitionCompleted.Notify(transition);
+        NotifyTriggerEvaluations();
 
         return transition;
     }
