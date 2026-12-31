@@ -8,13 +8,15 @@ its own, [How failures surface](error-handling.md), and what may surprise you is
 
 You do not need any of this to use a machine: `Fire` works the same whether or not anybody is watching.
 
-## The four streams
+## The streams
 
 | Stream                | What it carries                                              | On subscribing              |
 | --------------------- | ------------------------------------------------------------ | --------------------------- |
 | `States`              | The machine's state, each time it changes                    | The current state, at once  |
 | `Transitioned`        | Each transition or reentry, when the state is reached        | Nothing until the next one  |
 | `TransitionCompleted` | The same, once the entry actions have finished               | Nothing until the next one  |
+| `Blocked`             | Each trigger that was refused, with the guards that failed   | Nothing until the next one  |
+| `TriggerEvaluations`  | What each trigger would do now, each time that changes       | The current list, at once   |
 | `Errors`              | Each failure of a trigger that came from an observable       | Nothing until the next one  |
 
 ```csharp
@@ -24,19 +26,24 @@ using var log = order.Transitioned.Subscribe(transition =>
     Console.WriteLine($"{transition.Source} -> {transition.Destination}"));
 ```
 
-The streams are hot: they report what the machine does, whether or not anybody is subscribed. Only `States`
-replays, because a display needs to know where the machine is now; a transition or a failure from the past
-would look like a new one.
+The streams are hot: they report what the machine does, whether or not anybody is subscribed. `States` and
+`TriggerEvaluations` start with a value, because a display needs to know where the machine is now and what is allowed;
+a transition, a refusal or a failure from the past would look like a new one.
+
+`TriggerEvaluations` differs from the others, because the machine has to run guards to know what to report. No guard
+runs for it while nobody is subscribed. [Watching what is allowed](introspection.md#watching-what-is-allowed)
+explains it in full, and [When a trigger is refused](introspection.md#when-a-trigger-is-refused) does the same for
+`Blocked`.
 
 Not every result of `Fire` is reported:
 
-| Kind           | `States` | `Transitioned` and `TransitionCompleted` |
-| -------------- | -------- | ---------------------------------------- |
-| `Transitioned` | yes      | yes                                      |
-| `Reentered`    | no, because the state did not change | yes          |
-| `Internal`     | no       | no                                       |
-| `Blocked`      | no       | no                                       |
-| `Queued`       | no       | no; the trigger is reported when it runs |
+| Kind           | `States` | `Transitioned` and `TransitionCompleted` | `Blocked` | `TriggerEvaluations` |
+| -------------- | -------- | ---------------------------------------- | --------- | -------------------- |
+| `Transitioned` | yes      | yes                                      | no        | if the list changed  |
+| `Reentered`    | no, because the state did not change | yes          | no        | if the list changed  |
+| `Internal`     | no       | no                                       | no        | if the list changed  |
+| `Blocked`      | no       | no                                       | yes       | no                   |
+| `Queued`       | no       | no; the trigger is reported when it runs | no        | no                   |
 
 `Transitioned` therefore carries reentries as well as moves. Use `IsReentry` to tell them apart:
 
@@ -68,10 +75,13 @@ sequenceDiagram
     Machine->>Subscribers: States, if the state changed
     Machine->>Actions: the destination's OnEntry actions, then its OnEntryFrom actions for this trigger
     Machine->>Subscribers: TransitionCompleted
+    Machine->>Subscribers: TriggerEvaluations, if the list changed
     Machine-->>Caller: Transition
 ```
 
 - `State` is already the destination when a subscriber is called.
+- A blocked trigger takes none of these steps. Subscribers to `Blocked` are notified once its guards have failed, and
+  the state is unchanged.
 - `OnEntry` actions run every time the state is entered; `OnEntryFrom` actions only when the trigger they name
   entered it. `TransitionCompleted` comes after both.
 - Subscribers to one stream are called in the order they subscribed.
@@ -109,8 +119,11 @@ A subscriber behaves as an action does.
 - **Throw.** The exception leaves `Fire`, and the rest of the firing is skipped
   ([Subscribers that throw](error-handling.md#subscribers-that-throw)).
 - **Subscribe or unsubscribe**, for itself or another. Both are also safe from any other thread, at any time,
-  even while a trigger is being fired. A new subscriber to `States` receives the current state and then every
-  later change, with none missed or repeated.
+  even while a trigger is being fired, with one exception: subscribing to `TriggerEvaluations` runs guards, so it throws
+  while another thread is using the machine ([Where you can ask from](introspection.md#where-you-can-ask-from)). A new
+  subscriber to `States` receives the current state and then every later change, with none missed or repeated.
+- **Ask what is allowed**, with `EvaluateTriggers` or `EvaluateTrigger`. The answer is for the state the machine is in at
+  that moment.
 - **Dispose the machine.** Disposal waits for the current trigger to finish ([Disposal](#disposal)).
 
 ## Triggers from observables
@@ -130,7 +143,8 @@ using var input = order.FireFrom(pay, payments);
 - Each value is processed before the source continues, on the thread that emits it, and in order. None is
   dropped, however fast the source is.
 - One that arrives from inside an action or a subscriber is queued.
-- The result is not reported anywhere. A move shows up on the streams, but a blocked trigger leaves no trace.
+- There is no caller to return the result to, so the streams show what happened: a move on `Transitioned`, and a refusal
+  on `Blocked`. An internal transition is not reported.
 - Disposing the result disconnects that source only. A trigger that is being processed finishes first, together
   with what it queued.
 - When the source completes, the input ends silently.
@@ -146,8 +160,11 @@ sequenceDiagram
     participant Machine
     participant Errors as Subscribers to Errors
     Source->>Machine: a trigger
-    alt it succeeds, or is blocked
-        Machine-->>Source: nothing is reported, and the source continues
+    alt it succeeds
+        Machine-->>Source: the source continues
+    else it is blocked
+        Note over Machine: subscribers to Blocked are notified
+        Machine-->>Source: the source continues
     else it fails, and Errors has a subscriber
         Machine->>Errors: the trigger, payload, state and exception
         Machine-->>Source: the source continues
@@ -157,13 +174,15 @@ sequenceDiagram
 ```
 
 [Triggers from observables](error-handling.md#triggers-from-observables) covers these paths, and a source that
-fails itself. The [DeviceConnection sample](../../samples/DeviceConnection/README.md) is a small example.
+fails itself. The [DeviceConnection sample](../../samples/DeviceConnection/README.md) is a small example, and the
+[BlockedTriggers sample](../../samples/BlockedTriggers/README.md) logs the triggers a source had refused.
 
 ### Sources that emit on several threads
 
 A machine handles one trigger at a time and does not wait its turn: a trigger that arrives while another thread
-is firing fails. Sources that emit on different threads, or a source and code that calls `Fire`, have to take
-turns. There are three ways to arrange that.
+is firing fails. So does one that arrives while another thread is
+[asking what a trigger would do](introspection.md#from-another-thread). Sources that emit on different threads, or a source
+and code that calls `Fire`, have to take turns. There are three ways to arrange that.
 
 **Share one lock.** `Synchronize` holds the lock while a value is processed. Every source needs the same lock, and
 so does any call to `Fire` on another thread:
@@ -207,7 +226,7 @@ lock.
 
 ## Disposal
 
-Disposing a machine completes all four streams and disconnects every source. A machine that nobody watches, and
+Disposing a machine completes every stream and disconnects every source. A machine that nobody watches, and
 that no source feeds, holds nothing that needs disposing.
 
 ```csharp
@@ -218,7 +237,7 @@ order.Dispose();
 - Operators that wait for the end do their work then: `Buffer` passes on its last, partly full batch, and
   `ToList` its list.
 - Disposing never throws, and disposing again does nothing.
-- Afterwards, firing, connecting a source, configuring, reading `State` and subscribing all throw
+- Afterwards, firing, connecting a source, configuring, reading `State`, asking about triggers and subscribing all throw
   `ObjectDisposedException`.
 
 You can dispose a machine from an action, from a subscriber or from another thread. When a trigger is being fired,
@@ -246,7 +265,7 @@ The [AuditLog sample](../../samples/AuditLog/README.md) disposes its machine thi
 
 ## Compared with Rx's subjects
 
-If you know Rx, `States` will remind you of a `BehaviorSubject` and the other streams of a `Subject`. They behave
+If you know Rx, `States` will remind you of a `BehaviorSubject`, and the streams that start with nothing of a `Subject`. They behave
 alike in most ways: subscribers are called synchronously on the thread that produces the value, an exception from a
 subscriber reaches that thread, and `BehaviorSubject` and `States` both start with the current value. What differs:
 
@@ -266,3 +285,5 @@ The reasons are in the [FAQ](faq.md#coming-from-rxnet).
   delivered synchronously, at fixed points.
 - [ADR-0008](../adr/ADR-0008-observable-trigger-input-is-a-subscription-made-by-the-machine.md): how triggers
   arrive from observables, and where their failures go.
+- [ADR-0009](../adr/ADR-0009-asking-about-a-trigger-runs-its-guards-under-the-rules-of-a-firing.md): why subscribing to
+  `TriggerEvaluations` follows the rules of a firing.

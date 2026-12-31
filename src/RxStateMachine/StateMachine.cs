@@ -26,20 +26,21 @@ namespace RxStateMachine;
 /// </para>
 /// <para>
 /// The machine can be observed through <see cref="States" />, <see cref="Transitioned" />,
-/// <see cref="TransitionCompleted" />, <see cref="Blocked" /> and <see cref="Errors" />. Subscribers are notified synchronously, on the
-/// thread that is firing and before the call that fired the trigger returns, so a slow subscriber delays the
-/// firing. Subscribing and unsubscribing are safe from any thread, including while another thread is firing.
+/// <see cref="TransitionCompleted" />, <see cref="Blocked" /> and <see cref="Errors" />. Subscribers are notified
+/// synchronously, on the thread that is firing and before the call that fired the trigger returns, so a slow subscriber
+/// delays the firing. Subscribing to these streams, and unsubscribing from any stream, are safe from any thread, including
+/// while another thread is firing.
 /// </para>
 /// <para>
-/// <see cref="TriggerEvaluations" /> reports what the machine would do with each trigger, after every trigger it
-/// processes. Its values come from running guards, so subscribing to it is not safe while another thread uses the
+/// <see cref="TriggerEvaluations" /> reports what the machine would do with each trigger, whenever a trigger it ran
+/// changes that. Its values come from running guards, so subscribing to it is not safe while another thread uses the
 /// machine.
 /// </para>
 /// <para>
 /// A subscriber behaves as an action does. A trigger it fires is queued. An exception it throws leaves the call
 /// that fired the trigger unchanged, and skips the rest of the firing: the subscribers after it, the streams not
-/// yet notified and the remaining actions. The machine stays in the destination, and the subscriber stays
-/// subscribed.
+/// yet notified and the remaining actions. The machine stays in the state it is in at that moment, which after a
+/// transition is the destination, and the subscriber stays subscribed.
 /// </para>
 /// <para>
 /// Disposing the machine ends its inputs and completes its streams, which complete at no other time. A machine that
@@ -130,7 +131,7 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
     /// The stream carries results of kind <see cref="TransitionKind.Transitioned" /> and
     /// <see cref="TransitionKind.Reentered" />; the kind <see cref="TransitionKind.Transitioned" /> alone excludes
     /// reentries, which <see cref="Transition{TState, TTrigger}.IsReentry" /> identifies. A blocked, internal or
-    /// queued result is returned to the caller that fired the trigger, and never appears here.
+    /// queued result never appears here; a blocked one is notified on <see cref="Blocked" />.
     /// </para>
     /// </remarks>
     public IObservable<Transition<TState, TTrigger>> Transitioned => _transitioned;
@@ -343,7 +344,8 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
     /// of the firing is skipped. Nothing that already ran is undone. When a guard, a destination function, an
     /// exit action or the transition action throws, the state is unchanged; when an entry action throws, the
     /// machine stays in the destination. An exception thrown by a subscriber to a stream does the same, because
-    /// subscribers are notified after the commit. A destination function that returns <see langword="null" />,
+    /// subscribers are notified after the commit; one thrown by a subscriber to <see cref="Blocked" /> leaves the state
+    /// unchanged. A destination function that returns <see langword="null" />,
     /// or a state missing from the possible destinations it was registered with, is treated as a fault: it throws
     /// before any action, and the state is unchanged.
     /// </para>
@@ -650,8 +652,8 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
     /// handler catches its own failures. An exception thrown by a source while it is unsubscribed is ignored too.
     /// </para>
     /// <para>
-    /// Afterwards firing a trigger, connecting a source, configuring the machine, reading <see cref="State" /> and
-    /// subscribing to a stream throw <see cref="ObjectDisposedException" />.
+    /// Afterwards firing or evaluating a trigger, connecting a source, configuring the machine, reading its definition or
+    /// <see cref="State" />, and subscribing to a stream throw <see cref="ObjectDisposedException" />.
     /// </para>
     /// </remarks>
     public void Dispose()

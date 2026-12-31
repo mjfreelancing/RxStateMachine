@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0004-introspection.md`
 - Status: In Progress
 - Started: 2026-12-31
-- Progress: 49/64
+- Progress: 54/65
 
 ## Settled for delivery
 
@@ -266,14 +266,14 @@ live in the root `RxStateMachine` namespace, one per file. Test classes named be
   `samples/StreamComparison/`, `README.md`, `src/RxStateMachine/README.md`, XML documentation in
   `src/RxStateMachine/`, `CHANGELOG.md`.
 - Validation: `pwsh ./build.ps1` (`docs-check` included).
-- Progress: 0/5 complete
+- Progress: 5/5 complete
 - Notes: `transitions.md` is not named in J4, but what it says about subscribing from any thread needs the same check.
 
-- [ ] 11.1 **FAQ** — entries for `CanFire`, `GetPermittedTriggers` and `GetInfo` in Stateless and `CanExecute` in ReactiveUI, each checked against that library's documentation or source, and any that cannot be confirmed reported
-- [ ] 11.2 **Corrections** — what the pages, the StreamComparison sample and its readme say about blocked triggers from a source, describing the configured states, the number of streams and which replay, and subscribing from any thread; links to renamed headings
-- [ ] 11.3 **Readmes** — one excerpt from WizardButtons in each, and neither describes this feature as still to come
-- [ ] 11.4 **XML documentation and changelog review** — every new member against J6 and kept short; existing comments this feature made wrong; the `[Unreleased]` entries read as a whole
-- [ ] 11.5 Run `pwsh ./build.ps1` and format the changed files
+- [x] 11.1 **FAQ** — entries for `CanFire`, `GetPermittedTriggers` and `GetInfo` in Stateless and `CanExecute` in ReactiveUI, each checked against that library's documentation or source, and any that cannot be confirmed reported
+- [x] 11.2 **Corrections** — what the pages, the StreamComparison sample and its readme say about blocked triggers from a source, describing the configured states, the number of streams and which replay, and subscribing from any thread; links to renamed headings
+- [x] 11.3 **Readmes** — one excerpt from WizardButtons in each, and neither describes this feature as still to come
+- [x] 11.4 **XML documentation and changelog review** — every new member against J6 and kept short; existing comments this feature made wrong; the `[Unreleased]` entries read as a whole
+- [x] 11.5 Run `pwsh ./build.ps1` and format the changed files
 
 ## Completion
 
@@ -286,7 +286,8 @@ live in the root `RxStateMachine` namespace, one per file. Test classes named be
 - [ ] C.7 Manual test plan (A1–A3, B1, B2), run by the human
 - [ ] C.8 PRD bookkeeping: requirement table, verification evidence, `Complete`, index row
 - [ ] C.9 Flip ADR-0009 and ADR-0010 to `accepted`, add AM-1 to PRD-0003 and the dated clarification to ADR-0008, run `docs-check -Update`
-- [ ] C.10 Offer any remaining README update, then delete this file
+- [ ] C.10 Review the other documentation, the pages and PRDs of earlier features included, against the quality of `docs/explanation/introspection.md` (examples with their real output, tables of cases, diagrams), and propose where each could be improved
+- [ ] C.11 Offer any remaining README update, then delete this file
 
 ## Deferred / follow-up
 

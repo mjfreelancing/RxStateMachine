@@ -9,8 +9,9 @@ can be fired directly or wired from any other observable.
 ## Status
 
 **In development.** This version provides core transitions (states, triggers, guards, entry, exit and
-transition actions, and typed payloads), streams of the state, transitions and errors, and triggers from
-observables. Follow the [repository](https://github.com/mjfreelancing/RxStateMachine) for progress.
+transition actions, and typed payloads), streams of the state, transitions and errors, triggers from
+observables, and introspection: what each trigger would do, why one was refused, and what the machine is
+configured to do. Follow the [repository](https://github.com/mjfreelancing/RxStateMachine) for progress.
 
 ## Install
 
@@ -170,6 +171,51 @@ The device is Offline.
 Dropped could not be processed while Offline.
 The device is Online.
 ```
+
+### Asking what is allowed
+
+A machine can say what it would do with a trigger before you fire it, so a user interface does not have to repeat its rules.
+This excerpt is from the [WizardButtons sample](https://github.com/mjfreelancing/RxStateMachine/blob/main/samples/WizardButtons/Program.cs), in which
+the Back, Next and Submit buttons of a wizard follow the machine:
+
+```csharp
+// Next carries the form, so whether it is allowed depends on what the user has typed.
+var next = wizard.SetTriggerPayload<DetailsForm>(WizardTrigger.Next);
+
+wizard.Configure(WizardStep.Details)
+    .PermitIf(next, WizardStep.Review, details => details.Name.Length > 0, guardDescription: "a name must be given");
+```
+
+A question about one trigger says whether it would be accepted, and if not, why. Here the form is still empty:
+
+```csharp
+var refusal = wizard.EvaluateTrigger(next, form);
+Console.WriteLine($"          Next is disabled because {string.Join(", ", refusal.FailedGuards)}.");
+```
+
+```text
+          Next is disabled because a name must be given.
+```
+
+To keep every button up to date, subscribe to `TriggerEvaluations`. It delivers what the machine would do with each trigger, once
+now and again after each trigger that changes it:
+
+```csharp
+using var watching = wizard.TriggerEvaluations.Subscribe(evaluations =>
+{
+    foreach (var button in buttons.Keys)
+    {
+        // A trigger the step does not handle is not in the list, so its button has to be disabled too.
+        var evaluation = evaluations.FirstOrDefault(item => item.Trigger == button);
+        buttons[button] = evaluation is not null && IsEnabled(evaluation);
+    }
+
+    Draw();
+});
+```
+
+A machine also reports the triggers it refused, on `Blocked`, and describes its whole configuration, with `GetDefinition()`.
+[How to ask a machine about itself](https://github.com/mjfreelancing/RxStateMachine/blob/main/docs/explanation/introspection.md) covers all of it, with tables of cases.
 
 [How transitions work](https://github.com/mjfreelancing/RxStateMachine/blob/main/docs/explanation/transitions.md) explains what runs when a
 trigger is fired, in what order, and where the machine is left when your code throws.

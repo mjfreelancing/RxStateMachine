@@ -75,7 +75,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   then `States` when the state becomes the destination, and `TransitionCompleted` after the last entry action.
 - A subscriber to a stream behaves as an action does: a trigger it fires is queued, and an exception it throws
   leaves `Fire` unchanged and skips the rest of the firing. A new subscriber to `States` that throws on the
-  current state is not subscribed. Subscribing and unsubscribing are safe from any thread.
+  current state is not subscribed. Subscribing to these streams and unsubscribing are safe from any thread.
 - `StateMachine<TState, TTrigger>.FireFrom`, which connects an observable of triggers, or of payloads for one
   trigger, and fires each element as `Fire` would. It returns an `IDisposable` that stops that input only. A
   source's error is thrown on the thread that raised it and ends the input; its completion ends the input
@@ -110,7 +110,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   content are equal. It runs no guard, action or function, and leaves configuration open.
 - An optional `actionDescription` argument on every configuration method that takes an action, which says how the definition
   describes it. Without one, the action is described by its source text, as a guard is. A blank description throws.
-- The package readme has a getting-started example and an example of watching a machine and driving it from an
-  observable. It links to pages that explain transitions, the observable surface and failures, and to an FAQ.
+- The package readme has a getting-started example, an example of watching a machine and driving it from an
+  observable, and an example of asking what is allowed. It links to pages that explain transitions, the observable
+  surface, failures and asking a machine about itself, and to an FAQ.
 
 [Unreleased]: https://github.com/mjfreelancing/RxStateMachine/commits/main/

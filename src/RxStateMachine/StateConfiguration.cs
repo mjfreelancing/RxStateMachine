@@ -262,7 +262,7 @@ public sealed class StateConfiguration<TState, TTrigger>
     /// <param name="destinationState">The state the machine moves to.</param>
     /// <param name="guard">The condition that must return <see langword="true" /> for this registration to apply.</param>
     /// <param name="guardDescription">
-    /// How a blocked result describes the guard when it does not pass. When omitted, the guard's own source
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
     /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
     /// did not pass: "the order must have at least one item".
     /// </param>
@@ -299,7 +299,7 @@ public sealed class StateConfiguration<TState, TTrigger>
     /// <param name="guard">The condition that must return <see langword="true" /> for this registration to apply.</param>
     /// <param name="transitionAction">The action to run on the way.</param>
     /// <param name="guardDescription">
-    /// How a blocked result describes the guard when it does not pass. When omitted, the guard's own source
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
     /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
     /// did not pass: "the order must have at least one item".
     /// </param>
@@ -346,7 +346,7 @@ public sealed class StateConfiguration<TState, TTrigger>
     /// <param name="guard">The condition that must return <see langword="true" /> for this registration to apply.</param>
     /// <param name="transitionAction">The action to run on the way.</param>
     /// <param name="guardDescription">
-    /// How a blocked result describes the guard when it does not pass. When omitted, the guard's own source
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
     /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
     /// did not pass: "the order must have at least one item".
     /// </param>
@@ -398,7 +398,7 @@ public sealed class StateConfiguration<TState, TTrigger>
     /// The condition, given the payload, that must return <see langword="true" /> for this registration to apply.
     /// </param>
     /// <param name="guardDescription">
-    /// How a blocked result describes the guard when it does not pass. When omitted, the guard's own source
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
     /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
     /// did not pass: "the order must have at least one item".
     /// </param>
@@ -443,7 +443,7 @@ public sealed class StateConfiguration<TState, TTrigger>
     /// </param>
     /// <param name="transitionAction">The action to run on the way.</param>
     /// <param name="guardDescription">
-    /// How a blocked result describes the guard when it does not pass. When omitted, the guard's own source
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
     /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
     /// did not pass: "the order must have at least one item".
     /// </param>
@@ -500,7 +500,7 @@ public sealed class StateConfiguration<TState, TTrigger>
     /// </param>
     /// <param name="transitionAction">The action to run on the way.</param>
     /// <param name="guardDescription">
-    /// How a blocked result describes the guard when it does not pass. When omitted, the guard's own source
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
     /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
     /// did not pass: "the order must have at least one item".
     /// </param>
@@ -760,7 +760,7 @@ public sealed class StateConfiguration<TState, TTrigger>
     /// <param name="trigger">The trigger to permit.</param>
     /// <param name="guard">The condition that must return <see langword="true" /> for this registration to apply.</param>
     /// <param name="guardDescription">
-    /// How a blocked result describes the guard when it does not pass. When omitted, the guard's own source
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
     /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
     /// did not pass: "the order must have at least one item".
     /// </param>
@@ -799,7 +799,7 @@ public sealed class StateConfiguration<TState, TTrigger>
     /// The condition, given the payload, that must return <see langword="true" /> for this registration to apply.
     /// </param>
     /// <param name="guardDescription">
-    /// How a blocked result describes the guard when it does not pass. When omitted, the guard's own source
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
     /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
     /// did not pass: "the order must have at least one item".
     /// </param>
@@ -993,7 +993,7 @@ public sealed class StateConfiguration<TState, TTrigger>
     /// <param name="trigger">The trigger to accept.</param>
     /// <param name="guard">The condition that must return <see langword="true" /> for this registration to apply.</param>
     /// <param name="guardDescription">
-    /// How a blocked result describes the guard when it does not pass. When omitted, the guard's own source
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
     /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
     /// did not pass: "the order must have at least one item".
     /// </param>
@@ -1026,7 +1026,7 @@ public sealed class StateConfiguration<TState, TTrigger>
     /// <param name="guard">The condition that must return <see langword="true" /> for this registration to apply.</param>
     /// <param name="internalAction">The action to run.</param>
     /// <param name="guardDescription">
-    /// How a blocked result describes the guard when it does not pass. When omitted, the guard's own source
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
     /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
     /// did not pass: "the order must have at least one item".
     /// </param>
@@ -1069,7 +1069,7 @@ public sealed class StateConfiguration<TState, TTrigger>
     /// <param name="guard">The condition that must return <see langword="true" /> for this registration to apply.</param>
     /// <param name="internalAction">The action to run.</param>
     /// <param name="guardDescription">
-    /// How a blocked result describes the guard when it does not pass. When omitted, the guard's own source
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
     /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
     /// did not pass: "the order must have at least one item".
     /// </param>
@@ -1117,7 +1117,7 @@ public sealed class StateConfiguration<TState, TTrigger>
     /// The condition, given the payload, that must return <see langword="true" /> for this registration to apply.
     /// </param>
     /// <param name="guardDescription">
-    /// How a blocked result describes the guard when it does not pass. When omitted, the guard's own source
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
     /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
     /// did not pass: "the order must have at least one item".
     /// </param>
@@ -1158,7 +1158,7 @@ public sealed class StateConfiguration<TState, TTrigger>
     /// </param>
     /// <param name="internalAction">The action to run.</param>
     /// <param name="guardDescription">
-    /// How a blocked result describes the guard when it does not pass. When omitted, the guard's own source
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
     /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
     /// did not pass: "the order must have at least one item".
     /// </param>
@@ -1211,7 +1211,7 @@ public sealed class StateConfiguration<TState, TTrigger>
     /// </param>
     /// <param name="internalAction">The action to run.</param>
     /// <param name="guardDescription">
-    /// How a blocked result describes the guard when it does not pass. When omitted, the guard's own source
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
     /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
     /// did not pass: "the order must have at least one item".
     /// </param>
@@ -1543,7 +1543,7 @@ public sealed class StateConfiguration<TState, TTrigger>
     /// </param>
     /// <param name="guard">The condition that must return <see langword="true" /> for this registration to apply.</param>
     /// <param name="guardDescription">
-    /// How a blocked result describes the guard when it does not pass. When omitted, the guard's own source
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
     /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
     /// did not pass: "the order must have at least one item".
     /// </param>
@@ -1591,7 +1591,7 @@ public sealed class StateConfiguration<TState, TTrigger>
     /// <param name="guard">The condition that must return <see langword="true" /> for this registration to apply.</param>
     /// <param name="transitionAction">The action to run on the way.</param>
     /// <param name="guardDescription">
-    /// How a blocked result describes the guard when it does not pass. When omitted, the guard's own source
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
     /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
     /// did not pass: "the order must have at least one item".
     /// </param>
@@ -1649,7 +1649,7 @@ public sealed class StateConfiguration<TState, TTrigger>
     /// <param name="guard">The condition that must return <see langword="true" /> for this registration to apply.</param>
     /// <param name="transitionAction">The action to run on the way.</param>
     /// <param name="guardDescription">
-    /// How a blocked result describes the guard when it does not pass. When omitted, the guard's own source
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
     /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
     /// did not pass: "the order must have at least one item".
     /// </param>
@@ -1712,7 +1712,7 @@ public sealed class StateConfiguration<TState, TTrigger>
     /// The condition, given the payload, that must return <see langword="true" /> for this registration to apply.
     /// </param>
     /// <param name="guardDescription">
-    /// How a blocked result describes the guard when it does not pass. When omitted, the guard's own source
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
     /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
     /// did not pass: "the order must have at least one item".
     /// </param>
@@ -1770,7 +1770,7 @@ public sealed class StateConfiguration<TState, TTrigger>
     /// </param>
     /// <param name="transitionAction">The action to run on the way.</param>
     /// <param name="guardDescription">
-    /// How a blocked result describes the guard when it does not pass. When omitted, the guard's own source
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
     /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
     /// did not pass: "the order must have at least one item".
     /// </param>
@@ -1838,7 +1838,7 @@ public sealed class StateConfiguration<TState, TTrigger>
     /// </param>
     /// <param name="transitionAction">The action to run on the way.</param>
     /// <param name="guardDescription">
-    /// How a blocked result describes the guard when it does not pass. When omitted, the guard's own source
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
     /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
     /// did not pass: "the order must have at least one item".
     /// </param>

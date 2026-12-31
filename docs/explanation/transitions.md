@@ -4,7 +4,8 @@ This page explains what a state machine is, and then exactly what RxStateMachine
 fired: what runs, in what order, what you get back, and where the machine is left when your code
 throws. The API reference is the XML documentation on each type; the
 [samples](../../samples/README.md) show the same ideas as programs you can run. Watching a machine, and driving it
-from an observable, are explained in [How the observable surface works](observable-surface.md).
+from an observable, are explained in [How the observable surface works](observable-surface.md). Asking what a trigger would do
+before you fire it is explained in [How to ask a machine about itself](introspection.md).
 
 ## A short primer
 
@@ -78,7 +79,8 @@ RxStateMachine separates what your program should expect from what is a mistake.
   `ArgumentException` before any guard runs. A payload is never `null`.
 
 Configuration closes at the first `Fire` whose arguments are valid. After that, every configuration call
-throws `InvalidOperationException`, so the machine cannot change shape while it runs.
+throws `InvalidOperationException`, so the machine cannot change shape while it runs. Asking what a trigger would do leaves
+configuration open.
 
 ### Ignoring a trigger
 
@@ -285,6 +287,18 @@ destination it chose. When it chooses the current state, the machine re-enters i
 `Reentered`. When it returns `null`, `Fire` throws `InvalidOperationException` before any action and the
 state is unchanged.
 
+A machine cannot see inside the function. `possibleDestinations` lists the states it can return, and the machine then holds it
+to that list:
+
+```csharp
+loan.Configure(LoanState.Draft)
+    .PermitDynamic(LoanTrigger.Assess, () => score >= 700 ? LoanState.Approved : LoanState.Declined,
+        possibleDestinations: [LoanState.Approved, LoanState.Declined]);
+```
+
+If the function returns any other state, `Fire` throws as it does for `null`. The list also appears in the
+[machine's definition](introspection.md#where-a-dynamic-permit-leads), which otherwise cannot say where the transition leads.
+
 ```mermaid
 sequenceDiagram
     autonumber
@@ -347,8 +361,10 @@ does, so firing from one throws `InvalidOperationException`.
 
 A machine is not thread-safe; the caller serialises access to it. Calls from different threads that do
 not overlap are allowed. A `Fire` from another thread while a firing is in progress is detected and
-throws `InvalidOperationException`, rather than corrupting the machine. Subscribing and unsubscribing are
-safe from any thread. [Sources that emit on several threads](observable-surface.md#sources-that-emit-on-several-threads)
+throws `InvalidOperationException`, rather than corrupting the machine. Asking what a trigger would do runs guards, so it
+follows the same rule. Subscribing and unsubscribing are safe from any thread, except that subscribing to
+`TriggerEvaluations` counts as asking ([Where you can ask from](introspection.md#where-you-can-ask-from)).
+[Sources that emit on several threads](observable-surface.md#sources-that-emit-on-several-threads)
 shows how to make threads take turns.
 
 ## Where the rules are decided

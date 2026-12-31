@@ -50,7 +50,9 @@ if (result.Kind == TransitionKind.Blocked)
 }
 ```
 
-Nothing ran, and the state is unchanged.
+Nothing ran, and the state is unchanged. A trigger from an observable has no caller to return the result to, so subscribe to
+`Blocked`, which reports every refusal wherever the trigger came from
+([When a trigger is refused](introspection.md#when-a-trigger-is-refused)).
 
 ### An unhandled trigger
 
@@ -73,6 +75,10 @@ depends on whether it had reached the destination:
 | ---------- | ------- | --------------------------- | --------------------- |
 | A guard, a destination function, an exit action or the transition action | The source | Not notified | Not notified |
 | An entry action | The destination | Already notified | Not notified |
+
+A destination function that returns `null`, or a state missing from the possible destinations it was given, counts as one that
+threw: `Fire` throws `InvalidOperationException`, and the state is the source
+([A dynamic destination](transitions.md#a-dynamic-destination)).
 
 ```csharp
 try
@@ -103,16 +109,18 @@ These are mistakes in the calling code. The rejected call runs nothing, and leav
 | A `null` trigger or payload | `ArgumentNullException` |
 | A payload that is missing, was not declared or has the wrong type | `ArgumentException` |
 | `Fire` from inside a guard or a destination function | `InvalidOperationException` |
-| `Fire` while another thread is firing | `InvalidOperationException` |
-| Configuring after the first trigger | `InvalidOperationException` |
+| `Fire` while another thread is firing, or asking what a trigger would do | `InvalidOperationException` |
+| Configuring after the first trigger, or while the machine is answering a question | `InvalidOperationException` |
 
 For the fourth, make the threads
-[take turns](observable-surface.md#sources-that-emit-on-several-threads).
+[take turns](observable-surface.md#sources-that-emit-on-several-threads). Asking has the same rules as firing;
+[Where you can ask from](introspection.md#where-you-can-ask-from) lists them.
 
 ## Subscribers that throw
 
 A subscriber that throws has the same effect as an action that throws: the exception leaves `Fire` unchanged, and
-the rest of the firing is skipped. `State` is already the destination.
+the rest of the firing is skipped. `State` is already the destination, except for a subscriber to `Blocked`: nothing moved, so
+it is unchanged.
 
 ```csharp
 using var saving = order.Transitioned.Subscribe(transition => Save(transition)); // if Save throws, Fire throws
@@ -141,8 +149,12 @@ using var saving = order.Transitioned.Subscribe(transition =>
 });
 ```
 
-A new subscriber to `States` is given the current state while it subscribes. If it throws then, the exception leaves
-`Subscribe`, and it is not subscribed: you never received a subscription that you could dispose.
+A new subscriber to `States` or `TriggerEvaluations` is given a value while it subscribes. If it throws then, the exception
+leaves `Subscribe`, and it is not subscribed: you never received a subscription that you could dispose.
+
+While `TriggerEvaluations` has a subscriber, a guard can also throw after a transition has finished, and `Fire` then throws
+although its own trigger succeeded
+([A guard that throws while the list is made](introspection.md#a-guard-that-throws-while-the-list-is-made)).
 
 ## Triggers from observables
 
@@ -162,7 +174,7 @@ using var input = order.FireFrom(triggers);
 the trigger came from a source. When an action fires a trigger of its own, that one is reported
 too if a source's trigger started it all. `Errors` does not report:
 
-- a blocked trigger, which is not a failure;
+- a blocked trigger, which is not a failure and is reported on `Blocked`;
 - a failure of a call to `Fire`, which is thrown to its caller;
 - an error of the source itself ([below](#a-source-that-fails)).
 
@@ -173,8 +185,8 @@ fire a trigger to recover, and it runs next:
 using var recovery = order.Errors.Subscribe(_ => order.Fire(OrderTrigger.Cancel));
 ```
 
-There is one case where it cannot: when the failure was that another thread is firing, `Fire` throws for the same
-reason.
+There is one case where it cannot: when the failure was that another thread is using the machine, `Fire` throws for the
+same reason.
 
 An exception thrown by a subscriber to `Errors` is thrown into the source, and is not reported again.
 
@@ -251,8 +263,8 @@ An exception thrown by a source while the machine disconnects it is ignored for 
 
 ## After disposal
 
-A disposed machine cannot be used. Firing a trigger, connecting a source, configuring, reading `State` and subscribing
-to a stream all throw `ObjectDisposedException`:
+A disposed machine cannot be used. Firing a trigger, connecting a source, configuring, reading `State`, asking about
+triggers or the definition, and subscribing to a stream all throw `ObjectDisposedException`:
 
 ```csharp
 order.Dispose();
