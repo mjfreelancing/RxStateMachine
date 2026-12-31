@@ -23,7 +23,8 @@ namespace RxStateMachine;
 /// </para>
 /// <para>
 /// Configuration closes at the machine's first call to fire a trigger that passes its argument checks; every
-/// configuration method throws <see cref="InvalidOperationException" /> after that.
+/// configuration method throws <see cref="InvalidOperationException" /> after that, and while the machine's triggers are
+/// being evaluated.
 /// </para>
 /// </remarks>
 /// <typeparam name="TState">The type of the machine's states.</typeparam>
@@ -1741,7 +1742,7 @@ public sealed class StateConfiguration<TState, TTrigger>
     private StateConfiguration<TState, TTrigger> AddPermit(TTrigger trigger, TState destinationState,
         Action<Transition<TState, TTrigger>>? transitionAction)
     {
-        _machine.ThrowIfConfigurationClosed(State);
+        _machine.ThrowIfCannotConfigure(State);
         ThrowIfDestinationIsSource(trigger, destinationState);
 
         var registration = new TriggerRegistration<TState, TTrigger>((_, _) => destinationState, false, null, transitionAction);
@@ -1752,7 +1753,7 @@ public sealed class StateConfiguration<TState, TTrigger>
     private StateConfiguration<TState, TTrigger> AddGuardedPermit(TTrigger trigger, TState destinationState,
         TransitionGuard transitionGuard, Action<Transition<TState, TTrigger>>? transitionAction)
     {
-        _machine.ThrowIfConfigurationClosed(State);
+        _machine.ThrowIfCannotConfigure(State);
         ThrowIfDestinationIsSource(trigger, destinationState);
 
         var registration = new TriggerRegistration<TState, TTrigger>((_, _) => destinationState, false, transitionGuard, transitionAction);
@@ -1763,7 +1764,7 @@ public sealed class StateConfiguration<TState, TTrigger>
     private StateConfiguration<TState, TTrigger> AddUnguardedRegistration(TTrigger trigger,
         TriggerRegistration<TState, TTrigger> registration)
     {
-        _machine.ThrowIfConfigurationClosed(State);
+        _machine.ThrowIfCannotConfigure(State);
 
         if (_registrations.ContainsKey(trigger))
         {
@@ -1780,7 +1781,7 @@ public sealed class StateConfiguration<TState, TTrigger>
     private StateConfiguration<TState, TTrigger> AddGuardedRegistration(TTrigger trigger,
         TriggerRegistration<TState, TTrigger> registration)
     {
-        _machine.ThrowIfConfigurationClosed(State);
+        _machine.ThrowIfCannotConfigure(State);
 
         if (FindRegistrationsOrDefault(trigger) is { HasUnguardedRegistration: true })
         {
@@ -1797,7 +1798,7 @@ public sealed class StateConfiguration<TState, TTrigger>
     private StateConfiguration<TState, TTrigger> AddFallback(TTrigger trigger, TState destinationState,
         Action<Transition<TState, TTrigger>>? transitionAction)
     {
-        _machine.ThrowIfConfigurationClosed(State);
+        _machine.ThrowIfCannotConfigure(State);
         ThrowIfDestinationIsSource(trigger, destinationState);
 
         var existing = FindRegistrationsOrDefault(trigger);
@@ -1822,7 +1823,7 @@ public sealed class StateConfiguration<TState, TTrigger>
 
     private StateConfiguration<TState, TTrigger> AddEntryAction(Action<Transition<TState, TTrigger>> entryAction)
     {
-        _machine.ThrowIfConfigurationClosed(State);
+        _machine.ThrowIfCannotConfigure(State);
 
         _entryActions.Add(entryAction);
 
@@ -1832,7 +1833,7 @@ public sealed class StateConfiguration<TState, TTrigger>
     private StateConfiguration<TState, TTrigger> AddEntryActionForTrigger(TTrigger trigger,
         Action<Transition<TState, TTrigger>> entryAction)
     {
-        _machine.ThrowIfConfigurationClosed(State);
+        _machine.ThrowIfCannotConfigure(State);
 
         if (!_entryActionsByTrigger.TryGetValue(trigger, out var entryActionsForTrigger))
         {
@@ -1847,7 +1848,7 @@ public sealed class StateConfiguration<TState, TTrigger>
 
     private StateConfiguration<TState, TTrigger> AddExitAction(Action<Transition<TState, TTrigger>> exitAction)
     {
-        _machine.ThrowIfConfigurationClosed(State);
+        _machine.ThrowIfCannotConfigure(State);
 
         _exitActions.Add(exitAction);
 

@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0004-introspection.md`
 - Status: In Progress
 - Started: 2026-12-31
-- Progress: 6/64
+- Progress: 11/64
 
 ## Settled for delivery
 
@@ -116,14 +116,15 @@ live in the root `RxStateMachine` namespace, one per file. Test classes named be
 - Requirements: C4–C7; K5, K16.
 - Touches: `StateMachine.cs`, `StateConfiguration.cs`; `StateMachineFixture.cs`.
 - Validation: as Stage 1.
-- Progress: 0/5 complete
-- Notes: subscribing joins the stress test in 3.3, when the stream exists.
+- Progress: 5/5 complete
+- Notes: subscribing joins the stress test in 3.3, when the stream exists. The explanation pages still say
+  that only an overlapping `Fire` throws; Stage 11 corrects them.
 
-- [ ] 2.1 **Tests (red, or already green where noted in the report)** — `Queries`: from an exit action, an entry action and a subscriber, answering for the state at that moment; from a guard and from a destination function, throws; firing from a guard that a query runs, throws; configuring or declaring a payload type from such a guard, throws; before configuration closes, answers for the configuration so far; after disposal, throws; disposing during a query takes effect when it finishes
-- [ ] 2.2 **Concurrency tests (red)** — with signals, not delays: a query during a firing, a firing during a query, two queries, and configuring during a query, each on two threads, where the second call throws and the first is unaffected; a trigger from a source during a query is an input failure, seen on `Errors`; the stress test of P5, without subscribing
-- [ ] 2.3 **Green** — queries hold the machine, the configuration check, and the new overlap message
-- [ ] 2.4 Public API file, XML documentation and `CHANGELOG.md` updated
-- [ ] 2.5 Run the targeted tests on both targets, the stress test 20 times, and format the changed files
+- [x] 2.1 **Tests (red, or already green where noted in the report)** — `Queries`: from an exit action, an entry action and a subscriber, answering for the state at that moment; from a guard and from a destination function, throws; firing from a guard that a query runs, throws; configuring or declaring a payload type from such a guard, throws; before configuration closes, answers for the configuration so far; after disposal, throws; disposing during a query takes effect when it finishes
+- [x] 2.2 **Concurrency tests (red)** — with signals, not delays: a query during a firing, a firing during a query, two queries, and configuring during a query, each on two threads, where the second call throws and the first is unaffected; a trigger from a source during a query is an input failure, seen on `Errors`; the stress test of P5, without subscribing
+- [x] 2.3 **Green** — queries hold the machine, the configuration check, and the new overlap message
+- [x] 2.4 Public API file, XML documentation and `CHANGELOG.md` updated
+- [x] 2.5 Run the targeted tests on both targets, the stress test 20 times, and format the changed files
 
 ## Stage 3 — The stream of evaluations
 

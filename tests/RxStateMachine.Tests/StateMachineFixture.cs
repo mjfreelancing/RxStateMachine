@@ -2125,8 +2125,8 @@ public class StateMachineFixture
                 var overlapping = () => machine.Fire(LightTrigger.SwitchOff);
 
                 overlapping.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
-                    "Trigger 'SwitchOff' cannot be fired: another thread is firing a trigger on this machine. " +
-                    "Concurrent firing is not supported; serialise the calls to Fire.");
+                    "Trigger 'SwitchOff' cannot be fired: another thread is firing a trigger or running a query on this machine. " +
+                    "The calls must not overlap; serialise them.");
             }
             finally
             {
@@ -3508,8 +3508,8 @@ public class StateMachineFixture
             error.State.ShouldBe(LightState.Off);
 
             error.Exception.ShouldBeOfType<InvalidOperationException>().Message.ShouldBe(
-                "Trigger 'Flicker' cannot be fired: another thread is firing a trigger on this machine. " +
-                "Concurrent firing is not supported; serialise the calls to Fire.");
+                "Trigger 'Flicker' cannot be fired: another thread is firing a trigger or running a query on this machine. " +
+                "The calls must not overlap; serialise them.");
         }
 
         [Fact]
@@ -4356,6 +4356,14 @@ public class StateMachineFixture
 
     public class Queries : StateMachineFixture
     {
+        private const string OverlappingQueryMessage =
+            "Triggers cannot be evaluated: another thread is firing a trigger or running a query on this machine. " +
+            "The calls must not overlap; serialise them.";
+
+        private const string QueryWhileDecidingMessage =
+            "Triggers cannot be evaluated from a guard or a destination function: they decide what a trigger does " +
+            "and must not ask about one. Evaluate triggers from an action or a subscriber.";
+
         [Fact]
         public void Should_Run_No_Action_Or_Destination_Function()
         {
@@ -4465,6 +4473,434 @@ public class StateMachineFixture
             isMeterDown = false;
 
             machine.Fire(LightTrigger.SwitchOn).Kind.ShouldBe(TransitionKind.Transitioned);
+        }
+
+        [Fact]
+        public void Should_Answer_For_The_Source_From_An_Exit_Action_And_The_Destination_From_An_Entry_Action()
+        {
+            var log = new List<string>();
+            var machine = CreateSwitchableLight();
+            machine.Configure(LightState.Off).OnExit(() => Record("exit"));
+            machine.Configure(LightState.On).OnEntry(() => Record("entry"));
+
+            machine.Fire(LightTrigger.SwitchOn);
+
+            log.ShouldBe(["exit: SwitchOn", "entry: SwitchOff"]);
+            machine.State.ShouldBe(LightState.On);
+
+            void Record(string action)
+            {
+                log.Add($"{action}: {machine.EvaluateTriggers().Single().Trigger}");
+            }
+        }
+
+        [Fact]
+        public void Should_Answer_From_A_Subscriber_And_Let_The_Firing_Continue()
+        {
+            var statuses = new List<TriggerStatus>();
+            var machine = CreateSwitchableLight();
+            machine.Configure(LightState.On).OnEntry(() => machine.Fire(LightTrigger.SwitchOff));
+
+            using var subscription = machine.Transitioned.Subscribe(_ =>
+                statuses.Add(machine.EvaluateTrigger(LightTrigger.SwitchOn).Status));
+
+            machine.Fire(LightTrigger.SwitchOn);
+
+            statuses.ShouldBe([TriggerStatus.Unhandled, TriggerStatus.Permitted]);
+            machine.State.ShouldBe(LightState.Off);
+        }
+
+        [Fact]
+        public void Should_Throw_From_A_Guard_While_Firing()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).PermitIf(LightTrigger.SwitchOn, LightState.On,
+                () => machine.EvaluateTrigger(LightTrigger.Break).Status is TriggerStatus.Unhandled);
+
+            var fire = () => machine.Fire(LightTrigger.SwitchOn);
+
+            fire.ShouldThrow<InvalidOperationException>().Message.ShouldBe(QueryWhileDecidingMessage);
+            machine.State.ShouldBe(LightState.Off);
+        }
+
+        [Fact]
+        public void Should_Throw_From_A_Destination_Function()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off).PermitDynamic(LightTrigger.Toggle, () =>
+            {
+                machine.EvaluateTrigger(LightTrigger.Toggle);
+                return LightState.On;
+            });
+
+            var fire = () => machine.Fire(LightTrigger.Toggle);
+
+            fire.ShouldThrow<InvalidOperationException>().Message.ShouldBe(QueryWhileDecidingMessage);
+            machine.State.ShouldBe(LightState.Off);
+        }
+
+        [Fact]
+        public void Should_Throw_From_A_Guard_That_A_Query_Runs()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
+
+            machine.Configure(LightState.Off).PermitIf(LightTrigger.SwitchOn, LightState.On,
+                () => machine.EvaluateTrigger(dim, 40).Status is TriggerStatus.Unhandled);
+
+            var evaluate = () => machine.EvaluateTriggers();
+
+            evaluate.ShouldThrow<InvalidOperationException>().Message.ShouldBe(QueryWhileDecidingMessage);
+        }
+
+        [Fact]
+        public void Should_Throw_When_A_Guard_That_A_Query_Runs_Fires_A_Trigger()
+        {
+            var machine = CreateSwitchableLight();
+
+            machine.Configure(LightState.Off)
+                .PermitIf(LightTrigger.Break, LightState.Broken, () => machine.Fire(LightTrigger.SwitchOn).FailedGuards.Count == 0);
+
+            var evaluate = () => machine.EvaluateTrigger(LightTrigger.Break);
+
+            evaluate.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+                "Trigger 'SwitchOn' cannot be fired from a guard or a destination function: they decide what a trigger does " +
+                "and must not fire one. Fire it from an action, where it is queued.");
+
+            machine.State.ShouldBe(LightState.Off);
+        }
+
+        [Fact]
+        public void Should_Throw_When_A_Guard_That_A_Query_Runs_Configures_A_State()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => machine.Configure(LightState.On) is not null);
+
+            var evaluate = () => machine.EvaluateTriggers();
+
+            evaluate.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+                "State 'On' cannot be configured while a query is evaluating triggers. Configure it before the query or after it.");
+        }
+
+        [Fact]
+        public void Should_Throw_When_A_Guard_That_A_Query_Runs_Adds_A_Registration()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            var configuration = machine.Configure(LightState.Off);
+
+            configuration.PermitIf(LightTrigger.SwitchOn, LightState.On,
+                () => configuration.Permit(LightTrigger.Break, LightState.Broken) is not null);
+
+            var evaluate = () => machine.EvaluateTriggers();
+
+            evaluate.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+                "State 'Off' cannot be configured while a query is evaluating triggers. Configure it before the query or after it.");
+        }
+
+        [Fact]
+        public void Should_Throw_When_A_Guard_That_A_Query_Runs_Declares_A_Payload_Type()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => machine.SetTriggerPayload<int>(LightTrigger.Dim) is not null);
+
+            var evaluate = () => machine.EvaluateTriggers();
+
+            evaluate.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+                "Trigger 'Dim' cannot have its payload type declared while a query is evaluating triggers. " +
+                "Declare it before the query or after it.");
+        }
+
+        [Fact]
+        public void Should_Allow_Configuration_After_A_Guard_Throws_From_A_Query()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).PermitIf(LightTrigger.SwitchOn, LightState.On, () => throw new TimeoutException());
+            var evaluate = () => machine.EvaluateTriggers();
+
+            evaluate.ShouldThrow<TimeoutException>();
+            machine.Configure(LightState.Off).Permit(LightTrigger.Break, LightState.Broken);
+
+            machine.EvaluateTrigger(LightTrigger.Break).Status.ShouldBe(TriggerStatus.Permitted);
+        }
+
+        [Fact]
+        public void Should_Throw_After_Disposal()
+        {
+            var machine = CreateSwitchableLight();
+            var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
+            machine.Dispose();
+
+            var evaluateAll = () => machine.EvaluateTriggers();
+            var evaluateOne = () => machine.EvaluateTrigger(LightTrigger.SwitchOn);
+            var evaluateWithPayload = () => machine.EvaluateTrigger(dim, 40);
+
+            evaluateAll.ShouldThrow<ObjectDisposedException>();
+            evaluateOne.ShouldThrow<ObjectDisposedException>();
+            evaluateWithPayload.ShouldThrow<ObjectDisposedException>();
+        }
+
+        [Fact]
+        public void Should_Finish_The_Query_Before_A_Disposal_A_Guard_Asks_For()
+        {
+            var isCompleted = false;
+            var wasCompletedInGuard = false;
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            using var subscription = machine.States.Subscribe(_ => { }, () => isCompleted = true);
+
+            machine.Configure(LightState.Off)
+                .PermitIf(LightTrigger.SwitchOn, LightState.On, () =>
+                {
+                    machine.Dispose();
+                    wasCompletedInGuard = isCompleted;
+                    return true;
+                })
+                .Permit(LightTrigger.Break, LightState.Broken);
+
+            var evaluations = machine.EvaluateTriggers();
+            var evaluateAgain = () => machine.EvaluateTriggers();
+
+            evaluations.Select(evaluation => evaluation.Status).ShouldBe([TriggerStatus.Permitted, TriggerStatus.Permitted]);
+            wasCompletedInGuard.ShouldBeFalse();
+            isCompleted.ShouldBeTrue();
+            evaluateAgain.ShouldThrow<ObjectDisposedException>();
+        }
+
+        [Fact]
+        public async Task Should_Throw_While_Another_Thread_Is_Firing()
+        {
+            using var gate = new FiringGate();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On, gate.Hold);
+
+            await gate.FireAndRunWhileHeld(machine, () =>
+            {
+                var evaluate = () => machine.EvaluateTriggers();
+
+                evaluate.ShouldThrow<InvalidOperationException>().Message.ShouldBe(OverlappingQueryMessage);
+            });
+
+            machine.State.ShouldBe(LightState.On);
+        }
+
+        [Fact]
+        public async Task Should_Throw_While_Another_Thread_Is_Running_A_Query()
+        {
+            using var gate = new FiringGate();
+            var machine = CreateLightHeldByItsGuard(gate);
+
+            var evaluations = await gate.EvaluateAndRunWhileHeld(machine, () =>
+            {
+                var evaluate = () => machine.EvaluateTrigger(LightTrigger.Break);
+
+                evaluate.ShouldThrow<InvalidOperationException>().Message.ShouldBe(OverlappingQueryMessage);
+            });
+
+            evaluations.ShouldBe([new TriggerEvaluation<LightTrigger>(LightTrigger.SwitchOn, TriggerStatus.Permitted, [])]);
+        }
+
+        [Fact]
+        public async Task Should_Stop_Another_Thread_From_Firing_While_It_Runs()
+        {
+            using var gate = new FiringGate();
+            var machine = CreateLightHeldByItsGuard(gate);
+
+            var evaluations = await gate.EvaluateAndRunWhileHeld(machine, () =>
+            {
+                var fire = () => machine.Fire(LightTrigger.Break);
+
+                fire.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+                    "Trigger 'Break' cannot be fired: another thread is firing a trigger or running a query on this machine. " +
+                    "The calls must not overlap; serialise them.");
+            });
+
+            evaluations.Single().Status.ShouldBe(TriggerStatus.Permitted);
+            machine.State.ShouldBe(LightState.Off);
+        }
+
+        [Fact]
+        public async Task Should_Stop_Another_Thread_From_Configuring_While_It_Runs()
+        {
+            using var gate = new FiringGate();
+            var machine = CreateLightHeldByItsGuard(gate);
+
+            await gate.EvaluateAndRunWhileHeld(machine, () =>
+            {
+                var configure = () => machine.Configure(LightState.On);
+                var declare = () => machine.SetTriggerPayload<int>(LightTrigger.Dim);
+
+                configure.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+                    "State 'On' cannot be configured while a query is evaluating triggers. Configure it before the query or after it.");
+
+                declare.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+                    "Trigger 'Dim' cannot have its payload type declared while a query is evaluating triggers. " +
+                    "Declare it before the query or after it.");
+            });
+
+            machine.Configure(LightState.On).Permit(LightTrigger.SwitchOff, LightState.Off);
+        }
+
+        [Fact]
+        public async Task Should_Make_A_Trigger_From_A_Source_On_Another_Thread_A_Failure()
+        {
+            var errors = new List<StateMachineError<LightState, LightTrigger>>();
+            using var gate = new FiringGate();
+            var machine = CreateLightHeldByItsGuard(gate);
+            using var watching = machine.Errors.Subscribe(errors.Add);
+            using var buttons = new Subject<LightTrigger>();
+            using var input = machine.FireFrom(buttons);
+
+            await gate.EvaluateAndRunWhileHeld(machine, () => buttons.OnNext(LightTrigger.Flicker));
+
+            var error = errors.ShouldHaveSingleItem();
+            error.Trigger.ShouldBe(LightTrigger.Flicker);
+            error.State.ShouldBe(LightState.Off);
+
+            error.Exception.ShouldBeOfType<InvalidOperationException>().Message.ShouldBe(
+                "Trigger 'Flicker' cannot be fired: another thread is firing a trigger or running a query on this machine. " +
+                "The calls must not overlap; serialise them.");
+
+            machine.State.ShouldBe(LightState.Off);
+
+            buttons.OnNext(LightTrigger.SwitchOn);
+
+            machine.State.ShouldBe(LightState.On);
+        }
+
+        [Fact]
+        public async Task Should_Finish_Before_A_Disposal_On_Another_Thread_Takes_Effect()
+        {
+            var isCompleted = false;
+            using var gate = new FiringGate();
+            var machine = CreateLightHeldByItsGuard(gate);
+            using var subscription = machine.States.Subscribe(_ => { }, () => isCompleted = true);
+
+            var evaluations = await gate.EvaluateAndRunWhileHeld(machine, () =>
+            {
+                machine.Dispose();
+
+                isCompleted.ShouldBeFalse();
+            });
+
+            evaluations.Single().Status.ShouldBe(TriggerStatus.Permitted);
+            isCompleted.ShouldBeTrue();
+        }
+
+        // Real threads, because the guarantee is about them: guards never run on two threads at once, whoever asked, and
+        // a call that would overlap is refused. The seed is written out so that a failure can be repeated with it.
+        [Fact]
+        public async Task Should_Never_Run_Two_Guards_At_Once_While_Threads_Fire_And_Query()
+        {
+            const int threadCount = 4;
+            const int callsPerThread = 2_500;
+
+            var cancellationToken = TestContext.Current.CancellationToken;
+            var seed = Random.Shared.Next();
+            TestContext.Current.TestOutputHelper?.WriteLine($"Seed: {seed}");
+
+            var running = 0;
+            var guardRuns = 0;
+            var overlaps = 0;
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitIf(LightTrigger.Toggle, LightState.On, Guard)
+                .InternalTransitionIf(LightTrigger.Flicker, Guard);
+
+            machine.Configure(LightState.On)
+                .PermitIf(LightTrigger.Toggle, LightState.Off, Guard)
+                .InternalTransitionIf(LightTrigger.Flicker, Guard);
+
+            using var start = new Barrier(threadCount);
+
+            var calling = Enumerable.Range(0, threadCount)
+                .Select(threadIndex => Task.Factory.StartNew(
+                    () => CallRepeatedly(machine, new Random(seed + threadIndex), callsPerThread, start, cancellationToken),
+                    cancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default))
+                .ToArray();
+
+            var refusals = (await Task.WhenAll(calling)).SelectMany(messages => messages).ToList();
+
+            TestContext.Current.TestOutputHelper?.WriteLine($"Guard runs: {guardRuns}; refused calls: {refusals.Count}");
+            guardRuns.ShouldBeGreaterThan(0);
+            overlaps.ShouldBe(0);
+
+            refusals.Distinct().ShouldBeSubsetOf(
+            [
+                OverlappingQueryMessage,
+                "Trigger 'Toggle' cannot be fired: another thread is firing a trigger or running a query on this machine. " +
+                "The calls must not overlap; serialise them.",
+                "Trigger 'Flicker' cannot be fired: another thread is firing a trigger or running a query on this machine. " +
+                "The calls must not overlap; serialise them."
+            ]);
+
+            // Spins, because a guard that returned at once would leave little for another one to overlap.
+            bool Guard()
+            {
+                Interlocked.Increment(ref guardRuns);
+
+                if (Interlocked.Increment(ref running) > 1)
+                {
+                    Interlocked.Increment(ref overlaps);
+                }
+
+                Thread.SpinWait(50);
+                Interlocked.Decrement(ref running);
+
+                return true;
+            }
+        }
+
+        // Returns the message of every call that was refused. Any other exception leaves the task and fails the test.
+        private static List<string> CallRepeatedly(StateMachine<LightState, LightTrigger> machine, Random random, int callCount,
+            Barrier start, CancellationToken cancellationToken)
+        {
+            var refusals = new List<string>();
+            start.SignalAndWait(cancellationToken);
+
+            foreach (var _ in Enumerable.Range(0, callCount))
+            {
+                try
+                {
+                    switch (random.Next(3))
+                    {
+                        case 0:
+                            machine.Fire(LightTrigger.Toggle);
+                            break;
+                        case 1:
+                            machine.Fire(LightTrigger.Flicker);
+                            break;
+                        default:
+                            machine.EvaluateTriggers();
+                            break;
+                    }
+                }
+                catch (InvalidOperationException exception)
+                {
+                    refusals.Add(exception.Message);
+                }
+
+                Thread.SpinWait(random.Next(100));
+            }
+
+            return refusals;
+        }
+
+        private static StateMachine<LightState, LightTrigger> CreateLightHeldByItsGuard(FiringGate gate)
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off).PermitIf(LightTrigger.SwitchOn, LightState.On, () =>
+            {
+                gate.Hold();
+                return true;
+            });
+
+            return machine;
         }
     }
 
@@ -5085,7 +5521,8 @@ public class StateMachineFixture
         }
     }
 
-    // Holds a firing open inside an action, so that a test can act from another thread at a known point.
+    // Holds a firing open inside an action, or a query open inside a guard, so that a test can act from another thread at
+    // a known point. Once released it holds nothing.
     private sealed class FiringGate : IDisposable
     {
         // The continuation must not run on the firing thread, because the test acts as another thread.
@@ -5099,16 +5536,28 @@ public class StateMachineFixture
 
         public void Hold()
         {
-            _reached.SetResult();
+            _reached.TrySetResult();
             _release.Wait(TestContext.Current.CancellationToken);
         }
 
-        public async Task FireAndRunWhileHeld(StateMachine<LightState, LightTrigger> machine, Action whileHeld)
+        public Task<Transition<LightState, LightTrigger>> FireAndRunWhileHeld(StateMachine<LightState, LightTrigger> machine,
+            Action whileHeld)
         {
-            var firing = Task.Run(() => machine.Fire(LightTrigger.SwitchOn), TestContext.Current.CancellationToken);
+            return RunWhileHeld(() => machine.Fire(LightTrigger.SwitchOn), whileHeld);
+        }
 
-            // Waiting for either means a firing that never reaches the gate fails the test instead of hanging it.
-            var reached = await Task.WhenAny(_reached.Task, firing);
+        public Task<IReadOnlyList<TriggerEvaluation<LightTrigger>>> EvaluateAndRunWhileHeld(
+            StateMachine<LightState, LightTrigger> machine, Action whileHeld)
+        {
+            return RunWhileHeld(machine.EvaluateTriggers, whileHeld);
+        }
+
+        private async Task<TResult> RunWhileHeld<TResult>(Func<TResult> call, Action whileHeld)
+        {
+            var calling = Task.Run(call, TestContext.Current.CancellationToken);
+
+            // Waiting for either means a call that never reaches the gate fails the test instead of hanging it.
+            var reached = await Task.WhenAny(_reached.Task, calling);
 
             try
             {
@@ -5120,7 +5569,7 @@ public class StateMachineFixture
                 _release.Set();
             }
 
-            await firing;
+            return await calling;
         }
     }
 
