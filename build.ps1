@@ -150,8 +150,11 @@ try {
     Invoke-Step 'Run the samples' {
         $samples = Get-ChildItem -Path $script:SamplesFolder -Filter '*.csproj' -Recurse | Sort-Object -Property FullName
         foreach ($sample in $samples) {
-            Write-Host "--- $($sample.BaseName)"
+            # Coloured, so that the script's own lines stand out from what the sample prints.
+            Write-Host ''
+            Write-Host "Running $($sample.BaseName)" -ForegroundColor Magenta
             Invoke-ExternalCommand 'dotnet' @('run', '--project', $sample.FullName, '--configuration', $script:Configuration, '--no-build')
+            Write-Host "[+] $($sample.BaseName)" -ForegroundColor Green
         }
     }
 
