@@ -433,6 +433,77 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
     }
 
     /// <summary>
+    /// Says what the machine would do with each trigger the current state has a registration for, without firing
+    /// any, in the order the state first registered them.
+    /// </summary>
+    /// <remarks>
+    /// Guards run afresh on every call, so a guard with side effects repeats them. No action or destination function
+    /// runs, the state does not change, no stream is notified and configuration stays open. A trigger with a payload
+    /// type is evaluated without its payload, as <see cref="EvaluateTrigger(TTrigger)" /> describes. An exception
+    /// thrown by a guard propagates unchanged.
+    /// </remarks>
+    /// <returns>One evaluation for each trigger; empty when the state has no registrations.</returns>
+    /// <exception cref="ObjectDisposedException">The machine is disposed.</exception>
+    public IReadOnlyList<TriggerEvaluation<TTrigger>> EvaluateTriggers()
+    {
+        ThrowIfDisposed();
+
+        if (!_configurations.TryGetValue(State, out var configuration))
+        {
+            return [];
+        }
+
+        return [.. configuration.RegisteredTriggers.Select(trigger => Evaluate(trigger, null))];
+    }
+
+    /// <summary>
+    /// Says what the machine would do with a trigger in its current state, without firing it.
+    /// </summary>
+    /// <remarks>
+    /// The guards run as <see cref="EvaluateTriggers" /> describes. When the trigger has a payload type, the guards that
+    /// need the payload are skipped: the status is <see cref="TriggerStatus.DependsOnPayload" /> when one of them would
+    /// decide. To include them, use
+    /// <see cref="EvaluateTrigger{TPayload}(TriggerWithPayload{TTrigger, TPayload}, TPayload)" />.
+    /// </remarks>
+    /// <param name="trigger">The trigger to evaluate.</param>
+    /// <returns>The evaluation. Its status is <see cref="TriggerStatus.Unhandled" /> when the state does not register the trigger.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="trigger" /> is <see langword="null" />.</exception>
+    /// <exception cref="ObjectDisposedException">The machine is disposed.</exception>
+    public TriggerEvaluation<TTrigger> EvaluateTrigger(TTrigger trigger)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+
+        ThrowIfDisposed();
+
+        return Evaluate(trigger, null);
+    }
+
+    /// <summary>
+    /// Says what the machine would do with a trigger and its payload in its current state, without firing it.
+    /// </summary>
+    /// <remarks>The guards run as <see cref="EvaluateTriggers" /> describes, and those that need the payload receive it.</remarks>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">The descriptor <see cref="SetTriggerPayload{TPayload}(TTrigger)" /> returned for the trigger.</param>
+    /// <param name="payload">The payload to evaluate the trigger with.</param>
+    /// <returns>The evaluation. Its status is <see cref="TriggerStatus.Unhandled" /> when the state does not register the trigger.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" /> or <paramref name="payload" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">The trigger has a different payload type on this machine, or none.</exception>
+    /// <exception cref="ObjectDisposedException">The machine is disposed.</exception>
+    public TriggerEvaluation<TTrigger> EvaluateTrigger<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger, TPayload payload)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(payload);
+
+        ThrowIfDisposed();
+        ThrowIfPayloadTypeDiffers(trigger.Trigger, typeof(TPayload), "was evaluated", "Evaluate it");
+
+        return Evaluate(trigger.Trigger, payload);
+    }
+
+    /// <summary>
     /// Disposes the machine: ends every input connected with <see cref="FireFrom(IObservable{TTrigger})" />, and completes
     /// every stream. Every subscriber receives <see cref="IObserver{T}.OnCompleted" />, and nothing after it.
     /// </summary>
@@ -712,6 +783,27 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
         _queuedTriggers.Enqueue((trigger, payload, isInput));
     }
 
+    // A null payload means that none was given, which is allowed here although the trigger could not be fired without it.
+    private TriggerEvaluation<TTrigger> Evaluate(TTrigger trigger, object? payload)
+    {
+        if (!_configurations.TryGetValue(State, out var configuration) ||
+            configuration.FindRegistrationsOrDefault(trigger) is not { } registrations)
+        {
+            return new TriggerEvaluation<TTrigger>(trigger, TriggerStatus.Unhandled, []);
+        }
+
+        var registration = FindApplicableRegistration(registrations, payload, out var failedGuards, out var dependsOnPayload);
+
+        var status = (registration, dependsOnPayload) switch
+        {
+            (not null, _) => TriggerStatus.Permitted,
+            (null, true) => TriggerStatus.DependsOnPayload,
+            (null, false) => TriggerStatus.Blocked
+        };
+
+        return new TriggerEvaluation<TTrigger>(trigger, status, failedGuards);
+    }
+
     private Transition<TState, TTrigger> RunTrigger(TTrigger trigger, object? payload)
     {
         var source = State;
@@ -724,7 +816,7 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
                 $"Permit it with Configure({source}).Permit({trigger}, destination), or another registration for the trigger.");
         }
 
-        var registration = FindApplicableRegistration(registrations, payload, out var failedGuards);
+        var registration = FindApplicableRegistration(registrations, payload, out var failedGuards, out _);
 
         if (registration is null)
         {
@@ -780,13 +872,13 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
     // Guards decide whether a trigger applies, so a Fire from inside one throws rather than queues; the flag marks
     // that window and is cleared however the guards finish.
     private TriggerRegistration<TState, TTrigger>? FindApplicableRegistration(TriggerRegistrations<TState, TTrigger> registrations,
-        object? payload, out IReadOnlyList<string> failedGuards)
+        object? payload, out IReadOnlyList<string> failedGuards, out bool dependsOnPayload)
     {
         _isDeciding = true;
 
         try
         {
-            return registrations.FindApplicableRegistrationOrDefault(payload, out failedGuards);
+            return registrations.FindApplicableRegistrationOrDefault(payload, out failedGuards, out dependsOnPayload);
         }
         finally
         {

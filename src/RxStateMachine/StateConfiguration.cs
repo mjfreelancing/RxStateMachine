@@ -34,6 +34,9 @@ public sealed class StateConfiguration<TState, TTrigger>
 {
     private readonly StateMachine<TState, TTrigger> _machine;
     private readonly Dictionary<TTrigger, TriggerRegistrations<TState, TTrigger>> _registrations = [];
+
+    // Kept beside the dictionary, which does not promise an order.
+    private readonly List<TTrigger> _registeredTriggers = [];
     private readonly List<Action<Transition<TState, TTrigger>>> _entryActions = [];
     private readonly Dictionary<TTrigger, List<Action<Transition<TState, TTrigger>>>> _entryActionsByTrigger = [];
     private readonly List<Action<Transition<TState, TTrigger>>> _exitActions = [];
@@ -42,6 +45,11 @@ public sealed class StateConfiguration<TState, TTrigger>
     /// Gets the state being configured.
     /// </summary>
     internal TState State { get; }
+
+    /// <summary>
+    /// Gets the triggers this state has a registration for, in the order each was first registered.
+    /// </summary>
+    internal IReadOnlyList<TTrigger> RegisteredTriggers => _registeredTriggers;
 
     /// <summary>
     /// Creates the configuration of a state.
@@ -1868,15 +1876,16 @@ public sealed class StateConfiguration<TState, TTrigger>
 
     private static TransitionGuard CreateGuard(Func<bool> guard, string guardDescription)
     {
-        return new TransitionGuard(_ => guard.Invoke(), guardDescription);
+        return new TransitionGuard(_ => guard.Invoke(), guardDescription, false);
     }
 
     // A payload-aware delegate is registered only for a trigger whose declared payload type is TPayload, and such a
     // trigger cannot be fired without a payload of that type, so the cast cannot fail and the payload is never null.
+    // A trigger can be evaluated without its payload, and a guard that requires it is then skipped.
     private static TransitionGuard CreateGuard<TPayload>(Func<TPayload, bool> guard, string guardDescription)
         where TPayload : notnull
     {
-        return new TransitionGuard(payload => guard.Invoke((TPayload)payload!), guardDescription);
+        return new TransitionGuard(payload => guard.Invoke((TPayload)payload!), guardDescription, true);
     }
 
     private static Action<Transition<TState, TTrigger>> CreateAction<TPayload>(Action<TPayload> action)
@@ -1905,6 +1914,7 @@ public sealed class StateConfiguration<TState, TTrigger>
         {
             registrations = new TriggerRegistrations<TState, TTrigger>();
             _registrations.Add(trigger, registrations);
+            _registeredTriggers.Add(trigger);
         }
 
         return registrations;

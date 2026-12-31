@@ -85,6 +85,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   still queued. Firing, connecting a source, configuring, reading `State` and subscribing to a stream then
   throw `ObjectDisposedException`.
 - `Transition<TState, TTrigger>.IsReentry`, `true` exactly when the kind is `TransitionKind.Reentered`.
+- `StateMachine<TState, TTrigger>.EvaluateTriggers`, which says what the machine would do with each trigger the current
+  state registers, and `EvaluateTrigger`, which asks about one, with or without its payload. Neither fires a trigger,
+  runs an action or closes configuration. Each `TriggerEvaluation<TTrigger>` has a `TriggerStatus` (`Permitted`,
+  `Blocked`, `DependsOnPayload` or `Unhandled`) and the guards that failed when the trigger is blocked.
 - The package readme has a getting-started example and an example of watching a machine and driving it from an
   observable. It links to pages that explain transitions, the observable surface and failures, and to an FAQ.
 

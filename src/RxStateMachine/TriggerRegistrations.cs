@@ -49,22 +49,39 @@ internal sealed class TriggerRegistrations<TState, TTrigger>
     /// <summary>
     /// Evaluates the guards one at a time in registration order and finds the first registration that applies:
     /// an unguarded one, the first whose guard passes, or else the fallback. Guards after the one that passes
-    /// are not evaluated, and an exception from a guard propagates unchanged.
+    /// are not evaluated, and an exception from a guard propagates unchanged. Without a payload, a guard that
+    /// requires one is skipped.
     /// </summary>
-    /// <param name="payload">The trigger's payload, given to each guard, or <see langword="null" /> when it has none.</param>
+    /// <param name="payload">The trigger's payload, given to each guard, or <see langword="null" /> when it has none or none was given.</param>
     /// <param name="failedGuards">
-    /// The descriptions of the guards that did not pass, in evaluation order, when no registration applies;
+    /// The descriptions of the guards that did not pass, in evaluation order, when the trigger is blocked;
     /// otherwise empty.
     /// </param>
-    /// <returns>The registration that applies, or <see langword="null" /> when the trigger is blocked.</returns>
+    /// <param name="dependsOnPayload">
+    /// Whether no registration applies but a guard was skipped, so that the payload would decide. It is never
+    /// <see langword="true" /> when a trigger is fired, because a trigger with a payload type is fired with its payload.
+    /// </param>
+    /// <returns>
+    /// The registration that applies, or <see langword="null" /> when the trigger is blocked or depends on its payload.
+    /// </returns>
     public TriggerRegistration<TState, TTrigger>? FindApplicableRegistrationOrDefault(object? payload,
-        out IReadOnlyList<string> failedGuards)
+        out IReadOnlyList<string> failedGuards, out bool dependsOnPayload)
     {
+        dependsOnPayload = false;
+
         foreach (var registration in _registrations)
         {
+            // A payload is never null, so null means that none was given.
+            if (payload is null && registration.Guard is { RequiresPayload: true })
+            {
+                dependsOnPayload = true;
+                continue;
+            }
+
             if (registration.Guard is null || registration.Guard.Condition.Invoke(payload))
             {
                 failedGuards = [];
+                dependsOnPayload = false;
                 return registration;
             }
         }
@@ -72,7 +89,14 @@ internal sealed class TriggerRegistrations<TState, TTrigger>
         if (Fallback is not null)
         {
             failedGuards = [];
+            dependsOnPayload = false;
             return Fallback;
+        }
+
+        if (dependsOnPayload)
+        {
+            failedGuards = [];
+            return null;
         }
 
         // Reaching here means every registration is guarded and every guard was evaluated and failed, so the

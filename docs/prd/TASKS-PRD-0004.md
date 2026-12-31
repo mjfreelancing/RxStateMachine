@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0004-introspection.md`
 - Status: In Progress
 - Started: 2026-12-31
-- Progress: 0/64
+- Progress: 6/64
 
 ## Settled for delivery
 
@@ -86,16 +86,29 @@ live in the root `RxStateMachine` namespace, one per file. Test classes named be
   `TransitionGuard.cs`, new `TriggerEvaluation.cs` and `TriggerStatus.cs`);
   `tests/RxStateMachine.Tests/StateMachineFixture.cs`.
 - Validation: `dotnet test RxStateMachine.slnx --filter "FullyQualifiedName~StateMachineFixture"`
-- Progress: 0/6 complete
+- Progress: 6/6 complete
 - Notes: 1.1 comes first because the before/after comparison ([testing.md](../standards/testing.md) rule 26)
   needs the old engine on the same machine.
 
-- [ ] 1.1 **Baseline** — run the existing benchmarks on both targets before any engine change, and record the results in this stage's notes
-- [ ] 1.2 **Tests (red)** — `EvaluateTriggers`: every registered trigger in the order first registered, an empty list for a state with none, each status it can return, each kind of registration. `EvaluateTrigger`: null and mismatched arguments; unhandled; with a payload, the same decision as `Fire`; without one, a theory over every outcome of the payload rule, with the failed guards of each
-- [ ] 1.3 **Tests (red)** — what a query leaves alone: no action or destination function runs, the state is unchanged, no stream is notified, configuration stays open; guards run afresh each time; a guard's exception leaves as the same instance; two evaluations with equal content are equal
-- [ ] 1.4 **Green** — the two types, the query methods, and guard evaluation shared with `Fire`
-- [ ] 1.5 Public API file, XML documentation and `CHANGELOG.md` updated
-- [ ] 1.6 Run the targeted tests and format the changed files
+  Baseline from 1.1, taken on 2026-12-31 on the engine before this feature:
+
+  | Benchmark                            | .NET 10.0      | .NET 11.0      |
+  | ------------------------------------ | -------------: | -------------: |
+  | SimpleTransition                     | 49.4 ns / 48 B | 55.3 ns / 48 B |
+  | GuardedTransition                    | 54.5 ns / 48 B | 51.8 ns / 48 B |
+  | TransitionWithPayload                | 39.8 ns / 72 B | 39.9 ns / 72 B |
+  | TransitionWithStatesSubscriber       | 48.9 ns / 48 B | 49.1 ns / 48 B |
+  | TransitionWithSubscriberToEachStream | 55.0 ns / 48 B | 54.1 ns / 48 B |
+
+  The outcomes of the payload rule are separate tests rather than one theory, because each needs its own
+  configuration. A query from a guard, or one that overlaps a firing, is not refused until Stage 2.
+
+- [x] 1.1 **Baseline** — run the existing benchmarks on both targets before any engine change, and record the results in this stage's notes
+- [x] 1.2 **Tests (red)** — `EvaluateTriggers`: every registered trigger in the order first registered, an empty list for a state with none, each status it can return, each kind of registration. `EvaluateTrigger`: null and mismatched arguments; unhandled; with a payload, the same decision as `Fire`; without one, a theory over every outcome of the payload rule, with the failed guards of each
+- [x] 1.3 **Tests (red)** — what a query leaves alone: no action or destination function runs, the state is unchanged, no stream is notified, configuration stays open; guards run afresh each time; a guard's exception leaves as the same instance; two evaluations with equal content are equal
+- [x] 1.4 **Green** — the two types, the query methods, and guard evaluation shared with `Fire`
+- [x] 1.5 Public API file, XML documentation and `CHANGELOG.md` updated
+- [x] 1.6 Run the targeted tests and format the changed files
 
 ## Stage 2 — Where a query may be called from
 

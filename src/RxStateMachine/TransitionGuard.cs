@@ -17,13 +17,20 @@ internal sealed class TransitionGuard
     public string Description { get; }
 
     /// <summary>
+    /// Gets whether the condition reads the payload, so that it cannot be decided without one.
+    /// </summary>
+    public bool RequiresPayload { get; }
+
+    /// <summary>
     /// Creates a guard.
     /// </summary>
     /// <param name="condition">The condition the registration must meet.</param>
     /// <param name="description">The description reported when the condition does not pass.</param>
-    public TransitionGuard(Func<object?, bool> condition, string description)
+    /// <param name="requiresPayload">Whether the condition reads the payload.</param>
+    public TransitionGuard(Func<object?, bool> condition, string description, bool requiresPayload)
     {
         Condition = condition;
         Description = description;
+        RequiresPayload = requiresPayload;
     }
 }
