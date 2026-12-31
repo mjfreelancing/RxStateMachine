@@ -405,4 +405,4 @@ None needs an ADR.
 
 ## Deferred / follow-up
 
-- For the documentation change that follows this PRD: in the PRD template's Manual Test Plan, remind the author that a scenario using readme code names the exact blocks to paste.
+- None yet.

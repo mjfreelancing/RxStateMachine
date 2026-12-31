@@ -128,12 +128,16 @@ this plan would check, replace everything below with a single line —
 ### Setup
 
 1. <How to build or pack, and where to consume it from. To test the package: "Run `pwsh ./consumer.ps1` on
-   the delivery branch and create a project outside the repository, named **the consumer** below.">
+   the delivery branch and create a project outside the repository, named **the consumer** below." When a
+   scenario uses the package readme, add: "The readme that ships in the package is then at
+   `~/.nuget/packages/rxstatemachine/<version>/README.md`, where `~` is your user folder. Its source is
+   `src/RxStateMachine/README.md`.">
 2. <Anything to create before testing, named so scenarios can refer to it.>
 
 ### A. <scenario group>
 
-- **A1 — <scenario>.** <Steps.>
+- **A1 — <scenario>.** <Steps. When they use code from a readme or a page, name the heading it is under and
+  exactly which code blocks to copy.>
   Expected: <the observable result.>
 
 ### Cleanup

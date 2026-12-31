@@ -258,7 +258,7 @@ Filled in during delivery with the tests, samples and pages that prove each requ
 
 ### Setup
 
-1. Run `pwsh ./consumer.ps1` on the delivery branch ([packaging.md](../standards/packaging.md) rule 10) and create a project outside the repository, named **the consumer** below.
+1. Run `pwsh ./consumer.ps1` on the delivery branch ([packaging.md](../standards/packaging.md) rule 10) and create a project outside the repository, named **the consumer** below. The readme that ships in the package is then at `~/.nuget/packages/rxstatemachine/<version>/README.md`, where `~` is your user folder. Its source is `src/RxStateMachine/README.md`.
 
 ### A. Consuming the package
 
