@@ -241,7 +241,7 @@ live in the root `RxStateMachine` namespace, one per file. Test classes named be
 - Validation: `pwsh ./.github/scripts/docs-check/docs-check.ps1`
 - Progress: 0/5 complete
 
-- [ ] 10.1 **Asking** — which member to use; the statuses; where a query may be called from; each with the tables and examples J2 lists
+- [ ] 10.1 **Asking** — which member to use; the statuses; where a query may be called from, and why a machine is configured before other threads use it; each with the tables and examples J2 lists
 - [ ] 10.2 **Watching** — when `TriggerEvaluations` is notified, with the Mermaid sequence diagram, and what happens to a refused trigger
 - [ ] 10.3 **The definition** — a configuration beside the definition it produces, and the dynamic-destination table
 - [ ] 10.4 **Links, and every example run** — each example and table row checked in a scratch project against the built library; `docs/README.md` and the sample readmes link to the page; `docs-check`

@@ -20,7 +20,9 @@ namespace RxStateMachine;
 /// <para>
 /// A machine is not thread-safe: the caller serialises access. A call to fire a trigger, or to evaluate one with
 /// <see cref="EvaluateTriggers" />, from another thread while a firing or an evaluation is in progress throws
-/// <see cref="InvalidOperationException" />; calls from different threads that do not overlap are allowed.
+/// <see cref="InvalidOperationException" />; calls from different threads that do not overlap are allowed. Finish
+/// configuring the machine before other threads use it: a configuration call that overlaps another call is not always
+/// detected.
 /// </para>
 /// <para>
 /// The machine can be observed through <see cref="States" />, <see cref="Transitioned" />,
