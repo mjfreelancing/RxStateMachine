@@ -1,7 +1,7 @@
 ---
 id: ADR-0007
 title: Notifications are delivered synchronously at fixed points, and a subscriber's exception propagates
-status: proposed
+status: accepted
 date: 2026-12-30
 area: core
 related-prds: [PRD-0003]

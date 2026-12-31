@@ -46,6 +46,11 @@ The rules this imposes:
 - An exception from a guard, an action or a dynamic-destination function reaches the caller unwrapped.
 - A caller mistake (a payload of the wrong kind, a null argument) is an argument exception, not a machine outcome.
 
+**Clarification, 2026-12-31:** these rules govern `Fire`, which has a caller to return a result or throw to. A
+trigger that arrives from an observable has none, so its failure is published on `Errors`, or rethrown into the
+source when nobody is subscribed
+([ADR-0008](ADR-0008-observable-trigger-input-is-a-subscription-made-by-the-machine.md)). The decision is unchanged.
+
 ### Consequences
 
 - Good, because expected outcomes cost no exception and read naturally in code.

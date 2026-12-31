@@ -23,11 +23,12 @@ and later, built on System.Reactive (Rx.NET).
 </tr>
 </table>
 
-> **Status: in development.** Core transitions are available: states, triggers, guards, actions and
-> typed payloads, driven with `Fire` ([Getting started](#getting-started)). The observable streams and
-> the other capabilities below are still being worked out one feature at a time (see
-> [How the project is planned](#how-the-project-is-planned)), so where this README describes them it
-> describes intent, not a shipped API. This README is updated as each feature is agreed and delivered.
+> **Status: in development.** Core transitions (states, triggers, guards, actions and typed payloads) and
+> the observable surface (streams of the state, transitions and errors, and triggers from observables) are
+> available ([Getting started](#getting-started)). The other capabilities below are still being worked out
+> one feature at a time (see [How the project is planned](#how-the-project-is-planned)), so where this
+> README describes them it describes intent, not a shipped API. This README is updated as each feature is
+> agreed and delivered.
 
 ## What it is
 
@@ -90,14 +91,14 @@ var pay = order.SetTriggerPayload<Payment>(OrderTrigger.Pay);
 // Each state says which triggers it accepts, under which guards, and what runs on the way.
 order.Configure(OrderState.Draft)
     .OnExit(() => Console.WriteLine($"The order is locked with {items.Count} item(s)."))
-    .PermitIf(OrderTrigger.Submit, OrderState.Submitted, () => items.Count > 0, "the order has at least one item");
+    .PermitIf(OrderTrigger.Submit, OrderState.Submitted, () => items.Count > 0, "the order must have at least one item");
 
 order.Configure(OrderState.Submitted)
-    .PermitIf(pay, OrderState.Paid, payment => payment.Amount >= OrderTotal, "the payment covers the total")
+    .PermitIf(pay, OrderState.Paid, payment => payment.Amount >= OrderTotal, "the payment must cover the total")
     .PermitOtherwise(pay, OrderState.PaymentDeclined, payment => Console.WriteLine($"A payment of {payment.Amount} was declined."));
 
 order.Configure(OrderState.PaymentDeclined)
-    .PermitIf(pay, OrderState.Paid, payment => payment.Amount >= OrderTotal, "the payment covers the total");
+    .PermitIf(pay, OrderState.Paid, payment => payment.Amount >= OrderTotal, "the payment must cover the total");
 
 order.Configure(OrderState.Paid)
     .OnEntryFrom(pay, payment => Console.WriteLine($"Received {payment.Amount}; the order is paid."))
@@ -148,7 +149,7 @@ internal sealed record Payment(decimal Amount);
 It prints:
 
 ```text
-Blocked: the order has at least one item
+Blocked: the order must have at least one item
 The order is locked with 1 item(s).
 A payment of 10 was declined.
 Received 25; the order is paid.
@@ -156,8 +157,76 @@ Shipped after Ship.
 The order is Shipped.
 ```
 
+### Watching a machine, and driving it from an observable
+
+A machine's state is a stream you can subscribe to. This example, from the
+[DeviceConnection sample](samples/DeviceConnection/Program.cs), prints each state a device is in:
+
+```csharp
+using System.Reactive.Linq;
+
+using RxStateMachine;
+
+using var device = new StateMachine<DeviceState, DeviceEvent>(DeviceState.Offline);
+
+device.Configure(DeviceState.Offline).Permit(DeviceEvent.Connected, DeviceState.Online);
+device.Configure(DeviceState.Online).Permit(DeviceEvent.Dropped, DeviceState.Offline);
+
+// A new subscriber receives the current state at once, and then every change.
+using var status = device.States.Subscribe(state => Console.WriteLine($"The device is {state}."));
+```
+
+Triggers can come from any observable. Here it is an array; it could as well be a message queue or a timer. A trigger
+that fails is reported on `Errors`, and the ones after it are still processed:
+
+```csharp
+var events = new[]
+{
+    DeviceEvent.Connected,
+    DeviceEvent.Dropped,
+    DeviceEvent.Dropped,
+    DeviceEvent.Connected
+}.ToObservable();
+
+// The second Dropped makes no sense while the device is Offline. Subscribe before connecting the events.
+using var failures = device.Errors.Subscribe(error =>
+    Console.WriteLine($"{error.Trigger} could not be processed while {error.State}."));
+
+// Every event is fired as a trigger, in order.
+using var input = device.FireFrom(events);
+```
+
+These are the types it uses:
+
+```csharp
+internal enum DeviceState
+{
+    Offline,
+    Online
+}
+
+internal enum DeviceEvent
+{
+    Connected,
+    Dropped
+}
+```
+
+It prints:
+
+```text
+The device is Offline.
+The device is Online.
+The device is Offline.
+Dropped could not be processed while Offline.
+The device is Online.
+```
+
 [How transitions work](docs/explanation/transitions.md) explains what runs when a trigger is fired, in
-what order, and where the machine is left when your code throws. The [samples](samples/README.md) are
+what order, and where the machine is left when your code throws.
+[How the observable surface works](docs/explanation/observable-surface.md) covers the streams and triggers from
+observables, [How failures surface](docs/explanation/error-handling.md) every way something can go wrong, and the
+[FAQ](docs/explanation/faq.md) what may surprise you if you know another library. The [samples](samples/README.md) are
 complete programs, each with comments for a reader new to state machines; run one with
 `dotnet run --project samples/OrderLifecycle`.
 
@@ -176,8 +245,8 @@ becomes next, rather than specified up front.
 | [docs/standards/](docs/standards/README.md)             | Agreed coding and engineering conventions                                              |
 | [docs/README.md](docs/README.md)                        | Map of all the documentation                                                           |
 
-Project foundations (build, packaging, CI) and core transitions are in place. The capabilities still to
-come, in no committed order: the observable surface and trigger input, introspection, async and error
+Project foundations (build, packaging, CI), core transitions, and the observable surface and trigger input
+are in place. The capabilities still to come, in no committed order: introspection, async and error
 policies, timers and external state storage, hierarchical states, snapshot persistence, diagram export
 (Mermaid and D2), and an opt-in thread-safe queued mode.
 
@@ -206,11 +275,18 @@ repository root:
 ./build.ps1          # restore, build, test every target, check formatting and documentation, pack
 ./build.ps1 -Audit   # check every package for known vulnerabilities
 ./coverage.ps1       # write a coverage report to CoverageReport/ and open it
+./consumer.ps1       # build, then create a console project that uses the local package
 ```
 
 `build.ps1` is the same check CI runs on every pull request. In VS Code, the **Coverage** task runs
 `coverage.ps1`. Visual Studio needs a version that can load the pinned SDK
 ([build.md](docs/standards/build.md) rule 12).
+
+Use `consumer.ps1` to try a change by hand as a user of the package would. It asks for the cached version to
+delete, and for the folder and name of the new project ([packaging.md](docs/standards/packaging.md) rule 10).
+
+The [allocation history](docs/allocation-history.md) gives representative timings and allocated bytes for a
+transition, and the command that runs the benchmarks on your own hardware.
 
 ## License
 

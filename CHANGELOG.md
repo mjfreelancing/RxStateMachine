@@ -65,6 +65,27 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Firing from a guard or a dynamic-destination function, or from another thread while a firing is in
   progress, throws `InvalidOperationException`. The machine is not thread-safe; calls from different threads
   that do not overlap are allowed.
-- The package readme has a getting-started example, and links to a page explaining how transitions work.
+- `StateMachine<TState, TTrigger>.States`, an observable that gives a new subscriber the current state and then
+  each change, and `Transitioned` and `TransitionCompleted`, observables of the transitions that changed or
+  re-entered a state. Subscribers are notified on the firing thread before `Fire` returns: `Transitioned` and
+  then `States` when the state becomes the destination, and `TransitionCompleted` after the last entry action.
+- A subscriber to a stream behaves as an action does: a trigger it fires is queued, and an exception it throws
+  leaves `Fire` unchanged and skips the rest of the firing. A new subscriber to `States` that throws on the
+  current state is not subscribed. Subscribing and unsubscribing are safe from any thread.
+- `StateMachine<TState, TTrigger>.FireFrom`, which connects an observable of triggers, or of payloads for one
+  trigger, and fires each element as `Fire` would. It returns an `IDisposable` that stops that input only. A
+  source's error is thrown on the thread that raised it and ends the input; its completion ends the input
+  silently.
+- `StateMachine<TState, TTrigger>.Errors`, an observable of `StateMachineError<TState, TTrigger>`: the trigger,
+  payload, state and exception of each failure of a trigger that came from a connected source. While it has a
+  subscriber the source stays connected; while it has none, the exception is thrown back into the source. A
+  failure of `Fire` is thrown to its caller.
+- `StateMachine<TState, TTrigger>` is `IDisposable`. Disposing it ends every input and completes every stream, and
+  never throws; during a firing it takes effect when the current trigger finishes, and discards the triggers
+  still queued. Firing, connecting a source, configuring, reading `State` and subscribing to a stream then
+  throw `ObjectDisposedException`.
+- `Transition<TState, TTrigger>.IsReentry`, `true` exactly when the kind is `TransitionKind.Reentered`.
+- The package readme has a getting-started example and an example of watching a machine and driving it from an
+  observable. It links to pages that explain transitions, the observable surface and failures, and to an FAQ.
 
 [Unreleased]: https://github.com/mjfreelancing/RxStateMachine/commits/main/

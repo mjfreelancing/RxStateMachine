@@ -128,7 +128,8 @@ this plan would check, replace everything below with a single line —
 
 ### Setup
 
-1. <How to build or pack, and where to consume it from.>
+1. <How to build or pack, and where to consume it from. To test the package: "Run `pwsh ./consumer.ps1` on
+   the delivery branch and create a project outside the repository, named **the consumer** below.">
 2. <Anything to create before testing, named so scenarios can refer to it.>
 
 ### A. <scenario group>

@@ -26,7 +26,7 @@ var choosePlan = wizard.SetTriggerPayload<PlanChoice>(SignupTrigger.ChoosePlan);
 // runs while moving (here it keeps the email), and the text that describes the guard if it fails.
 wizard.Configure(SignupStep.Account)
     .PermitIf(submitAccount, SignupStep.Profile, account => account.Email.Contains('@', StringComparison.Ordinal),
-        account => email = account.Email, "the email address contains @");
+        account => email = account.Email, "the email address must contain @");
 
 wizard.Configure(SignupStep.Profile)
     // An entry action for one trigger: it runs when Profile is entered through SubmitAccount, and receives
@@ -34,13 +34,13 @@ wizard.Configure(SignupStep.Profile)
     .OnEntryFrom(submitAccount, account => Console.WriteLine($"Account created for {account.Email}."))
     // Submitting a profile with a name moves to Plan, keeping the name on the way.
     .PermitIf(submitProfile, SignupStep.Plan, profile => profile.Name.Length > 0, profile => name = profile.Name,
-        "a name is given");
+        "a name must be given");
 
 wizard.Configure(SignupStep.Plan)
     // Greet the user by the name they just submitted.
     .OnEntryFrom(submitProfile, profile => Console.WriteLine($"Choose a plan, {profile.Name}."))
     // A plan can only be chosen once the terms are accepted. This permit keeps no data, so it has no action.
-    .PermitIf(choosePlan, SignupStep.Confirmed, choice => choice.AcceptsTerms, "the terms are accepted");
+    .PermitIf(choosePlan, SignupStep.Confirmed, choice => choice.AcceptsTerms, "the terms must be accepted");
 
 wizard.Configure(SignupStep.Confirmed)
     // This form of entry action receives the transition as well as the data: transition.Source is the step

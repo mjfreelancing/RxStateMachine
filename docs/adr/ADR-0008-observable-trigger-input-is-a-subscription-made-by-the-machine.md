@@ -1,7 +1,7 @@
 ---
 id: ADR-0008
 title: Observable trigger input is a subscription made by the machine, and its failures never reach the caller of Fire
-status: proposed
+status: accepted
 date: 2026-12-30
 area: api
 related-prds: [PRD-0003]

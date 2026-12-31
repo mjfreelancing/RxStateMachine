@@ -1,0 +1,268 @@
+# How the observable surface works
+
+A machine can be watched and driven through observables. This page explains what each stream carries and when,
+what a subscriber may do, how triggers arrive from an observable, and what happens when the machine is
+disposed. It builds on [How transitions work](transitions.md). What happens when something throws has a page of
+its own, [How failures surface](error-handling.md), and what may surprise you is collected in
+[FAQ and known differences](faq.md).
+
+You do not need any of this to use a machine: `Fire` works the same whether or not anybody is watching.
+
+## The four streams
+
+| Stream                | What it carries                                              | On subscribing              |
+| --------------------- | ------------------------------------------------------------ | --------------------------- |
+| `States`              | The machine's state, each time it changes                    | The current state, at once  |
+| `Transitioned`        | Each transition or reentry, when the state is reached        | Nothing until the next one  |
+| `TransitionCompleted` | The same, once the entry actions have finished               | Nothing until the next one  |
+| `Errors`              | Each failure of a trigger that came from an observable       | Nothing until the next one  |
+
+```csharp
+using var display = order.States.Subscribe(state => Console.WriteLine($"The order is {state}."));
+
+using var log = order.Transitioned.Subscribe(transition =>
+    Console.WriteLine($"{transition.Source} -> {transition.Destination}"));
+```
+
+The streams are hot: they report what the machine does, whether or not anybody is subscribed. Only `States`
+replays, because a display needs to know where the machine is now; a transition or a failure from the past
+would look like a new one.
+
+Not every result of `Fire` is reported:
+
+| Kind           | `States` | `Transitioned` and `TransitionCompleted` |
+| -------------- | -------- | ---------------------------------------- |
+| `Transitioned` | yes      | yes                                      |
+| `Reentered`    | no, because the state did not change | yes          |
+| `Internal`     | no       | no                                       |
+| `Blocked`      | no       | no                                       |
+| `Queued`       | no       | no; the trigger is reported when it runs |
+
+`Transitioned` therefore carries reentries as well as moves. Use `IsReentry` to tell them apart:
+
+```csharp
+using var moves = order.Transitioned
+    .Where(transition => !transition.IsReentry)
+    .Subscribe(transition => Console.WriteLine($"Moved to {transition.Destination}."));
+```
+
+The [StreamComparison sample](../../samples/StreamComparison/README.md) prints these tables from a running
+machine.
+
+## When subscribers are notified
+
+Subscribers are called on the thread that fires the trigger, before `Fire` returns, and always at the same
+points in the [order of operations](transitions.md#the-order-of-operations):
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Caller
+    participant Machine
+    participant Actions
+    participant Subscribers
+    Caller->>Machine: Fire(trigger)
+    Machine->>Actions: the source's OnExit actions, then the transition action
+    Note over Machine: commit: State = destination
+    Machine->>Subscribers: Transitioned
+    Machine->>Subscribers: States, if the state changed
+    Machine->>Actions: the destination's OnEntry actions, then its OnEntryFrom actions for this trigger
+    Machine->>Subscribers: TransitionCompleted
+    Machine-->>Caller: Transition
+```
+
+- `State` is already the destination when a subscriber is called.
+- `OnEntry` actions run every time the state is entered; `OnEntryFrom` actions only when the trigger they name
+  entered it. `TransitionCompleted` comes after both.
+- Subscribers to one stream are called in the order they subscribed.
+- When an action or a subscriber fires another trigger, that trigger's notifications come when it runs, after
+  the current transition has completed.
+- `TransitionCompleted` is skipped when an entry action throws, because that transition did not finish.
+
+Because everything happens inside `Fire`, a subscriber that has been told about a change knows that the machine
+is there now, and there is nothing to wait for in a test.
+
+### Slow subscribers
+
+The other side of that is that a slow subscriber makes `Fire` slow. Move its work to another thread with
+`ObserveOn`:
+
+```csharp
+using var displayThread = new EventLoopScheduler();
+
+using var display = order.States
+    .ObserveOn(displayThread)
+    .Subscribe(state => Redraw(state));
+```
+
+`Fire` then returns without waiting. The subscriber still receives everything in order, but by the time it does
+the machine may have moved on, so use the value it is given rather than reading `State`. An exception it throws
+no longer reaches `Fire`; it is thrown on the scheduler's thread. The
+[SlowDisplay sample](../../samples/SlowDisplay/README.md) shows both versions.
+
+## What a subscriber may do
+
+A subscriber behaves as an action does.
+
+- **Fire a trigger.** It is queued, `Fire` returns a result of kind `Queued`, and it runs when the current
+  trigger finishes.
+- **Throw.** The exception leaves `Fire`, and the rest of the firing is skipped
+  ([Subscribers that throw](error-handling.md#subscribers-that-throw)).
+- **Subscribe or unsubscribe**, for itself or another. Both are also safe from any other thread, at any time,
+  even while a trigger is being fired. A new subscriber to `States` receives the current state and then every
+  later change, with none missed or repeated.
+- **Dispose the machine.** Disposal waits for the current trigger to finish ([Disposal](#disposal)).
+
+## Triggers from observables
+
+`FireFrom` connects an observable to the machine. Each value it emits is fired, as if you had called `Fire`:
+
+```csharp
+using var input = order.FireFrom(triggers);
+```
+
+When the trigger carries a payload, connect an observable of payloads instead:
+
+```csharp
+using var input = order.FireFrom(pay, payments);
+```
+
+- Each value is processed before the source continues, on the thread that emits it, and in order. None is
+  dropped, however fast the source is.
+- One that arrives from inside an action or a subscriber is queued.
+- The result is not reported anywhere. A move shows up on the streams, but a blocked trigger leaves no trace.
+- Disposing the result disconnects that source only. A trigger that is being processed finishes first, together
+  with what it queued.
+- When the source completes, the input ends silently.
+- Connecting a source leaves the configuration open; its first trigger closes it.
+
+A trigger from an observable has no caller to throw to, so its failures go to `Errors`. While nobody is
+subscribed there, they are thrown back into the source:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Source
+    participant Machine
+    participant Errors as Subscribers to Errors
+    Source->>Machine: a trigger
+    alt it succeeds, or is blocked
+        Machine-->>Source: nothing is reported, and the source continues
+    else it fails, and Errors has a subscriber
+        Machine->>Errors: the trigger, payload, state and exception
+        Machine-->>Source: the source continues
+    else it fails, and Errors has no subscriber
+        Machine--xSource: the exception, which usually ends the input
+    end
+```
+
+[Triggers from observables](error-handling.md#triggers-from-observables) covers these paths, and a source that
+fails itself. The [DeviceConnection sample](../../samples/DeviceConnection/README.md) is a small example.
+
+### Sources that emit on several threads
+
+A machine handles one trigger at a time and does not wait its turn: a trigger that arrives while another thread
+is firing fails. Sources that emit on different threads, or a source and code that calls `Fire`, have to take
+turns. There are three ways to arrange that.
+
+**Share one lock.** `Synchronize` holds the lock while a value is processed. Every source needs the same lock, and
+so does any call to `Fire` on another thread:
+
+```csharp
+var gate = new object();
+
+using var left = order.FireFrom(leftTriggers.Synchronize(gate));
+using var right = order.FireFrom(rightTriggers.Synchronize(gate));
+
+lock (gate)
+{
+    order.Fire(OrderTrigger.Submit);
+}
+```
+
+`Synchronize()` without an argument is not enough. It gives each source a lock of its own, which stops that source
+from overlapping itself but not the other one.
+
+**Merge the sources**, when they are all known at the start. `Merge` passes on one value at a time:
+
+```csharp
+using var input = order.FireFrom(leftTriggers.Merge(rightTriggers));
+```
+
+**Use one thread.** `ObserveOn` moves the triggers to a scheduler that runs one thing at a time, so the sources do
+not wait for the machine. Every source needs the same scheduler:
+
+```csharp
+using var machineThread = new EventLoopScheduler();
+
+using var left = order.FireFrom(leftTriggers.ObserveOn(machineThread));
+using var right = order.FireFrom(rightTriggers.ObserveOn(machineThread));
+```
+
+Subscribe to `Errors` when you do this. Otherwise a failure is thrown on the scheduler's thread, where nothing is
+likely to catch it.
+
+The [VenueEntry sample](../../samples/VenueEntry/README.md) feeds one machine from four threads through a shared
+lock.
+
+## Disposal
+
+Disposing a machine completes all four streams and disconnects every source. A machine that nobody watches, and
+that no source feeds, holds nothing that needs disposing.
+
+```csharp
+order.Dispose();
+```
+
+- Every subscriber receives `OnCompleted`, and nothing after it. The streams complete at no other time.
+- Operators that wait for the end do their work then: `Buffer` passes on its last, partly full batch, and
+  `ToList` its list.
+- Disposing never throws, and disposing again does nothing.
+- Afterwards, firing, connecting a source, configuring, reading `State` and subscribing all throw
+  `ObjectDisposedException`.
+
+You can dispose a machine from an action, from a subscriber or from another thread. When a trigger is being fired,
+`Dispose` returns at once and takes effect when that trigger finishes; triggers still queued are discarded:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Caller
+    participant Machine
+    participant Action as An entry action
+    participant Subscribers
+    Caller->>Machine: Fire(trigger)
+    Machine->>Action: run
+    Action->>Machine: Dispose()
+    Machine-->>Action: returns at once
+    Note over Machine: the transition finishes normally
+    Machine->>Subscribers: TransitionCompleted
+    Note over Machine: disconnect the sources, discard queued triggers
+    Machine->>Subscribers: OnCompleted, on every stream
+    Machine-->>Caller: Transition
+```
+
+The [AuditLog sample](../../samples/AuditLog/README.md) disposes its machine this way.
+
+## Compared with Rx's subjects
+
+If you know Rx, `States` will remind you of a `BehaviorSubject` and the other streams of a `Subject`. They behave
+alike in most ways: subscribers are called synchronously on the thread that produces the value, an exception from a
+subscriber reaches that thread, and `BehaviorSubject` and `States` both start with the current value. What differs:
+
+| | Rx's subjects | The machine's streams |
+| --- | --- | --- |
+| Who can send values | Anyone with the subject | Only the machine |
+| Failing | `OnError` ends the stream | Never: `OnError` is not called |
+| Disposing | Subscribers are released without being told | Subscribers receive `OnCompleted` |
+| A subscriber that throws on the first value of `BehaviorSubject` or `States` | Stays subscribed | Is not subscribed |
+| A subscriber that throws while completing | The exception reaches the caller, and later subscribers are not completed | The exception is ignored, and the others still complete |
+
+The reasons are in the [FAQ](faq.md#coming-from-rxnet).
+
+## Where the rules are decided
+
+- [ADR-0007](../adr/ADR-0007-notifications-are-delivered-synchronously-at-fixed-points.md): notifications are
+  delivered synchronously, at fixed points.
+- [ADR-0008](../adr/ADR-0008-observable-trigger-input-is-a-subscription-made-by-the-machine.md): how triggers
+  arrive from observables, and where their failures go.

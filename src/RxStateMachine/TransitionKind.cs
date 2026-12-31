@@ -32,8 +32,8 @@ public enum TransitionKind
     Blocked,
 
     /// <summary>
-    /// The trigger was fired from inside an action while another trigger was being processed, so it was queued
-    /// to run after the current firing's last entry action, before the outermost fire returns. Nothing has run
+    /// The trigger was fired from inside an action or a subscriber while another trigger was being processed, so it
+    /// was queued to run after the current firing's last entry action, before the outermost fire returns. Nothing has run
     /// for it yet; the destination equals the source.
     /// </summary>
     Queued

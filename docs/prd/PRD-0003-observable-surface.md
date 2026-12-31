@@ -1,8 +1,8 @@
 # Observable Surface and Trigger Input PRD
 
-**Status:** In Progress
+**Status:** Complete
 **Priority:** High
-**Last Updated:** 2026-12-30
+**Last Updated:** 2026-12-31
 <!-- **Amended:** <yyyy-mm-dd> — <count> amendments, see [Amendments](#amendments). Uncomment only once the document is Complete and a later change has overtaken it. -->
 **Feature ID:** 0003
 **Discovery:** complete
@@ -88,7 +88,7 @@ recorded in the public API files and XML documentation.
 
 ### C. Subscribers
 
-- **C1.** An exception thrown by a subscriber propagates out of `Fire` unwrapped, exactly as an action's exception does: the state is left as for a fault at that point, the subscribers after it miss that notification, the remaining actions are skipped, and `TransitionCompleted` is not notified. The subscriber that threw stays subscribed. A stream not yet notified is not notified either: when a subscriber to `Transitioned` throws, `States` subscribers miss that change until the next one, while `State` and a new subscriber to `States` give the new state.
+- **C1.** An exception thrown by a subscriber propagates out of `Fire` unwrapped, exactly as an action's exception does: the state is left as for a fault at that point, the subscribers after it miss that notification, the remaining actions are skipped, and `TransitionCompleted` is not notified. The subscriber that threw stays subscribed. A stream not yet notified is not notified either: when a subscriber to `Transitioned` throws, `States` subscribers miss that change until the next one, while `State` and a new subscriber to `States` give the new state. When a new subscriber to `States` throws while receiving the current state, the exception leaves `Subscribe` unwrapped and the subscription is removed, because the caller has nothing to dispose it with.
 - **C2.** A trigger fired from inside a notification is queued, as one fired from an action is: that `Fire` returns `Queued`, and the trigger runs when the current one completes.
 - **C3.** Subscribing and disposing a subscription are safe from any thread at any time, including while another thread is firing. A new subscriber to `States` receives the current state and then every later change, with none missed or duplicated.
 
@@ -102,7 +102,7 @@ recorded in the public API files and XML documentation.
 
 ### E. Observable trigger input
 
-- **E1.** `FireFrom(source)` connects an observable of triggers, and `FireFrom(trigger, payloads)` an observable of payloads for a trigger whose payload type is declared. Each returns an `IDisposable` that stops that input only ([ADR-0008](../adr/ADR-0008-observable-trigger-input-is-a-subscription-made-by-the-machine.md)).
+- **E1.** `FireFrom(source)` connects an observable of triggers, and `FireFrom(trigger, payloads)` an observable of payloads for a trigger whose payload type is declared. Each returns an `IDisposable` that stops that input only ([ADR-0008](../adr/ADR-0008-observable-trigger-input-is-a-subscription-made-by-the-machine.md)). When a source throws while it is being subscribed to, for example because a trigger it emitted at once failed, the exception leaves `FireFrom` and that input ends, because the caller has nothing to dispose it with.
 - **E2.** Each element is processed exactly as `Fire` would process it, synchronously inside the source's `OnNext`, in the order the source emits.
 - **E3.** A blocked or internal result from an input trigger is not reported anywhere.
 - **E4.** After an input failure that is published on `Errors`, the input stays connected and processes later elements.
@@ -116,11 +116,11 @@ recorded in the public API files and XML documentation.
 
 - **F1.** The machine implements `IDisposable`. Disposing it completes every stream (existing subscribers receive `OnCompleted` and no further state) and ends every input. A second `Dispose` does nothing.
 - **F2.** After disposal, `Fire`, `FireFrom`, `Configure`, `SetTriggerPayload` and reading `State` throw `ObjectDisposedException`, and so does subscribing to any stream, as a disposed Rx subject's `Subscribe` and `BehaviorSubject.Value` do.
-- **F3.** `Dispose` never throws. Called from inside a firing (an action or a subscriber), or from another thread while a firing is in progress, it takes effect when the current trigger finishes; triggers still queued are discarded. An exception thrown while a subscriber is completing is ignored, and the remaining subscribers still complete.
+- **F3.** `Dispose` never throws. Called from inside a firing (an action or a subscriber), or from another thread while a firing is in progress, it takes effect when the current trigger finishes; triggers still queued are discarded. An exception thrown while a subscriber is completing is ignored, and the remaining subscribers still complete. An exception a source throws while it is being unsubscribed is ignored too, and the remaining inputs still end.
 
 ### G. Benchmarks and allocation history
 
-- **G1.** The benchmark project gains benchmarks for a transition observed by subscribers, reporting allocated bytes. No allocation or latency requirement applies. The end of delivery records an entry in `docs/allocation-history.md`, and the before/after comparison of `testing.md` rule 26 is made.
+- **G1.** The benchmark project gains benchmarks for a transition observed by subscribers, reporting allocated bytes. No allocation or latency requirement applies. The end of delivery records an entry in `docs/allocation-history.md`, and the before/after comparison of `testing.md` rule 26 is made. The same page gains one set of representative timings, measured on the final engine, with the hardware and runtime they came from and a note that readers should run the benchmarks themselves.
 
 ### H. Samples and documentation
 
@@ -138,7 +138,7 @@ recorded in the public API files and XML documentation.
 - **H5.** XML documentation on every new public member says whether its stream is hot or cold, whether it replays, when it completes, on which thread it is notified, and what throws. `FireFrom` documents source errors and completion and shows `Do`, `Catch` and `Retry` on the source for a consumer who wants to recover. `States` says that it carries the current state and each change, not the list of configured states. The `Transitioned` stream says that it also carries reentries, which the `Transitioned` kind excludes.
 - **H6.** `docs/explanation/faq.md`, titled *FAQ and known differences*: short questions and answers for the whole library, each linking to the page that explains the behaviour in full. Later features add to it. Each statement about another library is checked against its documentation or source, and says what that library does and why this one differs. `docs/README.md` lists the page. It covers at least:
   - **For Stateless users:** a refused trigger returns `Blocked` rather than throwing; the `Transitioned` kind excludes reentry; triggers fired during a firing are already queued, as with `FiringMode.Queued`; `States` is the live state, not the list of configured states; there is no `Ignore`, and an internal transition with no action takes its place.
-  - **For Rx.NET users:** disposing the machine completes its subscribers, where a disposed subject sends nothing; an exception thrown while a subscriber is completing is ignored; a chain of operators detaches when its subscriber throws, while a direct subscription stays; only `States` replays; no stream calls `OnError`, so `Catch` and `Retry` on one have nothing to act on.
+  - **For Rx.NET users:** disposing the machine completes its subscribers, where a disposed subject sends nothing; an exception thrown while a subscriber is completing is ignored; a chain of operators detaches when its subscriber throws, while a direct subscription stays; a subscriber that throws on the first value of `States` is removed, where a `BehaviorSubject` keeps it; only `States` replays; no stream calls `OnError`, so `Catch` and `Retry` on one have nothing to act on.
   - **For ReactiveUI users:** how `Errors` compares with `ThrownExceptions`, and `FireFrom` with `InvokeCommand`.
   - **Scenarios for anyone:** a throwing subscriber stops the transition, and `States` can miss that change; an input failure nobody watches usually ends the input; a blocked input trigger leaves no trace; a failure of `Fire` never appears on `Errors`; the `Transitioned` stream carries reentries; sources that emit from several threads need one lock shared by every input (`Synchronize(gate)`), `Merge` or `ObserveOn`, because a separate `Synchronize()` on each input does not stop two inputs from overlapping; `ToList` and `LastAsync` wait until the machine is disposed; `Dispose` called from another thread during a firing returns before the streams complete.
 - **H7.** Every sample, the three existing ones included, has its own `README.md`: a short overview to read before the source, saying what the sample does, why it exists (what it demonstrates), how to run it and where to read more. `samples/README.md` stays the index and links to each. Rule 27 of [testing.md](../standards/testing.md) says that a sample has a readme.
@@ -159,39 +159,68 @@ recorded in the public API files and XML documentation.
 - **I12.** `Dispose` is called from a subscriber, from an action, or from another thread during a firing — F3.
 - **I13.** Subscribing, firing, reading `State` or connecting an input after disposal — `ObjectDisposedException` (F2).
 - **I14.** A subscriber to `Errors` throws — the exception propagates into the source (D4).
+- **I15.** A subscriber to `States` throws while it receives the current state — the exception leaves `Subscribe`, and that subscriber receives nothing more (C1).
+- **I16.** A source emits a trigger while it is being subscribed to, and the trigger fails with `Errors` unwatched — the exception leaves `FireFrom`, and nothing more is taken from that source (E1, D3).
 
 ## Requirement Coverage
 
-Planned; completed during delivery. SM is `StateMachineFixture` in `tests/RxStateMachine.Tests/`; the
-name after each is the nested test class to be added.
+Every requirement and edge case above, with the tests, page, sample or manual scenario that fails if it
+stops holding. SM is `StateMachineFixture` in `tests/RxStateMachine.Tests/`; the name after it is the
+nested test class.
 
 | Requirement | Verified by |
 | ----------- | ----------- |
-| A1 | SM.States: current state on subscribe, then each change; the public API files show no `IObservable<TState>` on the machine |
-| A2 | SM.Transitioned, SM.TransitionCompleted, SM.Errors: no replay to a late subscriber |
-| A3 | The public API files (no subject or observer exposed); SM stream tests composing with Rx operators |
-| A4 | SM.Disposal: every stream completes; no stream test sees `OnError` |
-| A5 | SM.Fire, `IsReentry` for each kind; the XML documentation, manual test A2 |
-| B1 | SM.Notifications: delivered before `Fire` returns, on the firing thread |
-| B2, B3 | SM.Notifications: the order around the commit and after the last entry action |
-| B4, B5 | SM.Transitioned and SM.States: blocked, internal and queued results absent; reentry not re-emitted on `States` |
-| B6 | SM.Notifications: queued triggers notified in firing order |
-| B7 | SM.Notifications: faults before and after the commit |
+| A1 | SM.States: the initial state, only the current state for a late subscriber, then each change; the public API files show no `IObservable<TState>` on the machine |
+| A2 | The `…Not_Replay…` tests in SM.Transitioned, SM.TransitionCompleted and SM.Errors |
+| A3 | The public API files (no subject or observer exposed); SM.States.Should_Compose_With_Standard_Operators; SM.Errors.Should_Not_Overlap_Notifications… |
+| A4 | SM.Disposal.Should_Complete_Every_Stream and …A_Chain_Of_Operators; no call to `OnError` in the library |
+| A5 | SM.IsReentry, one test per kind; the XML documentation, manual test A2 |
+| B1 | SM.Notifications: on the firing thread, and waiting for a slow subscriber |
+| B2, B3 | SM.Notifications.Should_Arrive_At_Fixed_Points_In_The_Transition_Order |
+| B4 | SM.Transitioned and SM.TransitionCompleted, `Should_Notify_Only_Of_Changes_Of_State_And_Reentries` |
+| B5 | SM.States.Should_Not_Notify_When_The_State_Did_Not_Change |
+| B6 | SM.Notifications.Should_Follow_The_Firing_Order_Of_Queued_Triggers |
+| B7 | SM.Notifications: an action that throws before the commit, and an entry action that throws |
 | B8 | The public API files: no timestamp member and no scheduler parameter |
-| C1 | SM.Subscribers: the exception propagates unchanged, the state left, later subscribers skipped, completed not notified, the subscriber still subscribed |
-| C2 | SM.Subscribers: a trigger fired from a notification returns `Queued` and runs next |
-| C3 | SM.Subscribers: subscribing and unsubscribing from another thread during a firing; a stress test in the default run, with 10,000 transitions over numbered states on one thread while four threads subscribe to `States` and unsubscribe, each subscription seeing consecutive states, seeded with the seed written to the output |
-| D1–D5 | SM.Errors: each kind of input failure, nothing from `Fire`, the rethrow with no subscriber, a throwing `Errors` subscriber, queued triggers of mixed origin |
-| E1–E9 | SM.FireFrom: plain and payload sources, processing as `Fire`, dropped results, staying connected, source errors and completion, another thread, a fast source, disposing mid-firing, several sources |
-| F1–F3 | SM.Disposal: completion, a subscriber that throws while completing, idempotence, every member afterwards, disposing from an action, a subscriber and another thread |
-| G1 | The benchmark project, built by `build.ps1`; the allocation-history entry |
+| C1 | SM.Subscribers: an exception from each stream, what it skips, the subscriber kept, the state a new subscriber then receives, and a new `States` subscriber that throws removed |
+| C2 | SM.Subscribers.Should_Queue_A_Trigger_Fired_From_A_Notification |
+| C3 | SM.Subscribers: subscribing and unsubscribing from another thread during a firing, and the stress test Should_Receive_Consecutive_States_While_Other_Threads_Subscribe_And_Unsubscribe |
+| D1 | SM.Errors, one test per kind of failure, `null` triggers included. A payload of the wrong type cannot reach the machine: `FireFrom` checks the type when it connects (SM.FireFrom) |
+| D2 | SM.Errors: a failure of `Fire`, of a trigger queued by `Fire`, and of a trigger an action fired during an input trigger |
+| D3 | SM.Errors: thrown into the source with its original stack trace, and again when the last subscriber leaves |
+| D4 | SM.Errors.Should_Throw_The_Exception_Of_An_Errors_Subscriber_Into_The_Source_Without_Reporting_It |
+| D5 | SM.Errors: an input trigger queued during a `Fire`, watched and unwatched, the rest discarded |
+| E1 | SM.FireFrom: both overloads, the argument checks, and a source that fails while it is subscribed to |
+| E2, E7 | SM.FireFrom: each trigger processed before the source continues, each payload, and a long source in order |
+| E3 | SM.FireFrom.Should_Not_Report_Blocked_And_Internal_Results |
+| E4 | SM.Errors.Should_Keep_The_Input_Connected_After_A_Reported_Failure |
+| E5 | SM.FireFrom: a source error rethrown with its stack trace, ending that input only; completion silent |
+| E6 | SM.Errors.Should_Report_A_Trigger_That_Arrives_While_Another_Thread_Is_Firing; SM.FireFrom, a trigger emitted from inside an action |
+| E8 | SM.FireFrom.Should_Finish_The_Trigger_And_What_It_Queued_When_Its_Input_Is_Disposed_Meanwhile |
+| E9 | SM.FireFrom: two sources in arrival order, and one input disposed, failed or completed without the other |
+| F1 | SM.Disposal: every stream completes, every input ends, disposing again does nothing |
+| F2 | The `Should_Throw_When_…` tests in SM.Disposal, one per member and stream |
+| F3 | SM.Disposal: disposed from an action, a subscriber and another thread, queued triggers discarded, a subscriber that throws while completing, a source that throws while it is unsubscribed, and two races on real threads |
+| G1 | The benchmark project, built by `build.ps1`; the entry and the representative timings in `docs/allocation-history.md` |
 | H1 | The seven samples, run by the build's "Run the samples" step; `samples/README.md` |
 | H2 | Both readmes; the `docs-check` readme-example check; manual test A1 |
-| H3, H4 | The two pages and `docs/README.md`; manual test B1 |
+| H3, H4, H6 | The three pages and `docs/README.md`; manual test B1 |
 | H5 | The XML documentation; manual test A2 |
-| H6 | The page and `docs/README.md`; manual test B1 |
 | H7 | The ten sample readmes and `samples/README.md`; manual test B2 |
-| I1–I14 | The fixture classes named for the requirements each case cites |
+| I1 | SM.States.Should_Give_A_Late_Subscriber_Only_The_Current_State; the A2 tests |
+| I2 | SM.Subscribers.Should_Receive_The_New_State_Once_When_Subscribing_From_A_Transitioned_Notification |
+| I3 | SM.Notifications.Should_Wait_For_A_Slow_Subscriber_Before_Continuing; the SlowDisplay sample |
+| I4, I5 | The B4 and B5 tests; SM.IsReentry; the StreamComparison sample |
+| I6 | SM.Errors.Should_Report_A_Subscriber_That_Throws; the D3 tests |
+| I7 | SM.Subscribers.Should_Discard_A_Trigger_Fired_From_A_Notification_When_A_Later_Subscriber_Throws |
+| I8 | SM.Errors: overlapping threads, a shared `Synchronize` lock and merged sources; the VenueEntry sample |
+| I9 | SM.FireFrom.Should_Process_Two_Sources_In_The_Order_Their_Triggers_Arrive |
+| I10 | SM.Errors.Should_Report_A_Trigger_The_State_Does_Not_Handle |
+| I11 | The E8 test |
+| I12, I13 | The F3 and F2 tests |
+| I14 | The D4 test |
+| I15 | SM.Subscribers.Should_Remove_A_States_Subscriber_That_Throws_On_The_Current_State |
+| I16 | SM.FireFrom.Should_End_The_Input_When_A_Trigger_Fails_While_The_Source_Is_Subscribed_To |
 
 ## Out of Scope
 
@@ -267,15 +296,28 @@ name after each is the nested test class to be added.
 
 ### Setup
 
-1. Run `pwsh ./build.ps1` on the delivery branch and note the packed `RxStateMachine` package in the build output.
-2. Create a new console project outside the repository, named **the consumer** below, with a local package source pointing at that output.
-3. Delete `rxstatemachine` from the global NuGet cache (`%USERPROFILE%\.nuget\packages\rxstatemachine`) before adding the package, because the version does not change between builds; `dotnet build-server shutdown` releases any locked files.
+1. Run `pwsh ./consumer.ps1` on the delivery branch ([packaging.md](../standards/packaging.md) rule 10). It builds and packs the library.
+2. If it asks which cached version to delete, press Enter to accept the one just built. It does not ask when none is cached.
+3. Give it a folder outside the repository, and press Enter to accept the default name. The project it creates, named **the consumer** below, already references the package.
 
 ### A. Consuming the package
 
-- **A1 — The observable examples.** Add the packed package to the consumer and paste the package readme's state-subscription and observable-input excerpts, with the types they use, into `Program.cs`.
+- **A1 — The observable examples.** Replace the consumer's `Program.cs` with the three code blocks under "Watching a machine, and driving it from an observable" in the package readme (`src/RxStateMachine/README.md`), in order: the state subscription, the observable input, which calls `FireFrom`, and the types they use.
   Expected: it builds with no warnings and prints what the readme says.
-- **A2 — IntelliSense.** Hover over `States`, `Transitioned`, `TransitionCompleted`, `Errors`, `FireFrom`, `Dispose` and `Transition.IsReentry`.
+- **A2 — IntelliSense.** A1 uses only some of the new members, so add these lines to its `Program.cs`, after the call to `FireFrom` and before the type declarations:
+
+  ```csharp
+  using var moves = device.Transitioned.Subscribe(transition =>
+      Console.WriteLine($"Moved to {transition.Destination}; reentry: {transition.IsReentry}."));
+
+  using var completions = device.TransitionCompleted.Subscribe(transition =>
+      Console.WriteLine($"Finished moving to {transition.Destination}."));
+
+  device.Fire(DeviceEvent.Dropped);
+  device.Dispose();
+  ```
+
+  Then hover over `States`, `Transitioned`, `TransitionCompleted`, `Errors`, `FireFrom`, `Dispose` and `IsReentry`.
   Expected: each says whether its stream replays, when it completes, on which thread it is notified and what throws; `FireFrom` shows how to recover from a source error; `IsReentry` explains what `Transitioned` means; `States` and `Transitioned` say what they carry.
 
 ### B. Documentation
@@ -287,16 +329,19 @@ name after each is the nested test class to be added.
 
 ### Cleanup
 
-- Delete the consumer project and the local package source.
+- Delete the consumer's folder.
 
 ### Results
 
+Run on 2026-12-31 by the maintainer, on Windows with the .NET 11.0.101 SDK, against a package built from the
+delivery branch.
+
 | ID | Scenario | Result | Notes |
 | -- | -------- | ------ | ----- |
-| A1 | Consuming the package | | |
-| A2 | Consuming the package | | |
-| B1 | Documentation | | |
-| B2 | Documentation | | |
+| A1 | Consuming the package | Pass | The step did not say which of the readme's code blocks to paste; it now names them |
+| A2 | Consuming the package | Pass | A1's code uses only some of the new members; the step now gives the rest |
+| B1 | Documentation | Pass | The flowchart in `error-handling.md` was hard to follow where two lines crossed, so its arrows were reordered |
+| B2 | Documentation | Pass | `samples/README.md` now lists the samples alphabetically |
 
 ## Amendments
 
@@ -308,15 +353,42 @@ None.
 
 ## Verification Evidence
 
-<Filled in by the delivery skill at close-out, from the stage plan. This is the part of the plan that
-cannot be reconstructed once it is deleted.>
+Each fault was injected on 2026-12-30 and 2026-12-31 against the finished library code (`7f1fe65`), one at
+a time in a copy of the repository, and the whole test project was run on `net10.0`. The full suite of 401
+tests passes unbroken on `net10.0` and `net11.0`. Coverage of the library is 100% of branches and 99.7% of
+lines; the two uncovered lines are closing braces after a statement that always throws.
 
 ### Deliberately broken, one at a time
 
-| Fault introduced | What the suite answered | Verdict  |
-| ---------------- | ----------------------- | -------- |
-| <fault>          | <failure observed>      | <proved> |
+| Fault introduced | What the suite answered | Verdict |
+| ---------------- | ----------------------- | ------- |
+| `States` is notified before `Transitioned` | 13 fail, among them three Disposal tests that record every stream | Proved (B2) |
+| `TransitionCompleted` is notified before the entry actions | 7 fail, among them Notifications.Should_Arrive_At_Fixed_Points_In_The_Transition_Order | Proved (B3) |
+| A reentry notifies `States` | 2 fail, among them States.Should_Not_Notify_When_The_State_Did_Not_Change | Proved (B5, I4) |
+| A subscriber's exception is swallowed | 12 fail, among them Errors.Should_Report_A_Subscriber_That_Throws | Proved (C1, D4, I6, I14) |
+| A new `States` subscriber that throws is kept | 1 fails: Subscribers.Should_Remove_A_States_Subscriber_That_Throws_On_The_Current_State | Proved (C1, I15) |
+| The lock in the states stream is removed | 1 fails: the stress test in Subscribers | Proved (C3) |
+| The lock in the errors stream is removed | 1 fails: Errors.Should_Not_Overlap_Notifications_When_Triggers_Fail_On_Several_Threads | Proved (A3) |
+| An input failure nobody watches is lost | 4 fail, among them Errors.Should_Throw_Into_The_Source_Again_When_The_Last_Subscriber_Leaves | Proved (D3, D5) |
+| Every failure of a queued trigger is published | 1 fails: Errors.Should_Not_Report_A_Failure_Of_A_Trigger_Queued_By_Fire_During_A_Fire | Proved (D2) |
+| A queued trigger's origin is ignored | 1 fails: Errors.Should_Report_An_Input_Trigger_Queued_During_A_Fire_And_Discard_The_Rest | Proved (D5) |
+| The queue is kept when an input trigger fails | 2 fail: both `…Discard_The_Rest` tests in Errors | Proved (D5) |
+| A trigger may be fired from a destination function | 2 fail: Errors.Should_Report_A_Trigger_That_Arrives_From_Inside_A_Destination_Function, and the same check for `Fire` | Proved (D1) |
+| A source's error is swallowed | 3 fail, among them FireFrom.Should_Rethrow_A_Source_Error_With_Its_Stack_Trace | Proved (E5) |
+| An input is kept when its source throws on subscribing | 1 fails: FireFrom.Should_End_The_Input_When_A_Trigger_Fails_While_The_Source_Is_Subscribed_To | Proved (E1, I16) |
+| A disposed input still takes elements | 5 fail, among them FireFrom.Should_End_Only_The_Input_Whose_Source_Completed | Proved (E5, E9) |
+| Disposal takes effect during the firing | 5 fail, among them Disposal.Should_Finish_The_Current_Trigger_When_Disposed_From_An_Action | Proved (F3, I12) |
+| Queued triggers run after disposal | 1 fails: Disposal.Should_Discard_The_Triggers_Queued_When_Disposed_From_An_Action | Proved (F3) |
+| A completing subscriber's exception escapes | 1 fails: Disposal.Should_Complete_The_Remaining_Subscribers_When_One_Throws_While_Completing | Proved (F3) |
+| Disposal does not complete the streams | 3 fail, among them Disposal.Should_Complete_Every_Stream; the run then waited for a completion that never came and was stopped | Proved (A4, F1) |
+| Disposal does not end the inputs | 4 fail, among them Disposal.Should_End_Every_Input | Proved (F1) |
+| A disposed machine is still usable | 5 fail, among them Disposal.Should_Throw_When_A_Trigger_Is_Fired | Proved (F2, I13) |
+| A request to dispose that arrives as a firing ends is missed | Missed on the first run, then caught in 23 of 23, 10 of them with three suites running at once: Disposal.Should_Complete_Once_When_Disposed_As_Another_Thread_Fires | Proved, with the limit below (F3) |
 
 ### What the evidence cannot show
 
-- <limit>
+- The test of a request to dispose that arrives as a firing ends depends on two threads meeting. It caught the fault in 23 of 24 runs, so one green run does not prove that window is safe.
+- The faults were run on Windows and on `net10.0` only. The full suite passes on `net10.0` and `net11.0`, and CI runs it on Ubuntu as well, but no fault was injected there.
+- The faults were run through the test project, not the whole `build.ps1`; the build, formatting and pack steps were proven green, not broken.
+- No fault was injected at the close for the point at which a subscriber is removed (C1's kept subscribers, I7), the order of two sources (E9, I9), or the documentation. Each has tests, `docs-check` or a manual scenario, but those were not shown to fail at the close. During delivery each new sample was broken once, and each then exited with a non-zero code.
+- The timings and allocated bytes are one machine's, and no latency or allocation requirement applies.

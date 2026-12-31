@@ -29,13 +29,13 @@ order.Configure(OrderState.Draft)
     .OnExit(() => Console.WriteLine($"The order is locked with {items.Count} item(s)."))
     // ...Submit moves the order to Submitted, but only if the guard (the condition) returns true. The text
     // describes the guard; when it fails, the result lists this text so the caller can say why.
-    .PermitIf(OrderTrigger.Submit, OrderState.Submitted, () => items.Count > 0, "the order has at least one item");
+    .PermitIf(OrderTrigger.Submit, OrderState.Submitted, () => items.Count > 0, "the order must have at least one item");
 
 // While the order is Submitted, Pay has two possible outcomes. The guards are checked in the order they
 // were added, and the first that passes decides where the machine goes.
 order.Configure(OrderState.Submitted)
     // A payment that covers the total moves the order to Paid. The guard receives the Payment itself.
-    .PermitIf(pay, OrderState.Paid, payment => payment.Amount >= OrderTotal, "the payment covers the total")
+    .PermitIf(pay, OrderState.Paid, payment => payment.Amount >= OrderTotal, "the payment must cover the total")
     // The fallback: when no guard for Pay passes, go to PaymentDeclined instead of being blocked. Its action
     // runs during that transition, and also receives the payment.
     .PermitOtherwise(pay, OrderState.PaymentDeclined, payment => Console.WriteLine($"A payment of {payment.Amount} was declined."));
@@ -43,7 +43,7 @@ order.Configure(OrderState.Submitted)
 // After a declined payment, the customer can pay again. This state has no fallback, so a second short
 // payment would be blocked rather than declined.
 order.Configure(OrderState.PaymentDeclined)
-    .PermitIf(pay, OrderState.Paid, payment => payment.Amount >= OrderTotal, "the payment covers the total");
+    .PermitIf(pay, OrderState.Paid, payment => payment.Amount >= OrderTotal, "the payment must cover the total");
 
 order.Configure(OrderState.Paid)
     // An entry action that runs only when Paid is entered through Pay; it receives the payment that got

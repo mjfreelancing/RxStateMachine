@@ -314,6 +314,12 @@ dated section saying what changed that may affect the results, then a table of a
 benchmark with one column per runtime tested that day. It is kept for reference, never a baseline or a
 gate.
 
+The same page opens with one set of representative timings: the mean time of every benchmark, with the
+processor, operating system, SDK and date. It is replaced, never added to, whenever an entry is recorded,
+because timings from different runs are not comparable. It shows the order of magnitude only, is never a
+baseline or a gate, and tells readers to run the benchmarks themselves, because results depend on the
+hardware, the runtime and the load.
+
 ## Samples
 
 ### 27. Samples run as smoke checks, never as the only test
@@ -322,6 +328,10 @@ Each sample is a small console app that runs to completion and exits with code 0
 sample is built and run by the build script, locally and in CI ([build.md](build.md)), so a sample cannot
 silently stop working. A sample is not where behaviour is proven: everything a sample shows is also
 covered by the test suite.
+
+Each sample has its own `README.md`, a short overview to read before the source: what the sample does, why it
+exists (what it demonstrates), how to run it and where to read more. It does not repeat the code or its
+comments.
 
 The samples area is created with the first sample, by the PRD that ships it, together with the step
 that runs it. There is no empty placeholder before then. Each PRD says which samples it ships, if any;
