@@ -175,30 +175,63 @@ The device is Online.
 ### Asking what is allowed
 
 A machine can say what it would do with a trigger before you fire it, so a user interface does not have to repeat its rules.
-This excerpt is from the [WizardButtons sample](https://github.com/mjfreelancing/RxStateMachine/blob/main/samples/WizardButtons/Program.cs), in which
-the Back, Next and Submit buttons of a wizard follow the machine:
+This example, from the
+[WizardButtons sample](https://github.com/mjfreelancing/RxStateMachine/blob/main/samples/WizardButtons/Program.cs), asks why the Next button of a
+wizard is disabled:
 
 ```csharp
+using RxStateMachine;
+
+var form = new DetailsForm("");
+var isTermsAccepted = false;
+
+using var wizard = new StateMachine<WizardStep, WizardTrigger>(WizardStep.Details);
+
 // Next carries the form, so whether it is allowed depends on what the user has typed.
 var next = wizard.SetTriggerPayload<DetailsForm>(WizardTrigger.Next);
 
 wizard.Configure(WizardStep.Details)
     .PermitIf(next, WizardStep.Review, details => details.Name.Length > 0, guardDescription: "a name must be given");
-```
 
-A question about one trigger says whether it would be accepted, and if not, why. Here the form is still empty:
+wizard.Configure(WizardStep.Review)
+    .Permit(WizardTrigger.Back, WizardStep.Details)
+    .InternalTransition(WizardTrigger.AcceptTerms, () => isTermsAccepted = true)
+    .PermitIf(WizardTrigger.Submit, WizardStep.Submitted, () => isTermsAccepted, guardDescription: "the terms must be accepted");
 
-```csharp
+// Next is disabled, and the machine can say why. This asks about one trigger, with its payload.
 var refusal = wizard.EvaluateTrigger(next, form);
 Console.WriteLine($"          Next is disabled because {string.Join(", ", refusal.FailedGuards)}.");
 ```
+
+These are the types it uses:
+
+```csharp
+internal enum WizardStep
+{
+    Details,
+    Review,
+    Submitted
+}
+
+internal enum WizardTrigger
+{
+    Back,
+    Next,
+    Submit,
+    AcceptTerms
+}
+
+internal sealed record DetailsForm(string Name);
+```
+
+It prints:
 
 ```text
           Next is disabled because a name must be given.
 ```
 
-To keep every button up to date, subscribe to `TriggerEvaluations`. It delivers what the machine would do with each trigger, once
-now and again after each trigger that changes it:
+To keep every button up to date, the sample subscribes to `TriggerEvaluations`. It delivers what the machine would
+do with each trigger, once now and again after each trigger that changes it:
 
 ```csharp
 using var watching = wizard.TriggerEvaluations.Subscribe(evaluations =>

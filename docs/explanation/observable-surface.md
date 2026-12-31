@@ -237,8 +237,8 @@ order.Dispose();
 - Operators that wait for the end do their work then: `Buffer` passes on its last, partly full batch, and
   `ToList` its list.
 - Disposing never throws, and disposing again does nothing.
-- Afterwards, firing, connecting a source, configuring, reading `State`, asking about triggers and subscribing all throw
-  `ObjectDisposedException`.
+- Afterwards, firing, connecting a source, configuring, reading `State`, asking about triggers or the definition, and
+  subscribing all throw `ObjectDisposedException`.
 
 You can dispose a machine from an action, from a subscriber or from another thread. When a trigger is being fired,
 `Dispose` returns at once and takes effect when that trigger finishes; triggers still queued are discarded:

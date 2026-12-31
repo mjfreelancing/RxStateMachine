@@ -295,7 +295,7 @@ sequenceDiagram
     Caller->>Machine: Fire(trigger)
     Machine->>Actions: exit actions, then the transition action
     Note over Machine: commit: State = destination
-    Machine->>Subscribers: Transitioned, then States
+    Machine->>Subscribers: Transitioned, then States if the state changed
     Machine->>Actions: entry actions
     Machine->>Subscribers: TransitionCompleted
     opt TriggerEvaluations has a subscriber

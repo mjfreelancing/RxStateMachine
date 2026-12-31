@@ -106,7 +106,8 @@ When a trigger is fired, the machine:
    once, so every action below sees the same destination.
 3. Runs the **source's exit actions** (`OnExit`).
 4. Runs the **transition action**, if the registration has one.
-5. **Commits**: `State` becomes the destination, and subscribers to `Transitioned` and then `States` are notified.
+5. **Commits**: `State` becomes the destination, and subscribers to `Transitioned` and then, if the state changed, `States`
+   are notified.
 6. Runs the **destination's entry actions** (`OnEntry`), which run whichever trigger was fired.
 7. Runs the destination's **entry actions for this trigger** (`OnEntryFrom`). Those registered for other triggers
    are skipped. Subscribers to `TransitionCompleted` are then notified.
@@ -201,7 +202,8 @@ fault happened:
 - **Before the commit** (a guard, a dynamic-destination function, an exit action or the transition
   action): the state is unchanged, still the source.
 - **After the commit** (an entry action, or a [subscriber](error-handling.md#subscribers-that-throw)): the machine
-  stays in the destination, because it has already arrived.
+  stays in the destination, because it has already arrived. A subscriber to `Blocked` is the exception: nothing moved, so
+  the state is unchanged.
 
 ```mermaid
 sequenceDiagram

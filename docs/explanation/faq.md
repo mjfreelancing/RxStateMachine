@@ -182,8 +182,9 @@ silent drop. A refused trigger is reported on `Blocked`. See [Triggers from obse
 
 ### Can a subscriber stop a transition?
 
-Yes, by throwing: the exception leaves `Fire`, and the entry actions do not run. The state has changed by then, but when
-the subscriber was watching `Transitioned`, subscribers to `States` miss that change until the next one. Catch
+Yes, by throwing: the exception leaves `Fire`, and what is left of the transition is skipped. For a subscriber to
+`Transitioned` or `States`, that includes the entry actions. The state has changed by then, but when the subscriber was
+watching `Transitioned`, subscribers to `States` miss that change until the next one. Catch
 exceptions inside a subscriber that should not have this power.
 See [Subscribers that throw](error-handling.md#subscribers-that-throw).
 

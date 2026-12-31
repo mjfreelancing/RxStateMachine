@@ -126,7 +126,8 @@ it is unchanged.
 using var saving = order.Transitioned.Subscribe(transition => Save(transition)); // if Save throws, Fire throws
 ```
 
-- The subscribers after it are not told about that transition, and the entry actions do not run.
+- The subscribers after it are not told about that transition. When it was watching `Transitioned` or `States`, the entry
+  actions do not run either; subscribers to `TransitionCompleted` and `TriggerEvaluations` are notified after them.
 - `Transitioned` is notified before `States`, so when a subscriber to `Transitioned` throws, subscribers to
   `States` miss that change. They receive the next one; `State`, and a new subscriber to `States`, are correct
   throughout.

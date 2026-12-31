@@ -329,7 +329,7 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
     /// <para>
     /// When the trigger is permitted, the machine runs, in order: the source's exit actions; the transition
     /// action; the commit, when <see cref="State" /> becomes the destination and <see cref="Transitioned" /> and
-    /// then <see cref="States" /> are notified; the destination's entry actions; its entry actions for this trigger;
+    /// then, if the state changed, <see cref="States" /> are notified; the destination's entry actions; its entry actions for this trigger;
     /// and the notification of <see cref="TransitionCompleted" />. Every action receives the same transition this method returns.
     /// When the destination is the source, the machine re-enters it: the same actions run, and the result's
     /// kind is <see cref="TransitionKind.Reentered" />. A destination chosen by a function is selected once,
