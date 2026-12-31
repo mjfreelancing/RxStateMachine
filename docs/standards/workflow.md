@@ -24,7 +24,7 @@ A change is done when:
   ([build.md](build.md) rule 1);
 - the public API files and XML documentation are updated for any public change
   ([packaging.md](packaging.md) rule 3, [csharp.md](csharp.md) rule 39);
-- `CHANGELOG.md` is updated ([release.md](release.md) rule 3);
+- `CHANGELOG.md` is updated for any change to code or behaviour ([release.md](release.md) rule 3);
 - `docs-check` passes;
 - deferred work is recorded in the PRD's Out of Scope or deferred list, never in code
   ([csharp.md](csharp.md) rule 41).
