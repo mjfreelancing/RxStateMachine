@@ -103,6 +103,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `StateMachine<TState, TTrigger>.Blocked`, an observable of the triggers that were blocked, with the guards that failed,
   whether fired by `Fire`, by a connected source or from the queue. A blocked trigger is still not a failure.
 - `StateMachine<TState, TTrigger>.IsInState`, which says whether the machine is in a state.
+- `StateMachine<TState, TTrigger>.GetDefinition`, which returns a `StateMachineDefinition<TState, TTrigger>`: a read-only
+  snapshot of the initial state, the states with their transitions, and the triggers with their payload types. Each
+  transition has its trigger, kind, destinations, guard and whether it is the fallback. Two definitions with equal
+  content are equal. It runs no guard, action or function, and leaves configuration open.
 - The package readme has a getting-started example and an example of watching a machine and driving it from an
   observable. It links to pages that explain transitions, the observable surface and failures, and to an FAQ.
 

@@ -16,10 +16,21 @@ internal sealed class TriggerRegistration<TState, TTrigger>
     public Func<TState, object?, TState> SelectDestination { get; }
 
     /// <summary>
-    /// Gets a value indicating whether the registration handles the trigger without leaving the state, so no
+    /// Gets what the registration does to the state. An internal one handles the trigger without leaving the state, so no
     /// exit or entry action runs.
     /// </summary>
-    public bool IsInternal { get; }
+    public TransitionDefinitionKind Kind { get; }
+
+    /// <summary>
+    /// Gets whether a function given by the consumer selects the destination.
+    /// </summary>
+    public bool IsDynamic { get; }
+
+    /// <summary>
+    /// Gets the states <see cref="SelectDestination" /> can return, each listed once: the only one of a fixed destination,
+    /// and those a dynamic one is limited to, or none when it is not limited.
+    /// </summary>
+    public IReadOnlyList<TState> Destinations { get; }
 
     /// <summary>
     /// Gets the guard the registration must pass to apply, or <see langword="null" /> when it is unguarded.
@@ -33,26 +44,22 @@ internal sealed class TriggerRegistration<TState, TTrigger>
     public Action<Transition<TState, TTrigger>>? TransitionAction { get; }
 
     /// <summary>
-    /// Gets the states <see cref="SelectDestination" /> is limited to, each listed once, or <see langword="null" />
-    /// when it is not limited.
-    /// </summary>
-    public IReadOnlyList<TState>? PossibleDestinations { get; }
-
-    /// <summary>
     /// Creates a registration.
     /// </summary>
     /// <param name="selectDestination">The function that receives the source and the payload and returns the destination.</param>
-    /// <param name="isInternal">Whether the registration handles the trigger without leaving the state.</param>
+    /// <param name="kind">What the registration does to the state.</param>
+    /// <param name="isDynamic">Whether a function given by the consumer selects the destination.</param>
+    /// <param name="destinations">The states the destination can be, or none when a dynamic one is not limited.</param>
     /// <param name="guard">The guard the registration must pass, or <see langword="null" /> for none.</param>
     /// <param name="transitionAction">The action, or <see langword="null" /> for none.</param>
-    /// <param name="possibleDestinations">The states the destination is limited to, or <see langword="null" /> for no limit.</param>
-    public TriggerRegistration(Func<TState, object?, TState> selectDestination, bool isInternal, TransitionGuard? guard,
-        Action<Transition<TState, TTrigger>>? transitionAction, IReadOnlyList<TState>? possibleDestinations = null)
+    public TriggerRegistration(Func<TState, object?, TState> selectDestination, TransitionDefinitionKind kind, bool isDynamic,
+        IReadOnlyList<TState> destinations, TransitionGuard? guard, Action<Transition<TState, TTrigger>>? transitionAction)
     {
         SelectDestination = selectDestination;
-        IsInternal = isInternal;
+        Kind = kind;
+        IsDynamic = isDynamic;
+        Destinations = destinations;
         Guard = guard;
         TransitionAction = transitionAction;
-        PossibleDestinations = possibleDestinations;
     }
 }

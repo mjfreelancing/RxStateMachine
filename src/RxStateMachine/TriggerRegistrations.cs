@@ -24,6 +24,15 @@ internal sealed class TriggerRegistrations<TState, TTrigger>
     public bool HasUnguardedRegistration => _registrations.Exists(registration => registration.Guard is null);
 
     /// <summary>
+    /// Lists the registrations in the order they are considered when the trigger is fired, so the fallback is last.
+    /// </summary>
+    /// <returns>Every registration, the fallback included.</returns>
+    public IEnumerable<TriggerRegistration<TState, TTrigger>> GetAllInOrder()
+    {
+        return Fallback is null ? _registrations : _registrations.Append(Fallback);
+    }
+
+    /// <summary>
     /// Adds a registration after those already added; guards are evaluated in this order.
     /// </summary>
     /// <param name="registration">The registration to add.</param>

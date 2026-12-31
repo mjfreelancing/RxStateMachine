@@ -631,9 +631,7 @@ public sealed class StateConfiguration<TState, TTrigger>
     {
         ArgumentNullException.ThrowIfNull(trigger);
 
-        var registration = new TriggerRegistration<TState, TTrigger>((source, _) => source, false, null, null);
-
-        return AddUnguardedRegistration(trigger, registration);
+        return AddUnguardedRegistration(trigger, CreateReentryRegistration(null));
     }
 
     // RS0026 objects to several overloads with optional parameters. The guard description has to be optional
@@ -670,9 +668,8 @@ public sealed class StateConfiguration<TState, TTrigger>
         ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
 
         var transitionGuard = CreateGuard(guard, guardDescription);
-        var registration = new TriggerRegistration<TState, TTrigger>((source, _) => source, false, transitionGuard, null);
 
-        return AddGuardedRegistration(trigger, registration);
+        return AddGuardedRegistration(trigger, CreateReentryRegistration(transitionGuard));
     }
 
     /// <summary>
@@ -714,7 +711,7 @@ public sealed class StateConfiguration<TState, TTrigger>
         ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
 
         return AddGuardedRegistration(GetDeclaredTrigger(trigger),
-            new TriggerRegistration<TState, TTrigger>((source, _) => source, false, CreateGuard(guard, guardDescription), null));
+            CreateReentryRegistration(CreateGuard(guard, guardDescription)));
     }
 
 #pragma warning restore RS0026
@@ -1821,6 +1818,15 @@ public sealed class StateConfiguration<TState, TTrigger>
     }
 
     /// <summary>
+    /// Describes what is configured for this state.
+    /// </summary>
+    /// <returns>A snapshot that later configuration does not change.</returns>
+    internal StateDefinition<TState, TTrigger> CreateDefinition()
+    {
+        return new StateDefinition<TState, TTrigger>(State, [.. _registeredTriggers.SelectMany(CreateTransitionDefinitions)]);
+    }
+
+    /// <summary>
     /// Runs this state's exit actions in registration order. An exception propagates and skips the rest.
     /// </summary>
     /// <param name="transition">The transition in progress.</param>
@@ -1853,13 +1859,27 @@ public sealed class StateConfiguration<TState, TTrigger>
         }
     }
 
+    private IEnumerable<TransitionDefinition<TState, TTrigger>> CreateTransitionDefinitions(TTrigger trigger)
+    {
+        var registrations = _registrations[trigger];
+
+        foreach (var registration in registrations.GetAllInOrder())
+        {
+            var guard = registration.Guard is null ? null : new GuardDefinition(registration.Guard.Description);
+            var isFallback = ReferenceEquals(registration, registrations.Fallback);
+
+            yield return new TransitionDefinition<TState, TTrigger>(trigger, registration.Kind, [.. registration.Destinations],
+                registration.IsDynamic, guard, isFallback);
+        }
+    }
+
     private StateConfiguration<TState, TTrigger> AddPermit(TTrigger trigger, TState destinationState,
         Action<Transition<TState, TTrigger>>? transitionAction)
     {
         _machine.ThrowIfCannotConfigure(State);
         ThrowIfDestinationIsSource(trigger, destinationState);
 
-        var registration = new TriggerRegistration<TState, TTrigger>((_, _) => destinationState, false, null, transitionAction);
+        var registration = CreateMoveRegistration(destinationState, null, transitionAction);
 
         return AddUnguardedRegistration(trigger, registration);
     }
@@ -1870,7 +1890,7 @@ public sealed class StateConfiguration<TState, TTrigger>
         _machine.ThrowIfCannotConfigure(State);
         ThrowIfDestinationIsSource(trigger, destinationState);
 
-        var registration = new TriggerRegistration<TState, TTrigger>((_, _) => destinationState, false, transitionGuard, transitionAction);
+        var registration = CreateMoveRegistration(destinationState, transitionGuard, transitionAction);
 
         return AddGuardedRegistration(trigger, registration);
     }
@@ -1888,6 +1908,7 @@ public sealed class StateConfiguration<TState, TTrigger>
         }
 
         GetOrAddRegistrations(trigger).Add(registration);
+        _machine.RecordNames(trigger, registration.Destinations);
 
         return this;
     }
@@ -1905,6 +1926,7 @@ public sealed class StateConfiguration<TState, TTrigger>
         }
 
         GetOrAddRegistrations(trigger).Add(registration);
+        _machine.RecordNames(trigger, registration.Destinations);
 
         return this;
     }
@@ -1929,8 +1951,9 @@ public sealed class StateConfiguration<TState, TTrigger>
                 "Give that registration a guard, or remove the fallback.");
         }
 
-        var fallback = new TriggerRegistration<TState, TTrigger>((_, _) => destinationState, false, null, transitionAction);
+        var fallback = CreateMoveRegistration(destinationState, null, transitionAction);
         GetOrAddRegistrations(trigger).SetFallback(fallback);
+        _machine.RecordNames(trigger, fallback.Destinations);
 
         return this;
     }
@@ -1956,6 +1979,7 @@ public sealed class StateConfiguration<TState, TTrigger>
         }
 
         entryActionsForTrigger.Add(entryAction);
+        _machine.RecordNames(trigger, []);
 
         return this;
     }
@@ -1969,33 +1993,47 @@ public sealed class StateConfiguration<TState, TTrigger>
         return this;
     }
 
-    private static TriggerRegistration<TState, TTrigger> CreateInternalRegistration(TransitionGuard? guard,
+    private static TriggerRegistration<TState, TTrigger> CreateMoveRegistration(TState destinationState, TransitionGuard? guard,
+        Action<Transition<TState, TTrigger>>? transitionAction)
+    {
+        return new TriggerRegistration<TState, TTrigger>((_, _) => destinationState, TransitionDefinitionKind.Move, false,
+            [destinationState], guard, transitionAction);
+    }
+
+    private TriggerRegistration<TState, TTrigger> CreateReentryRegistration(TransitionGuard? guard)
+    {
+        return new TriggerRegistration<TState, TTrigger>((source, _) => source, TransitionDefinitionKind.Reentry, false, [State], guard,
+            null);
+    }
+
+    private TriggerRegistration<TState, TTrigger> CreateInternalRegistration(TransitionGuard? guard,
         Action<Transition<TState, TTrigger>>? internalAction)
     {
-        return new TriggerRegistration<TState, TTrigger>((source, _) => source, true, guard, internalAction);
+        return new TriggerRegistration<TState, TTrigger>((source, _) => source, TransitionDefinitionKind.Internal, false, [State], guard,
+            internalAction);
     }
 
     private static TriggerRegistration<TState, TTrigger> CreateDynamicRegistration(Func<TState> destinationSelector,
-        TransitionGuard? guard, Action<Transition<TState, TTrigger>>? transitionAction, IReadOnlyList<TState>? possibleDestinations)
+        TransitionGuard? guard, Action<Transition<TState, TTrigger>>? transitionAction, IReadOnlyList<TState> possibleDestinations)
     {
-        return new TriggerRegistration<TState, TTrigger>((_, _) => destinationSelector.Invoke(), false, guard, transitionAction,
-            possibleDestinations);
+        return new TriggerRegistration<TState, TTrigger>((_, _) => destinationSelector.Invoke(), TransitionDefinitionKind.Move, true,
+            possibleDestinations, guard, transitionAction);
     }
 
     private static TriggerRegistration<TState, TTrigger> CreateDynamicRegistration<TPayload>(Func<TPayload, TState> destinationSelector,
-        TransitionGuard? guard, Action<Transition<TState, TTrigger>>? transitionAction, IReadOnlyList<TState>? possibleDestinations)
+        TransitionGuard? guard, Action<Transition<TState, TTrigger>>? transitionAction, IReadOnlyList<TState> possibleDestinations)
         where TPayload : notnull
     {
-        return new TriggerRegistration<TState, TTrigger>((_, payload) => destinationSelector.Invoke((TPayload)payload!), false, guard,
-            transitionAction, possibleDestinations);
+        return new TriggerRegistration<TState, TTrigger>((_, payload) => destinationSelector.Invoke((TPayload)payload!),
+            TransitionDefinitionKind.Move, true, possibleDestinations, guard, transitionAction);
     }
 
     // The copy keeps a later change to the caller's collection from changing what the machine accepts.
-    private List<TState>? CopyPossibleDestinations(TTrigger trigger, IEnumerable<TState>? possibleDestinations)
+    private List<TState> CopyPossibleDestinations(TTrigger trigger, IEnumerable<TState>? possibleDestinations)
     {
         if (possibleDestinations is null)
         {
-            return null;
+            return [];
         }
 
         var destinations = possibleDestinations.Distinct().ToList();

@@ -57,6 +57,11 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
 
     private readonly Dictionary<TState, StateConfiguration<TState, TTrigger>> _configurations = [];
     private readonly Dictionary<TTrigger, Type> _payloadTypes = [];
+
+    // What the configuration names, in the order it first names each, which the dictionaries do not promise.
+    private readonly OrderedSet<TState> _namedStates = new();
+    private readonly OrderedSet<TTrigger> _namedTriggers = new();
+    private readonly TState _initialState;
     private readonly Queue<(TTrigger Trigger, object? Payload, bool IsInput)> _queuedTriggers = [];
     private readonly StateStream<TState> _states;
     private readonly NotificationStream<Transition<TState, TTrigger>> _transitioned = new();
@@ -222,6 +227,8 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
         ArgumentNullException.ThrowIfNull(initialState);
 
         State = initialState;
+        _initialState = initialState;
+        _namedStates.Add(initialState);
         _states = new StateStream<TState>(initialState);
         _triggerEvaluations = new TriggerEvaluationStream<TTrigger>(SubscribeToTriggerEvaluations);
     }
@@ -248,6 +255,7 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
         {
             configuration = new StateConfiguration<TState, TTrigger>(this, state);
             _configurations.Add(state, configuration);
+            _namedStates.Add(state);
         }
 
         return configuration;
@@ -302,6 +310,7 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
         }
 
         _payloadTypes[trigger] = typeof(TPayload);
+        _namedTriggers.Add(trigger);
 
         return new TriggerWithPayload<TTrigger, TPayload>(trigger);
     }
@@ -533,6 +542,25 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
     }
 
     /// <summary>
+    /// Describes what the machine was configured to do: its initial state, its states with their transitions, and its
+    /// triggers. The result is a read-only snapshot. Machines are not created from it.
+    /// </summary>
+    /// <remarks>
+    /// No guard, action or destination function runs, configuration stays open, and the current state is not included.
+    /// Once configuration has closed, it can be called from anywhere, on any thread. Before that, it must not be called
+    /// while another thread is configuring the machine.
+    /// </remarks>
+    /// <returns>The machine's definition.</returns>
+    /// <exception cref="ObjectDisposedException">The machine is disposed.</exception>
+    public StateMachineDefinition<TState, TTrigger> GetDefinition()
+    {
+        ThrowIfDisposed();
+
+        return new StateMachineDefinition<TState, TTrigger>(_initialState, [.. _namedStates.Values.Select(CreateStateDefinition)],
+            [.. _namedTriggers.Values.Select(CreateTriggerDefinition)]);
+    }
+
+    /// <summary>
     /// Says whether the machine is in a state. Prefer it to comparing <see cref="State" />: it is the form that stays right
     /// once states can be nested.
     /// </summary>
@@ -664,6 +692,33 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
                 $"State '{state}' cannot be configured while a query is evaluating triggers. " +
                 "Configure it before the query or after it.");
         }
+    }
+
+    /// <summary>
+    /// Records the names a registration uses, so that the machine's definition lists each in the order it was first named.
+    /// </summary>
+    /// <param name="trigger">The trigger that was registered.</param>
+    /// <param name="destinations">The states the registration can lead to.</param>
+    internal void RecordNames(TTrigger trigger, IReadOnlyList<TState> destinations)
+    {
+        _namedTriggers.Add(trigger);
+
+        foreach (var destination in destinations)
+        {
+            _namedStates.Add(destination);
+        }
+    }
+
+    private StateDefinition<TState, TTrigger> CreateStateDefinition(TState state)
+    {
+        return _configurations.TryGetValue(state, out var configuration)
+            ? configuration.CreateDefinition()
+            : new StateDefinition<TState, TTrigger>(state, []);
+    }
+
+    private TriggerDefinition<TTrigger> CreateTriggerDefinition(TTrigger trigger)
+    {
+        return new TriggerDefinition<TTrigger>(trigger, _payloadTypes.GetValueOrDefault(trigger));
     }
 
     // Asked only while configuration is open, when nothing but a query can hold the machine for long. The thread that
@@ -1078,7 +1133,7 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
             return blockedTransition;
         }
 
-        if (registration.IsInternal)
+        if (registration.Kind is TransitionDefinitionKind.Internal)
         {
             var internalTransition = new Transition<TState, TTrigger>(source, source, trigger, TransitionKind.Internal, payload,
                 failedGuards);
@@ -1099,7 +1154,8 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
                 "when there is no destination.");
         }
 
-        if (registration.PossibleDestinations is { } possibleDestinations && !possibleDestinations.Contains(destination))
+        if (registration is { IsDynamic: true, Destinations: { Count: > 0 } possibleDestinations } &&
+            !possibleDestinations.Contains(destination))
         {
             throw new InvalidOperationException(
                 $"Trigger '{trigger}' cannot leave state '{source}': its destination function returned '{destination}', " +

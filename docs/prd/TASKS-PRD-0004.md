@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0004-introspection.md`
 - Status: In Progress
 - Started: 2026-12-31
-- Progress: 26/64
+- Progress: 31/64
 
 ## Settled for delivery
 
@@ -176,14 +176,14 @@ live in the root `RxStateMachine` namespace, one per file. Test classes named be
 - Touches: `StateMachine.cs`, `StateConfiguration.cs`, `TriggerRegistration.cs`, `TriggerRegistrations.cs`, the new
   definition types; new `tests/RxStateMachine.Tests/StateMachineDefinitionFixture.cs`.
 - Validation: `dotnet test RxStateMachine.slnx --filter "FullyQualifiedName~StateMachineDefinitionFixture"`, then the whole suite.
-- Progress: 0/5 complete
+- Progress: 5/5 complete
 - Notes: a transition's `Action`, and a state's entry and exit actions, arrive in Stage 7.
 
-- [ ] 6.1 **Tests (red)** — `GetDefinition`: the states and triggers included and their order; each kind of transition, with its destinations, guard, fallback and payload type; transitions grouped by trigger, the fallback last wherever it was registered; no guard or function runs, configuration stays open, and a later change leaves an earlier definition as it was; from an action, a guard and another thread once configuration has closed; after disposal, throws
-- [ ] 6.2 **Tests (red)** — equality of each type: equal content is equal with an equal hash code, and a difference in each member, list order included, is not
-- [ ] 6.3 **Green** — the types, what the configuration has to record, and `GetDefinition`
-- [ ] 6.4 Public API file, XML documentation and `CHANGELOG.md` updated
-- [ ] 6.5 Run the whole suite and format the changed files
+- [x] 6.1 **Tests (red)** — `GetDefinition`: the states and triggers included and their order; each kind of transition, with its destinations, guard, fallback and payload type; transitions grouped by trigger, the fallback last wherever it was registered; no guard or function runs, configuration stays open, and a later change leaves an earlier definition as it was; from an action, a guard and another thread once configuration has closed; after disposal, throws
+- [x] 6.2 **Tests (red)** — equality of each type: equal content is equal with an equal hash code, and a difference in each member, list order included, is not
+- [x] 6.3 **Green** — the types, what the configuration has to record, and `GetDefinition`
+- [x] 6.4 Public API file, XML documentation and `CHANGELOG.md` updated
+- [x] 6.5 Run the whole suite and format the changed files
 
 ## Stage 7 — Described actions
 
