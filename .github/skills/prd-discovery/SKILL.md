@@ -137,6 +137,7 @@ questions become answerable as the work progresses. Then:
 2. When the human is satisfied, tell them the PRD is `Planning` and that `prd-delivery` needs it at `Planned`; set it to `Planned` only when they say so.
 3. If the PRD changes what the root `README.md` can truthfully say about the product, offer the README update.
 4. Point them at the next step: ask for a TASKS plan to start delivery with the `prd-delivery` skill.
+5. Say plainly: "Do not merge yet: the PRD, its ADRs and the approved TASKS plan reach `main` in one pull request."
 
 ## Notes
 
