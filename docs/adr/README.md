@@ -93,13 +93,15 @@ _Generated from the ADR front matter by `.github/scripts/docs-check/docs-check.p
 
 ### Core
 
-| ADR                                                                                        | Title                                                                                              | Status   |
-| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- | -------- |
-| [ADR-0003](ADR-0003-transitions-run-in-a-fixed-order-around-the-commit.md)                 | Transitions run in a fixed order around the commit, and a fault keeps the state reached            | accepted |
-| [ADR-0004](ADR-0004-blocked-is-a-result-unhandled-and-faults-throw.md)                     | A blocked trigger is a result; an unhandled trigger and a fault throw                              | accepted |
-| [ADR-0005](ADR-0005-triggers-run-to-completion.md)                                         | Triggers run to completion, one at a time                                                          | accepted |
-| [ADR-0007](ADR-0007-notifications-are-delivered-synchronously-at-fixed-points.md)          | Notifications are delivered synchronously at fixed points, and a subscriber's exception propagates | accepted |
-| [ADR-0009](ADR-0009-asking-about-a-trigger-runs-its-guards-under-the-rules-of-a-firing.md) | Asking what a trigger would do runs its guards under the rules of a firing                         | accepted |
+| ADR                                                                                        | Title                                                                                                          | Status   |
+| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- | -------- |
+| [ADR-0003](ADR-0003-transitions-run-in-a-fixed-order-around-the-commit.md)                 | Transitions run in a fixed order around the commit, and a fault keeps the state reached                        | accepted |
+| [ADR-0004](ADR-0004-blocked-is-a-result-unhandled-and-faults-throw.md)                     | A blocked trigger is a result; an unhandled trigger and a fault throw                                          | accepted |
+| [ADR-0005](ADR-0005-triggers-run-to-completion.md)                                         | Triggers run to completion, one at a time                                                                      | accepted |
+| [ADR-0007](ADR-0007-notifications-are-delivered-synchronously-at-fixed-points.md)          | Notifications are delivered synchronously at fixed points, and a subscriber's exception propagates             | accepted |
+| [ADR-0009](ADR-0009-asking-about-a-trigger-runs-its-guards-under-the-rules-of-a-firing.md) | Asking what a trigger would do runs its guards under the rules of a firing                                     | accepted |
+| [ADR-0011](ADR-0011-an-async-firing-is-identified-by-a-value-that-flows-with-it.md)        | An async firing is identified by a value that flows with it, and calls from outside are refused while it waits | proposed |
+| [ADR-0012](ADR-0012-cancelling-before-the-state-changes-leaves-it-unchanged.md)            | Cancelling a firing before the state changes leaves it unchanged; afterwards only an action can stop           | proposed |
 
 ### API
 
@@ -109,6 +111,8 @@ _Generated from the ADR front matter by `.github/scripts/docs-check/docs-check.p
 | [ADR-0006](ADR-0006-a-triggers-payload-type-is-declared-once.md)                            | A trigger's payload type is declared once                                                                       | accepted |
 | [ADR-0008](ADR-0008-observable-trigger-input-is-a-subscription-made-by-the-machine.md)      | Observable trigger input is a subscription made by the machine, and its failures never reach the caller of Fire | accepted |
 | [ADR-0010](ADR-0010-a-machine-describes-its-configuration-as-a-typed-immutable-snapshot.md) | A machine describes its configuration as a typed, immutable snapshot, the only source for diagrams and reports  | accepted |
+| [ADR-0013](ADR-0013-synchronous-members-refuse-async-work-instead-of-blocking.md)           | Synchronous members refuse async work, as the configuration shows it, instead of blocking                       | proposed |
+| [ADR-0014](ADR-0014-async-configuration-has-its-own-names-and-always-passes-the-token.md)   | Async configuration has its own names, allows every mixture and always passes the token                         | proposed |
 
 ### Build
 
@@ -117,6 +121,13 @@ _Generated from the ADR front matter by `.github/scripts/docs-check/docs-check.p
 | [ADR-0001](ADR-0001-the-library-targets-net10-and-above.md) | The library targets net10.0 and above | accepted |
 
 ## By status
+
+### Proposed (4)
+
+- [ADR-0011](ADR-0011-an-async-firing-is-identified-by-a-value-that-flows-with-it.md) — An async firing is identified by a value that flows with it, and calls from outside are refused while it waits
+- [ADR-0012](ADR-0012-cancelling-before-the-state-changes-leaves-it-unchanged.md) — Cancelling a firing before the state changes leaves it unchanged; afterwards only an action can stop
+- [ADR-0013](ADR-0013-synchronous-members-refuse-async-work-instead-of-blocking.md) — Synchronous members refuse async work, as the configuration shows it, instead of blocking
+- [ADR-0014](ADR-0014-async-configuration-has-its-own-names-and-always-passes-the-token.md) — Async configuration has its own names, allows every mixture and always passes the token
 
 ### Accepted (10)
 
@@ -133,10 +144,11 @@ _Generated from the ADR front matter by `.github/scripts/docs-check/docs-check.p
 
 ## By PRD
 
-| PRD      | ADRs                                                                                                                                                                                                                                                                                                                                |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| PRD-0002 | [ADR-0002](ADR-0002-a-machine-is-configured-on-itself.md), [ADR-0003](ADR-0003-transitions-run-in-a-fixed-order-around-the-commit.md), [ADR-0004](ADR-0004-blocked-is-a-result-unhandled-and-faults-throw.md), [ADR-0005](ADR-0005-triggers-run-to-completion.md), [ADR-0006](ADR-0006-a-triggers-payload-type-is-declared-once.md) |
-| PRD-0003 | [ADR-0007](ADR-0007-notifications-are-delivered-synchronously-at-fixed-points.md), [ADR-0008](ADR-0008-observable-trigger-input-is-a-subscription-made-by-the-machine.md)                                                                                                                                                           |
-| PRD-0004 | [ADR-0009](ADR-0009-asking-about-a-trigger-runs-its-guards-under-the-rules-of-a-firing.md), [ADR-0010](ADR-0010-a-machine-describes-its-configuration-as-a-typed-immutable-snapshot.md)                                                                                                                                             |
+| PRD      | ADRs                                                                                                                                                                                                                                                                                                                                               |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PRD-0002 | [ADR-0002](ADR-0002-a-machine-is-configured-on-itself.md), [ADR-0003](ADR-0003-transitions-run-in-a-fixed-order-around-the-commit.md), [ADR-0004](ADR-0004-blocked-is-a-result-unhandled-and-faults-throw.md), [ADR-0005](ADR-0005-triggers-run-to-completion.md), [ADR-0006](ADR-0006-a-triggers-payload-type-is-declared-once.md)                |
+| PRD-0003 | [ADR-0007](ADR-0007-notifications-are-delivered-synchronously-at-fixed-points.md), [ADR-0008](ADR-0008-observable-trigger-input-is-a-subscription-made-by-the-machine.md)                                                                                                                                                                          |
+| PRD-0004 | [ADR-0009](ADR-0009-asking-about-a-trigger-runs-its-guards-under-the-rules-of-a-firing.md), [ADR-0010](ADR-0010-a-machine-describes-its-configuration-as-a-typed-immutable-snapshot.md)                                                                                                                                                            |
+| PRD-0005 | [ADR-0011](ADR-0011-an-async-firing-is-identified-by-a-value-that-flows-with-it.md), [ADR-0012](ADR-0012-cancelling-before-the-state-changes-leaves-it-unchanged.md), [ADR-0013](ADR-0013-synchronous-members-refuse-async-work-instead-of-blocking.md), [ADR-0014](ADR-0014-async-configuration-has-its-own-names-and-always-passes-the-token.md) |
 
 <!-- END GENERATED INDEX -->
