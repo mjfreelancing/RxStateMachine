@@ -28,7 +28,7 @@
 | [Engineering standards](#engineering-standards)             | ES-1–ES-12               | `docs/standards/`; ADRs                         | partly settled  |
 | [Candidate test and style conventions](#candidate-test-and-style-conventions) | test, style | `docs/standards/`                    | mostly settled  |
 | [Roadmap](#roadmap)                                         | order, risks, done       | PRD index order; risks into PRDs                | unsettled  |
-| [Feature briefs](#feature-briefs)                           | FND, CORE, OBS, INS, ASY, TES, HIE, PER, EXP, HRD | one PRD each, discovered in turn | FND settled (PRD-0001); CORE settled (PRD-0002); OBS settled (PRD-0003); INS settled (PRD-0004); the rest unsettled |
+| [Feature briefs](#feature-briefs)                           | FND, CORE, OBS, INS, ASY, TES, HIE, PER, EXP, HRD | one PRD each, discovered in turn | FND settled (PRD-0001); CORE settled (PRD-0002); OBS settled (PRD-0003); INS settled (PRD-0004); ASY partly settled (PRD-0005; error policies are next); the rest unsettled |
 | [API sketch](#api-sketch)                                   | shapes                   | PRD Public API sections                         | unsettled  |
 | [Diagram export examples](#diagram-export-examples)         | Mermaid, D2              | Export PRD; samples                             | unsettled  |
 | [Saga exploration](#saga-exploration)                       | open question            | ADR (scope) or dropped                          | unsettled  |
@@ -364,12 +364,12 @@ settled API._
 - **DD-08 Order of operations and emission timing.** **ADR?** Guards first, before any action, each evaluation reported on the guard-result stream. If permitted: (1) exit actions; (2) transition action; (3) new position committed, state and transition notifications emitted; (4) general entry actions; (5) trigger-specific entry actions; (6) transition-completed notification. — **settled** for the order of operations: ADR-0003; notification timing **settled:** PRD-0003 and ADR-0007 (transition stream then state stream at the commit; transition-completed after the last entry action); the guard-result stream **settled:** PRD-0004 (a stream of blocked results; the stream of every guard is deferred until needed)
 - **DD-09 Firing from inside an action.** In immediate mode a trigger fired from inside an action is queued behind the current firing and runs when it completes; its call returns a transition of kind `Queued`. — **settled:** ADR-0005
 - **DD-10 Disposal and lifecycle.** Disposing completes all streams, releases subscriptions and timers, and makes later `Fire` throw `ObjectDisposedException`; idempotent. No start/stop lifecycle: usable from construction; the only lifecycle operations are disposing an input subscription (stops that input only) and disposing the machine. Activation/deactivation hooks arrive with snapshot persistence (restore is the one moment the machine occupies a state without a transition), with hierarchy semantics defined there. Disposal does not run deactivation hooks. — **partly settled:** PRD-0002 (no start/stop lifecycle; creating a machine runs nothing; not disposable until something needs disposing); disposal **settled:** PRD-0003 (completes every stream and ends every input, idempotent, never throws, then every member throws `ObjectDisposedException`); activation is still open
-- **DD-11 What `Fire` returns, and how failures surface.** **ADR?** `Fire`/`FireAsync` return the resulting transition. Under default `Throw` an unhandled trigger throws; under `Observe`, `Fire` returns a transition whose kind says what happened. The set of kinds is closed, decided at specification; at least: occurred, reentrant, internal, unhandled, blocked, queued. _Unhandled_ = no registration; _blocked_ = registration exists, no guard permitted, no `otherwise`. Blocked is reported on the guard-result stream and in the returned transition, and throws only if the policy says so. A payload of the wrong type is a caller mistake, rejected with an exception naming expected and supplied types, under either policy. — **partly settled:** ADR-0004 and PRD-0002 (kinds `Transitioned`, `Reentered`, `Internal`, `Blocked`, `Queued`; an unhandled trigger throws `InvalidOperationException`; a payload mismatch throws `ArgumentException`); `Observe`, `Unhandled` and `FireAsync` are still open
+- **DD-11 What `Fire` returns, and how failures surface.** **ADR?** `Fire`/`FireAsync` return the resulting transition. Under default `Throw` an unhandled trigger throws; under `Observe`, `Fire` returns a transition whose kind says what happened. The set of kinds is closed, decided at specification; at least: occurred, reentrant, internal, unhandled, blocked, queued. _Unhandled_ = no registration; _blocked_ = registration exists, no guard permitted, no `otherwise`. Blocked is reported on the guard-result stream and in the returned transition, and throws only if the policy says so. A payload of the wrong type is a caller mistake, rejected with an exception naming expected and supplied types, under either policy. — **partly settled:** ADR-0004 and PRD-0002 (kinds `Transitioned`, `Reentered`, `Internal`, `Blocked`, `Queued`; an unhandled trigger throws `InvalidOperationException`; a payload mismatch throws `ArgumentException`); `FireAsync` **settled:** PRD-0005; `Observe` and `Unhandled` are still open
 - **DD-12 What a transition and a state change carry.** Transition: source, destination, trigger, payload (if any), kind, when it occurred. State change: previous, current, when, whether reentry or internal. Times from the injected scheduler/clock (DD-22). Whether a duration is included: open. — **partly settled:** PRD-0002 (a transition carries source, destination, trigger, kind, payload and failed guards, and no time yet); PRD-0003 adds no state-change type and no duration (both excluded) and defers the time to Timers, timeouts and external state
 - **DD-13 Error policies.** **ADR?** `Throw` (default): failure reaches the caller. `Observe`: failure published as a rich error (trigger, state, exception, policy). Failures from observable-input triggers have no caller and are always published on the errors stream. Configuration errors throw at configuration time and never appear on the errors stream. A handled failure never terminates the errors stream. — **partly settled:** PRD-0003 and ADR-0008 (input failures are published on the errors stream, or rethrown into the source when it has no subscriber; the errors stream never errors); the `Throw`/`Observe` policies are still open
 - **DD-14 State authority with external storage.** **ADR?** With external storage the consumer's store is the single owner of current state; the machine keeps no copy. State is read before each decision and written as part of a transition; if the write fails, the transition is not published.
 - **DD-15 When permitted triggers re-emit.** On every state change, and whenever guard-dependent availability is re-evaluated after an internal or reentrant transition. The on-demand query always evaluates current guards. The stream re-emits on machine events only, not on changes to data a guard reads; a consumer whose guards depend on such data must re-query (or drive a re-emission) — documented, not solved in the core. — **settled:** PRD-0004 (after each trigger that ran, once its actions are done, and only when the list changed)
-- **DD-16 Cancellation versus error policy.** Cancellation takes precedence over the error policy: a cancelled awaited firing surfaces the standard cancellation exception regardless of policy and is not counted as a failure on the errors stream. Synchronous `Fire` against a configuration requiring async work is rejected rather than blocking.
+- **DD-16 Cancellation versus error policy.** Cancellation takes precedence over the error policy: a cancelled awaited firing surfaces the standard cancellation exception regardless of policy and is not counted as a failure on the errors stream. Synchronous `Fire` against a configuration requiring async work is rejected rather than blocking. — **partly settled:** PRD-0005, ADR-0012 and ADR-0013 (what a cancelled firing throws; `Fire` refuses triggers that need async work); how cancellation relates to `Observe` is still open
 - **DD-17 Timers.** A state timeout is armed on entry, cancelled on exit; reentry restarts it; an internal transition leaves it untouched. Pending timers are not persisted. Timeout racing an explicit trigger: whichever the machine processes first wins; the other is an ordinary trigger in the resulting state. ("Confirmed at clarification time" in the old process.)
 - **DD-18 Hierarchy.** The current state is always a leaf. A substate's definition takes precedence over its superstate's for the same trigger. Exits innermost-first, entries outermost-first; the lowest common ancestor is neither exited nor entered. History (none/shallow/deep) determines the re-entered substate. Each state has one parent (a tree; no orthogonal regions). Validated at configuration time; closed after the first trigger.
 - **DD-19 Persistence restore.** **ADR?** (no serializer in core). A snapshot is versioned. Restore is atomic, validates structure (unknown state refused), runs no entry/exit actions and emits no historic transitions. No serializer or storage shipped; timers not captured. Persisting on change is an ordinary subscription. Serialization options for future consideration, none adopted: a plain storage-neutral data shape any serializer can handle; `System.Text.Json` (in-box on modern targets, a package on `netstandard2.0`); MessagePack or protobuf-net for compact/high-throughput; schema-first formats (Avro/Protobuf) for non-.NET readers; any adapters as separate optional packages or documentation examples, never in the core.
@@ -587,23 +587,23 @@ cancellation, and keep the machine consistent on failure or cancellation. A conf
 caller go to the errors stream. Delivers the async permitted-triggers query.
 
 _Async_
-- **ASY-01** Async variants for entry, exit and transition actions, guards, conditional permits and firing.
-- **ASY-02** Async APIs return `Task`, never block, never expose `IAsyncEnumerable`.
-- **ASY-03** Async operations accept a cancellation token; cancellation takes precedence over the error policy (DD-16).
-- **ASY-04** Async guards evaluated one at a time in order; async firing follows DD-08.
-- **ASY-05** Synchronous `Fire` against a configuration requiring async work is rejected with a clear message rather than blocking.
-- **ASY-06** An awaited firing reports only its own trigger's outcome.
-- **ASY-15** The async permitted-triggers query (INS-02).
-- **ASY-16** The explanation of transitions ("Actions that need to wait") keeps the pattern of a state for the waiting, with the work done outside the action, beside async actions. It says when to prefer each; only its warning that an `async` lambda is not awaited is revised.
+- **ASY-01** Async variants for entry, exit and transition actions, guards, conditional permits and firing. — **settled:** PRD-0005 (with async destination functions as well)
+- **ASY-02** Async APIs return `Task`, never block, never expose `IAsyncEnumerable`. — **settled:** standards/csharp.md; PRD-0005 adds nothing that returns `IAsyncEnumerable`
+- **ASY-03** Async operations accept a cancellation token; cancellation takes precedence over the error policy (DD-16). — **partly settled:** PRD-0005 and ADR-0012 (what a token does); its precedence over the error policy is still open
+- **ASY-04** Async guards evaluated one at a time in order; async firing follows DD-08. — **settled:** ADR-0003 and PRD-0005
+- **ASY-05** Synchronous `Fire` against a configuration requiring async work is rejected with a clear message rather than blocking. — **settled:** PRD-0005 and ADR-0013 (only for triggers that need async work)
+- **ASY-06** An awaited firing reports only its own trigger's outcome. — **superseded:** ADR-0005 and PRD-0005 (a queued trigger that fails also leaves the outermost call)
+- **ASY-15** The async permitted-triggers query (INS-02). — **settled:** PRD-0005 (`EvaluateTriggersAsync`, which returns every trigger with its status)
+- **ASY-16** The explanation of transitions ("Actions that need to wait") keeps the pattern of a state for the waiting, with the work done outside the action, beside async actions. It says when to prefer each; only its warning that an `async` lambda is not awaited is revised. — **settled:** PRD-0005
 
 _Error policies_
 - **ASY-07** Default `Throw`; `Observe` opt-in via options.
 - **ASY-08** `Throw` lets the failure reach the caller.
 - **ASY-09** `Observe` publishes a rich error (trigger, state, exception, policy).
 - **ASY-10** One policy set governs unhandled triggers and guard/action exceptions.
-- **ASY-11** Observable-input failures always published on the errors stream (DD-13).
-- **ASY-12** A handled failure doesn't complete the errors stream or disconnect the trigger source.
-- **ASY-13** After failure or cancellation, position and streams consistent (DD-07).
+- **ASY-11** Observable-input failures always published on the errors stream (DD-13). — **superseded:** ADR-0008 (thrown back into the source when `Errors` has no subscriber)
+- **ASY-12** A handled failure doesn't complete the errors stream or disconnect the trigger source. — **settled:** ADR-0008 (while `Errors` has a subscriber)
+- **ASY-13** After failure or cancellation, position and streams consistent (DD-07). — **settled:** ADR-0003, and ADR-0012 for cancellation
 
 _Edge cases:_ **ASY-E1** token already cancelled before firing; **ASY-E2** cancellation during an entry
 action after commit; **ASY-E3** an errors-stream subscriber that throws; **ASY-E4** two `FireAsync` calls
@@ -612,10 +612,14 @@ it); **ASY-E6** multiple exceptions in one firing; **ASY-E7** a synchronization 
 captured or resumed on; **ASY-E8** an exception in a transition-completed callback; **ASY-E9** cancelling
 a firing queued behind another.
 
+**Edge cases settled:** E1, E2, E4, E5, E7 and E9 by PRD-0005; E6 by ADR-0003; E8 by ADR-0007. E3 is settled for sources
+by PRD-0003, and open for `Observe`.
+
 _Use cases:_ UC-2, UC-6. _DDs:_ DD-07, DD-08, DD-11, DD-13, DD-16.
 
 _Open questions:_ overlapping `FireAsync` in immediate mode — reject, queue or serialize? What a
-cancelled awaited firing returns or throws once the position is committed.
+cancelled awaited firing returns or throws once the position is committed. — **settled:** PRD-0005 (rejected;
+`OperationCanceledException`, with the state at the destination).
 
 _Out of scope:_ timers (06), queued/concurrent firing (10).
 
