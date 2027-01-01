@@ -16,8 +16,23 @@ demonstrates:
 
 ## What to look for
 
-The first line says `Blocked`, with the reason in words. That is an ordinary result, not an exception. The two
-payments use the same trigger and end in different states, because the guard looks at the amount.
+It prints:
+
+```text
+Blocked: the order must have at least one item
+The order is locked with 1 item(s).
+A payment of 10 was declined.
+Received 25; the order is paid.
+Shipped after Ship.
+The order is Shipped.
+```
+
+- **Line 1** is an ordinary result, not an exception. The order has no items, so the guard fails, and its description is the
+  reason that is printed. The order is still a draft.
+- **Line 2:** with an item added, the same trigger works. Leaving `Draft` runs its exit action.
+- **Lines 3 and 4** come from the same trigger, `Pay`, with different amounts. 10 is less than the total, so no guard passes
+  and the fallback applies. 25 covers it, so the guard passes.
+- **Line 5** is printed by the entry action of `Shipped`, which receives the transition and so knows the trigger.
 
 ## Run it
 

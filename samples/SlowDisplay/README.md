@@ -16,7 +16,24 @@ The slowness is made with signals rather than delays, so the order is the same o
 
 ## What to look for
 
-Compare where "Fire returned." appears: last in the first part, and between the display's two lines in the second.
+It prints:
+
+```text
+Subscribed directly:
+  The display starts drawing.
+  The display finishes drawing.
+  Fire returned.
+Behind ObserveOn:
+  The display starts drawing.
+  Fire returned.
+  The display finishes drawing.
+```
+
+- **Compare where "Fire returned." appears.** In the first part it is last: `Fire` waited for the display to finish. In the
+  second it is between the display's two lines: `Fire` returned while the display was still drawing.
+- **The display does the same work** in both parts. Only the thread it runs on differs.
+- **In the second part**, the program waits for the display to start before it prints "Fire returned.". That is only to keep
+  the lines in the same order on every run; `Fire` itself has already returned.
 
 ## Run it
 

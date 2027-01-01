@@ -14,9 +14,20 @@ thread is firing fails. Sources that emit on several threads therefore have to t
 
 ## What to look for
 
-The number admitted equals the capacity on every run, although the threads interleave differently each time, and
-no entry fails. Remove the `Synchronize` line and hundreds of entries fail: those people are turned
-away without anyone checking whether there was room.
+It prints:
+
+```text
+4000 people arrived at 4 turnstiles.
+2500 were admitted, and the venue holds 2500.
+The venue is Full, and 0 entries failed.
+```
+
+- **Line 2:** the number admitted equals the capacity on every run, although the threads interleave differently each time.
+  The other 1500 people were refused.
+- **Line 3:** those refusals are not failures. A full venue has a guard that always fails, so `Enter` is blocked rather than
+  unhandled.
+- **Remove the `Synchronize` line** and entries fail, a different number on each run: sometimes one, sometimes a thousand.
+  Those people are turned away without anyone checking whether there was room.
 
 ## Run it
 

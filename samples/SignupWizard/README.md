@@ -15,8 +15,22 @@ that nobody moves on with invalid data. It demonstrates:
 
 ## What to look for
 
-The invalid address is `Blocked` and the wizard stays where it is, so the next line is the valid attempt. The
-summary at the end uses the name and address that earlier transitions kept.
+It prints:
+
+```text
+Blocked: the email address must contain @
+Account created for ada@example.com.
+Choose a plan, Ada.
+Ada <ada@example.com> signed up for Pro, moving from Plan.
+The wizard is at Confirmed.
+```
+
+- **Line 1:** the address has no `@`, so the guard fails and the wizard stays at `Account`. The next line is the valid
+  attempt at the same step.
+- **Lines 2 and 3** are entry actions that receive the data just submitted, so they can use it directly.
+- **Line 4** also uses the name and the address, which came with earlier triggers. The machine does not keep a payload;
+  transition actions stored them on the way. `Plan`, the step it came from, is read from the transition.
+- **Line 5:** `Confirmed` accepts no triggers, so the wizard ends there.
 
 ## Run it
 
