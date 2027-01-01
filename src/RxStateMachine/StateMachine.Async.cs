@@ -1,0 +1,212 @@
+namespace RxStateMachine;
+
+// The path that FireAsync takes. It repeats the sequence of steps in RunTrigger, and shares with it everything that decides an
+// outcome. Fire does not use this path, because what its actions put in an AsyncLocal would then be lost when it returns.
+public sealed partial class StateMachine<TState, TTrigger>
+{
+    // RS0026 objects to several overloads with optional parameters. The cancellation token is optional by convention, and
+    // the overloads differ by a required parameter, so a call is never ambiguous.
+#pragma warning disable RS0026
+
+    /// <summary>
+    /// Fires a trigger in the current state, and returns a task that gives what happened. The trigger is processed as
+    /// <see cref="Fire(TTrigger)" /> describes.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A mistake in the call itself is thrown by the call, before there is a task. Everything else, such as an exception
+    /// from a guard or an action, or a trigger the state does not handle, arrives when the task is awaited. The task completes when
+    /// the trigger, and every trigger queued behind it, have been processed; it is already complete when the call returns if
+    /// nothing had to wait.
+    /// </para>
+    /// <para>
+    /// Called from inside an action or a subscriber, it queues the trigger as <see cref="Fire(TTrigger)" /> does, and its
+    /// task is already complete.
+    /// </para>
+    /// </remarks>
+    /// <param name="trigger">The trigger to fire.</param>
+    /// <param name="cancellationToken">
+    /// A token for this call only. When it is already cancelled the task is cancelled, nothing runs, no trigger is queued and
+    /// configuration stays open.
+    /// </param>
+    /// <returns>
+    /// A task that gives the transition the trigger caused, the blocked result, or a result of kind
+    /// <see cref="TransitionKind.Queued" /> when the trigger was fired from inside an action or a subscriber.
+    /// </returns>
+    /// <exception cref="ArgumentNullException"><paramref name="trigger" /> is <see langword="null" />.</exception>
+    /// <exception cref="ArgumentException">
+    /// The machine declares a payload type for the trigger, so it must be fired with a payload.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The call was made from a guard or a destination function, or another thread is firing or evaluating a trigger on this
+    /// machine.
+    /// </exception>
+    /// <exception cref="ObjectDisposedException">The machine is disposed.</exception>
+    public Task<Transition<TState, TTrigger>> FireAsync(TTrigger trigger, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+
+        ThrowIfDisposed();
+        ThrowIfPayloadTypeDiffers(trigger, null, "was fired", "Fire it");
+
+        return FireTriggerAsync(trigger, null, cancellationToken);
+    }
+
+    /// <summary>
+    /// Fires a trigger with its payload in the current state, and returns a task that gives what happened. It is
+    /// <see cref="FireAsync(TTrigger, CancellationToken)" /> with a payload, which every payload-aware guard, action and
+    /// destination function receives.
+    /// </summary>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">The trigger, as the descriptor <see cref="SetTriggerPayload{TPayload}(TTrigger)" /> returned.</param>
+    /// <param name="payload">The payload.</param>
+    /// <param name="cancellationToken">
+    /// A token for this call only. When it is already cancelled the task is cancelled, nothing runs, no trigger is queued and
+    /// configuration stays open.
+    /// </param>
+    /// <returns>
+    /// A task that gives the transition the trigger caused, the blocked result, or a result of kind
+    /// <see cref="TransitionKind.Queued" /> when the trigger was fired from inside an action or a subscriber; each carries
+    /// the payload.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" /> or <paramref name="payload" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// The machine does not declare <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The call was made from a guard or a destination function, or another thread is firing or evaluating a trigger on this
+    /// machine.
+    /// </exception>
+    /// <exception cref="ObjectDisposedException">The machine is disposed.</exception>
+    public Task<Transition<TState, TTrigger>> FireAsync<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger, TPayload payload,
+        CancellationToken cancellationToken = default)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(payload);
+
+        ThrowIfDisposed();
+        ThrowIfPayloadTypeDiffers(trigger.Trigger, typeof(TPayload), "was fired", "Fire it");
+
+        return FireTriggerAsync(trigger.Trigger, payload, cancellationToken);
+    }
+
+#pragma warning restore RS0026
+
+    // Not an async method, so that an overlapping call throws here instead of through the task.
+    private Task<Transition<TState, TTrigger>> FireTriggerAsync(TTrigger trigger, object? payload, CancellationToken cancellationToken)
+    {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled<Transition<TState, TTrigger>>(cancellationToken);
+        }
+
+        if (!TryStartFiring(trigger, payload, isInput: false))
+        {
+            var queuedTransition = new Transition<TState, TTrigger>(State, State, trigger, TransitionKind.Queued, payload, []);
+
+            return Task.FromResult(queuedTransition);
+        }
+
+        return RunFiringAsync(trigger, payload);
+    }
+
+    // The caller has started the firing, and this ends it.
+    private async Task<Transition<TState, TTrigger>> RunFiringAsync(TTrigger trigger, object? payload)
+    {
+        try
+        {
+            var transition = await RunTriggerAsync(trigger, payload).ConfigureAwait(false);
+            await RunQueuedTriggersAsync().ConfigureAwait(false);
+
+            return transition;
+        }
+        finally
+        {
+            ReleaseMachine();
+        }
+    }
+
+    private async ValueTask RunQueuedTriggersAsync()
+    {
+        // A loop, not recursion, for the reason RunQueuedTriggers gives.
+        while (!_isDisposeRequested && _queuedTriggers.TryDequeue(out var queued))
+        {
+            if (queued.IsInput)
+            {
+                await RunInputTriggerAsync(queued.Trigger, queued.Payload).ConfigureAwait(false);
+            }
+            else
+            {
+                await RunTriggerAsync(queued.Trigger, queued.Payload).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private async ValueTask RunInputTriggerAsync(TTrigger trigger, object? payload)
+    {
+        try
+        {
+            await RunTriggerAsync(trigger, payload).ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            // Discarded before the failure is reported, so a trigger fired from that notification is kept and runs.
+            _queuedTriggers.Clear();
+
+            if (!TryReportFailure(trigger, payload, exception))
+            {
+                throw;
+            }
+        }
+    }
+
+    private async ValueTask<Transition<TState, TTrigger>> RunTriggerAsync(TTrigger trigger, object? payload)
+    {
+        var source = State;
+        var registrations = GetRegistrations(trigger, source, out var sourceConfiguration);
+        var registration = FindApplicableRegistration(registrations, payload, out var failedGuards, out _);
+
+        if (registration is null)
+        {
+            return ReportBlocked(trigger, source, payload, failedGuards);
+        }
+
+        if (registration.Kind is TransitionDefinitionKind.Internal)
+        {
+            var internalTransition = new Transition<TState, TTrigger>(source, source, trigger, TransitionKind.Internal, payload,
+                failedGuards);
+
+            await RunTransitionActionAsync(registration, internalTransition).ConfigureAwait(false);
+            NotifyTriggerEvaluations();
+
+            return internalTransition;
+        }
+
+        var destination = SelectDestination(registration, source, payload);
+        var transition = CreateTransition(registration, trigger, source, destination, payload, failedGuards);
+
+        await sourceConfiguration.RunExitActionsAsync(transition).ConfigureAwait(false);
+        await RunTransitionActionAsync(registration, transition).ConfigureAwait(false);
+
+        Commit(transition);
+
+        if (_configurations.TryGetValue(destination, out var destinationConfiguration))
+        {
+            await destinationConfiguration.RunEntryActionsAsync(transition).ConfigureAwait(false);
+        }
+
+        _transitionCompleted.Notify(transition);
+        NotifyTriggerEvaluations();
+
+        return transition;
+    }
+
+    private static ValueTask RunTransitionActionAsync(TriggerRegistration<TState, TTrigger> registration,
+        Transition<TState, TTrigger> transition)
+    {
+        return registration.TransitionAction is null ? ValueTask.CompletedTask : registration.TransitionAction.RunAsync(transition);
+    }
+}

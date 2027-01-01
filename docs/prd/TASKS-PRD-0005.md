@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0005-async-and-cancellation.md`
 - Status: In Progress
 - Started: 2027-01-01
-- Progress: 0/69
+- Progress: 6/69
 
 ## Settled for delivery
 
@@ -93,16 +93,36 @@ unless another fixture is named.
 - Touches: `src/RxStateMachine/` (`StateMachine.cs`, new `StateMachine.Async.cs`, `TriggerRegistrations.cs`);
   `StateMachineFixture.cs`, new `StateMachineFixture.Async.cs`.
 - Validation: `dotnet test RxStateMachine.slnx --filter "FullyQualifiedName~StateMachineFixture"`
-- Progress: 0/6 complete
+- Progress: 6/6 complete
 - Notes: 1.1 comes first because the before/after comparison ([testing.md](../standards/testing.md) rule 26) needs the old
   engine on the same machine.
 
-- [ ] 1.1 **Baseline** — run the existing benchmarks on both targets before any engine change, and record the results in this stage's notes
-- [ ] 1.2 **Shared theories** — the rules of order, faults, blocked and unhandled triggers and queueing, each run through `Fire` (**already green**) and `FireAsync` (**red**)
-- [ ] 1.3 **Tests (red)** — `FireAsync`: the task is already complete when nothing waits; mistakes in the call throw at the call and leave configuration open; a token already cancelled gives a cancelled task, runs nothing and leaves configuration open; cancelling after the call has ended affects no later one; `Fire` and `FireAsync` from an action both return `Queued`; a queued trigger that fails makes the task fail
-- [ ] 1.4 **Green** — both `FireAsync` methods, the second path, and the decisions it shares with `Fire`
-- [ ] 1.5 Public API file, XML documentation and `CHANGELOG.md` updated
-- [ ] 1.6 Run the targeted tests and format the changed files
+  Baseline from 1.1, .NET 10.0.16 and 11.0.1 on the same machine, time and allocated bytes for one operation:
+
+  | Benchmark | .NET 10.0 | | .NET 11.0 | |
+  | --------- | --------: | --: | --------: | --: |
+  | SimpleTransition | 34.98 ns | 48 B | 35.29 ns | 48 B |
+  | GuardedTransition | 38.58 ns | 48 B | 37.74 ns | 48 B |
+  | TransitionWithPayload | 40.48 ns | 72 B | 39.49 ns | 72 B |
+  | TransitionWithStatesSubscriber | 35.75 ns | 48 B | 35.67 ns | 48 B |
+  | TransitionWithSubscriberToEachStream | 41.79 ns | 48 B | 42.99 ns | 48 B |
+  | EvaluateTriggers | 74.36 ns | 312 B | 70.25 ns | 304 B |
+  | TransitionWithTriggerEvaluationsSubscriber | 123.17 ns | 360 B | 128.25 ns | 352 B |
+
+  After 1.4, `Fire` allocates the same. Moving its decisions into shared methods first made a simple transition about a third
+  slower, because the JIT then inlined `RunTrigger` into its callers; an attribute on `RunTrigger` prevents that. Old and new
+  are now within the noise of a busy computer, a few nanoseconds apart at most in most runs. 10.2 compares them properly, and
+  both versions should be run then, one after the other, because this computer gave the old engine 35 ns and later 42 ns.
+
+  `ConfiguredAction.cs` and a new `StateConfiguration.Async.cs` changed in this stage too, because the second path runs the
+  actions through them. `TriggerRegistrations.cs` did not need to.
+
+- [x] 1.1 **Baseline** — run the existing benchmarks on both targets before any engine change, and record the results in this stage's notes
+- [x] 1.2 **Shared theories** — the rules of order, faults, blocked and unhandled triggers and queueing, each run through `Fire` (**already green**) and `FireAsync` (**red**)
+- [x] 1.3 **Tests (red)** — `FireAsync`: the task is already complete when nothing waits; mistakes in the call throw at the call and leave configuration open; a token already cancelled gives a cancelled task, runs nothing and leaves configuration open; cancelling after the call has ended affects no later one; `Fire` and `FireAsync` from an action both return `Queued`; a queued trigger that fails makes the task fail
+- [x] 1.4 **Green** — both `FireAsync` methods, the second path, and the decisions it shares with `Fire`
+- [x] 1.5 Public API file, XML documentation and `CHANGELOG.md` updated
+- [x] 1.6 Run the targeted tests and format the changed files
 
 ## Stage 2 — Async entry and exit actions
 

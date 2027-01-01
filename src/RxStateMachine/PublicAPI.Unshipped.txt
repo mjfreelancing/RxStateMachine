@@ -76,6 +76,8 @@ RxStateMachine.StateMachine<TState, TTrigger>.EvaluateTrigger<TPayload>(RxStateM
 RxStateMachine.StateMachine<TState, TTrigger>.EvaluateTriggers() -> System.Collections.Generic.IReadOnlyList<RxStateMachine.TriggerEvaluation<TTrigger>!>!
 RxStateMachine.StateMachine<TState, TTrigger>.Fire(TTrigger trigger) -> RxStateMachine.Transition<TState, TTrigger>!
 RxStateMachine.StateMachine<TState, TTrigger>.Fire<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, TPayload payload) -> RxStateMachine.Transition<TState, TTrigger>!
+RxStateMachine.StateMachine<TState, TTrigger>.FireAsync(TTrigger trigger, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<RxStateMachine.Transition<TState, TTrigger>!>!
+RxStateMachine.StateMachine<TState, TTrigger>.FireAsync<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, TPayload payload, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<RxStateMachine.Transition<TState, TTrigger>!>!
 RxStateMachine.StateMachine<TState, TTrigger>.FireFrom(System.IObservable<TTrigger>! source) -> System.IDisposable!
 RxStateMachine.StateMachine<TState, TTrigger>.FireFrom<TPayload>(RxStateMachine.TriggerWithPayload<TTrigger, TPayload>! trigger, System.IObservable<TPayload>! payloads) -> System.IDisposable!
 RxStateMachine.StateMachine<TState, TTrigger>.GetDefinition() -> RxStateMachine.StateMachineDefinition<TState, TTrigger>!

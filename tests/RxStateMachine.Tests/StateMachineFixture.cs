@@ -5,7 +5,7 @@ using Shouldly;
 
 namespace RxStateMachine.Tests;
 
-public class StateMachineFixture
+public partial class StateMachineFixture
 {
     public class Constructor : StateMachineFixture
     {
@@ -142,56 +142,66 @@ public class StateMachineFixture
             fire.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("trigger");
         }
 
-        [Fact]
-        public void Should_Throw_When_The_State_Has_No_Configuration()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Throw_When_The_State_Has_No_Configuration(FiringMember member)
         {
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Broken);
 
-            var fire = () => machine.Fire(LightTrigger.SwitchOn);
+            var fire = () => FireThrough(member, machine, LightTrigger.SwitchOn);
 
-            fire.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+            (await fire.ShouldThrowAsync<InvalidOperationException>()).Message.ShouldBe(
                 "Trigger 'SwitchOn' is not handled in state 'Broken': the state has no registration for it. " +
                 "Permit it with Configure(Broken).Permit(SwitchOn, destination), or another registration for the trigger.");
         }
 
-        [Fact]
-        public void Should_Throw_When_The_Trigger_Is_Not_Registered_In_The_State()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Throw_When_The_Trigger_Is_Not_Registered_In_The_State(FiringMember member)
         {
             var machine = CreateSwitchableLight();
 
-            var fire = () => machine.Fire(LightTrigger.SwitchOff);
+            var fire = () => FireThrough(member, machine, LightTrigger.SwitchOff);
 
-            fire.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+            (await fire.ShouldThrowAsync<InvalidOperationException>()).Message.ShouldBe(
                 "Trigger 'SwitchOff' is not handled in state 'Off': the state has no registration for it. " +
                 "Permit it with Configure(Off).Permit(SwitchOff, destination), or another registration for the trigger.");
         }
 
-        [Fact]
-        public void Should_Leave_The_State_Unchanged_When_The_Trigger_Is_Unhandled()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Leave_The_State_Unchanged_When_The_Trigger_Is_Unhandled(FiringMember member)
         {
             var machine = CreateSwitchableLight();
 
-            Should.Throw<InvalidOperationException>(() => machine.Fire(LightTrigger.SwitchOff));
+            await Should.ThrowAsync<InvalidOperationException>(() => FireThrough(member, machine, LightTrigger.SwitchOff));
 
             machine.State.ShouldBe(LightState.Off);
         }
 
-        [Fact]
-        public void Should_Move_To_The_Destination_When_The_Trigger_Is_Permitted()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Move_To_The_Destination_When_The_Trigger_Is_Permitted(FiringMember member)
         {
             var machine = CreateSwitchableLight();
 
-            machine.Fire(LightTrigger.SwitchOn);
+            await FireThrough(member, machine, LightTrigger.SwitchOn);
 
             machine.State.ShouldBe(LightState.On);
         }
 
-        [Fact]
-        public void Should_Describe_The_Transition_When_The_Trigger_Is_Permitted()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Describe_The_Transition_When_The_Trigger_Is_Permitted(FiringMember member)
         {
             var machine = CreateSwitchableLight();
 
-            var transition = machine.Fire(LightTrigger.SwitchOn);
+            var transition = await FireThrough(member, machine, LightTrigger.SwitchOn);
 
             transition.Source.ShouldBe(LightState.Off);
             transition.Destination.ShouldBe(LightState.On);
@@ -201,24 +211,28 @@ public class StateMachineFixture
             transition.FailedGuards.ShouldBeEmpty();
         }
 
-        [Fact]
-        public void Should_Move_To_A_State_That_Has_No_Configuration()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Move_To_A_State_That_Has_No_Configuration(FiringMember member)
         {
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
             machine.Configure(LightState.Off).Permit(LightTrigger.Break, LightState.Broken);
 
-            machine.Fire(LightTrigger.Break);
+            await FireThrough(member, machine, LightTrigger.Break);
 
             machine.State.ShouldBe(LightState.Broken);
         }
 
-        [Fact]
-        public void Should_Fire_Again_From_The_New_State()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Fire_Again_From_The_New_State(FiringMember member)
         {
             var machine = CreateSwitchableLight();
-            machine.Fire(LightTrigger.SwitchOn);
+            await FireThrough(member, machine, LightTrigger.SwitchOn);
 
-            var transition = machine.Fire(LightTrigger.SwitchOff);
+            var transition = await FireThrough(member, machine, LightTrigger.SwitchOff);
 
             transition.Source.ShouldBe(LightState.On);
             machine.State.ShouldBe(LightState.Off);
@@ -241,14 +255,16 @@ public class StateMachineFixture
             machine.State.ShouldBe(LightState.On);
         }
 
-        [Fact]
-        public void Should_Return_A_Blocked_Result_When_The_Guard_Fails()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Return_A_Blocked_Result_When_The_Guard_Fails(FiringMember member)
         {
             var hasPower = false;
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
             machine.Configure(LightState.Off).PermitIf(LightTrigger.SwitchOn, LightState.On, () => hasPower);
 
-            var transition = machine.Fire(LightTrigger.SwitchOn);
+            var transition = await FireThrough(member, machine, LightTrigger.SwitchOn);
 
             transition.Source.ShouldBe(LightState.Off);
             transition.Destination.ShouldBe(LightState.Off);
@@ -258,13 +274,15 @@ public class StateMachineFixture
             transition.FailedGuards.ShouldBe(["() => hasPower"]);
         }
 
-        [Fact]
-        public void Should_Leave_The_State_Unchanged_When_The_Trigger_Is_Blocked()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Leave_The_State_Unchanged_When_The_Trigger_Is_Blocked(FiringMember member)
         {
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
             machine.Configure(LightState.Off).PermitIf(LightTrigger.SwitchOn, LightState.On, () => false);
 
-            machine.Fire(LightTrigger.SwitchOn);
+            await FireThrough(member, machine, LightTrigger.SwitchOn);
 
             machine.State.ShouldBe(LightState.Off);
         }
@@ -306,8 +324,10 @@ public class StateMachineFixture
             transition.FailedGuards.ShouldBe(["the light must have power", "the bulb must have failed"]);
         }
 
-        [Fact]
-        public void Should_Use_The_First_Registration_Whose_Guard_Passes()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Use_The_First_Registration_Whose_Guard_Passes(FiringMember member)
         {
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
 
@@ -316,7 +336,7 @@ public class StateMachineFixture
                 .PermitIf(LightTrigger.SwitchOn, LightState.Broken, () => true, "the bulb must have failed")
                 .PermitIf(LightTrigger.SwitchOn, LightState.On, () => true, "the switch must work");
 
-            var transition = machine.Fire(LightTrigger.SwitchOn);
+            var transition = await FireThrough(member, machine, LightTrigger.SwitchOn);
 
             transition.Destination.ShouldBe(LightState.Broken);
         }
@@ -336,8 +356,10 @@ public class StateMachineFixture
             transition.FailedGuards.ShouldBeEmpty();
         }
 
-        [Fact]
-        public void Should_Not_Evaluate_Guards_After_The_One_That_Passes()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Not_Evaluate_Guards_After_The_One_That_Passes(FiringMember member)
         {
             var evaluated = new List<string>();
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
@@ -347,39 +369,45 @@ public class StateMachineFixture
                 .PermitIf(LightTrigger.SwitchOn, LightState.On, () => Evaluate(evaluated, "second", true), "second")
                 .PermitIf(LightTrigger.SwitchOn, LightState.Broken, () => Evaluate(evaluated, "third", true), "third");
 
-            machine.Fire(LightTrigger.SwitchOn);
+            await FireThrough(member, machine, LightTrigger.SwitchOn);
 
             evaluated.ShouldBe(["first", "second"]);
         }
 
-        [Fact]
-        public void Should_Propagate_A_Guard_Exception_Unchanged()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Propagate_A_Guard_Exception_Unchanged(FiringMember member)
         {
             var failure = new InvalidOperationException("The power sensor is offline.");
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
             machine.Configure(LightState.Off).PermitIf(LightTrigger.SwitchOn, LightState.On, () => throw failure,
                 "the light must have power");
 
-            var fire = () => machine.Fire(LightTrigger.SwitchOn);
+            var fire = () => FireThrough(member, machine, LightTrigger.SwitchOn);
 
-            fire.ShouldThrow<InvalidOperationException>().ShouldBeSameAs(failure);
+            (await fire.ShouldThrowAsync<InvalidOperationException>()).ShouldBeSameAs(failure);
         }
 
-        [Fact]
-        public void Should_Leave_The_State_Unchanged_When_A_Guard_Throws()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Leave_The_State_Unchanged_When_A_Guard_Throws(FiringMember member)
         {
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
 
             machine.Configure(LightState.Off)
                 .PermitIf(LightTrigger.SwitchOn, LightState.On, () => throw new TimeoutException(), "the light must have power");
 
-            Should.Throw<TimeoutException>(() => machine.Fire(LightTrigger.SwitchOn));
+            await Should.ThrowAsync<TimeoutException>(() => FireThrough(member, machine, LightTrigger.SwitchOn));
 
             machine.State.ShouldBe(LightState.Off);
         }
 
-        [Fact]
-        public void Should_Not_Evaluate_Later_Guards_When_A_Guard_Throws()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Not_Evaluate_Later_Guards_When_A_Guard_Throws(FiringMember member)
         {
             var evaluated = new List<string>();
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
@@ -389,7 +417,7 @@ public class StateMachineFixture
                 .PermitIf(LightTrigger.SwitchOn, LightState.On, () => throw new TimeoutException(), "second")
                 .PermitIf(LightTrigger.SwitchOn, LightState.Broken, () => Evaluate(evaluated, "third", true), "third");
 
-            Should.Throw<TimeoutException>(() => machine.Fire(LightTrigger.SwitchOn));
+            await Should.ThrowAsync<TimeoutException>(() => FireThrough(member, machine, LightTrigger.SwitchOn));
 
             evaluated.ShouldBe(["first"]);
         }
@@ -403,8 +431,10 @@ public class StateMachineFixture
 
     public class Fallback : StateMachineFixture
     {
-        [Fact]
-        public void Should_Use_The_Fallback_When_No_Guard_Passes()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Use_The_Fallback_When_No_Guard_Passes(FiringMember member)
         {
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
 
@@ -412,7 +442,7 @@ public class StateMachineFixture
                 .PermitIf(LightTrigger.SwitchOn, LightState.On, () => false, "the light must have power")
                 .PermitOtherwise(LightTrigger.SwitchOn, LightState.Broken);
 
-            var transition = machine.Fire(LightTrigger.SwitchOn);
+            var transition = await FireThrough(member, machine, LightTrigger.SwitchOn);
 
             transition.Kind.ShouldBe(TransitionKind.Transitioned);
             transition.Destination.ShouldBe(LightState.Broken);
@@ -459,8 +489,10 @@ public class StateMachineFixture
             transition.Destination.ShouldBe(LightState.On);
         }
 
-        [Fact]
-        public void Should_Not_Use_The_Fallback_When_A_Guard_Throws()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Not_Use_The_Fallback_When_A_Guard_Throws(FiringMember member)
         {
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
 
@@ -468,7 +500,7 @@ public class StateMachineFixture
                 .PermitIf(LightTrigger.SwitchOn, LightState.On, () => throw new TimeoutException(), "the light must have power")
                 .PermitOtherwise(LightTrigger.SwitchOn, LightState.Broken);
 
-            Should.Throw<TimeoutException>(() => machine.Fire(LightTrigger.SwitchOn));
+            await Should.ThrowAsync<TimeoutException>(() => FireThrough(member, machine, LightTrigger.SwitchOn));
 
             machine.State.ShouldBe(LightState.Off);
         }
@@ -519,8 +551,10 @@ public class StateMachineFixture
             log.ShouldBe(["entry On"]);
         }
 
-        [Fact]
-        public void Should_Run_Trigger_Specific_Entry_Actions_Only_For_Their_Trigger()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Run_Trigger_Specific_Entry_Actions_Only_For_Their_Trigger(FiringMember member)
         {
             var log = new List<string>();
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
@@ -533,7 +567,7 @@ public class StateMachineFixture
                 .OnEntryFrom(LightTrigger.SwitchOn, () => log.Add("entry Broken from SwitchOn"))
                 .OnEntryFrom(LightTrigger.Break, () => log.Add("entry Broken from Break"));
 
-            machine.Fire(LightTrigger.Break);
+            await FireThrough(member, machine, LightTrigger.Break);
 
             log.ShouldBe(["entry Broken from Break"]);
         }
@@ -594,8 +628,10 @@ public class StateMachineFixture
             log.ShouldBe(["switching on"]);
         }
 
-        [Fact]
-        public void Should_Pass_The_Transition_In_Progress_To_Every_Action()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Pass_The_Transition_In_Progress_To_Every_Action(FiringMember member)
         {
             var received = new List<Transition<LightState, LightTrigger>>();
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
@@ -608,7 +644,7 @@ public class StateMachineFixture
                 .OnEntry(received.Add)
                 .OnEntryFrom(LightTrigger.SwitchOn, received.Add);
 
-            var transition = machine.Fire(LightTrigger.SwitchOn);
+            var transition = await FireThrough(member, machine, LightTrigger.SwitchOn);
 
             received.Count.ShouldBe(4);
             received.ShouldAllBe(item => item == transition);
@@ -645,8 +681,10 @@ public class StateMachineFixture
             received.ShouldBe([transition]);
         }
 
-        [Fact]
-        public void Should_Run_The_Actions_In_Order_Around_The_Commit()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Run_The_Actions_In_Order_Around_The_Commit(FiringMember member)
         {
             var log = new List<string>();
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
@@ -659,7 +697,7 @@ public class StateMachineFixture
                 .OnEntryFrom(LightTrigger.SwitchOn, () => log.Add($"entry from SwitchOn, state {machine.State}"))
                 .OnEntry(() => log.Add($"entry, state {machine.State}"));
 
-            machine.Fire(LightTrigger.SwitchOn);
+            await FireThrough(member, machine, LightTrigger.SwitchOn);
 
             log.ShouldBe(
             [
@@ -670,8 +708,10 @@ public class StateMachineFixture
             ]);
         }
 
-        [Fact]
-        public void Should_Run_Several_Actions_Of_One_Kind_In_Registration_Order()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Run_Several_Actions_Of_One_Kind_In_Registration_Order(FiringMember member)
         {
             var log = new List<string>();
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
@@ -687,7 +727,7 @@ public class StateMachineFixture
                 .OnEntryFrom(LightTrigger.SwitchOn, () => log.Add("first entry from SwitchOn"))
                 .OnEntryFrom(LightTrigger.SwitchOn, _ => log.Add("second entry from SwitchOn"));
 
-            machine.Fire(LightTrigger.SwitchOn);
+            await FireThrough(member, machine, LightTrigger.SwitchOn);
 
             log.ShouldBe(
             [
@@ -700,8 +740,10 @@ public class StateMachineFixture
             ]);
         }
 
-        [Fact]
-        public void Should_Run_No_Action_When_The_Trigger_Is_Blocked()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Run_No_Action_When_The_Trigger_Is_Blocked(FiringMember member)
         {
             var log = new List<string>();
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
@@ -712,7 +754,7 @@ public class StateMachineFixture
 
             machine.Configure(LightState.On).OnEntry(() => log.Add("entry On"));
 
-            var transition = machine.Fire(LightTrigger.SwitchOn);
+            var transition = await FireThrough(member, machine, LightTrigger.SwitchOn);
 
             transition.Kind.ShouldBe(TransitionKind.Blocked);
             log.ShouldBeEmpty();
@@ -721,20 +763,24 @@ public class StateMachineFixture
 
     public class ActionFaults : StateMachineFixture
     {
-        [Fact]
-        public void Should_Propagate_An_Action_Exception_Unchanged()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Propagate_An_Action_Exception_Unchanged(FiringMember member)
         {
             var failure = new InvalidOperationException("The relay is stuck.");
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
             machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On, () => throw failure);
 
-            var fire = () => machine.Fire(LightTrigger.SwitchOn);
+            var fire = () => FireThrough(member, machine, LightTrigger.SwitchOn);
 
-            fire.ShouldThrow<InvalidOperationException>().ShouldBeSameAs(failure);
+            (await fire.ShouldThrowAsync<InvalidOperationException>()).ShouldBeSameAs(failure);
         }
 
-        [Fact]
-        public void Should_Stay_In_The_Source_And_Skip_The_Rest_When_An_Exit_Action_Throws()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Stay_In_The_Source_And_Skip_The_Rest_When_An_Exit_Action_Throws(FiringMember member)
         {
             var log = new List<string>();
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
@@ -747,14 +793,16 @@ public class StateMachineFixture
 
             machine.Configure(LightState.On).OnEntry(() => log.Add("entry"));
 
-            Should.Throw<TimeoutException>(() => machine.Fire(LightTrigger.SwitchOn));
+            await Should.ThrowAsync<TimeoutException>(() => FireThrough(member, machine, LightTrigger.SwitchOn));
 
             machine.State.ShouldBe(LightState.Off);
             log.ShouldBe(["first exit"]);
         }
 
-        [Fact]
-        public void Should_Stay_In_The_Source_And_Skip_The_Rest_When_The_Transition_Action_Throws()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Stay_In_The_Source_And_Skip_The_Rest_When_The_Transition_Action_Throws(FiringMember member)
         {
             var log = new List<string>();
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
@@ -765,14 +813,16 @@ public class StateMachineFixture
 
             machine.Configure(LightState.On).OnEntry(() => log.Add("entry"));
 
-            Should.Throw<TimeoutException>(() => machine.Fire(LightTrigger.SwitchOn));
+            await Should.ThrowAsync<TimeoutException>(() => FireThrough(member, machine, LightTrigger.SwitchOn));
 
             machine.State.ShouldBe(LightState.Off);
             log.ShouldBe(["exit"]);
         }
 
-        [Fact]
-        public void Should_Keep_The_Destination_And_Skip_The_Rest_When_An_Entry_Action_Throws()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Keep_The_Destination_And_Skip_The_Rest_When_An_Entry_Action_Throws(FiringMember member)
         {
             var log = new List<string>();
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
@@ -786,14 +836,16 @@ public class StateMachineFixture
                 .OnEntry(() => log.Add("second entry"))
                 .OnEntryFrom(LightTrigger.SwitchOn, () => log.Add("entry from SwitchOn"));
 
-            Should.Throw<TimeoutException>(() => machine.Fire(LightTrigger.SwitchOn));
+            await Should.ThrowAsync<TimeoutException>(() => FireThrough(member, machine, LightTrigger.SwitchOn));
 
             machine.State.ShouldBe(LightState.On);
             log.ShouldBe(["exit", "transition action"]);
         }
 
-        [Fact]
-        public void Should_Keep_The_Destination_When_A_Trigger_Specific_Entry_Action_Throws()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Keep_The_Destination_When_A_Trigger_Specific_Entry_Action_Throws(FiringMember member)
         {
             var log = new List<string>();
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
@@ -804,7 +856,7 @@ public class StateMachineFixture
                 .OnEntryFrom(LightTrigger.SwitchOn, () => throw new TimeoutException())
                 .OnEntryFrom(LightTrigger.SwitchOn, () => log.Add("second entry from SwitchOn"));
 
-            Should.Throw<TimeoutException>(() => machine.Fire(LightTrigger.SwitchOn));
+            await Should.ThrowAsync<TimeoutException>(() => FireThrough(member, machine, LightTrigger.SwitchOn));
 
             machine.State.ShouldBe(LightState.On);
             log.ShouldBe(["entry"]);
@@ -813,13 +865,15 @@ public class StateMachineFixture
 
     public class Reentry : StateMachineFixture
     {
-        [Fact]
-        public void Should_Return_A_Reentered_Result()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Return_A_Reentered_Result(FiringMember member)
         {
             var machine = new StateMachine<LightState, LightTrigger>(LightState.On);
             machine.Configure(LightState.On).PermitReentry(LightTrigger.Reset);
 
-            var transition = machine.Fire(LightTrigger.Reset);
+            var transition = await FireThrough(member, machine, LightTrigger.Reset);
 
             transition.Source.ShouldBe(LightState.On);
             transition.Destination.ShouldBe(LightState.On);
@@ -829,8 +883,10 @@ public class StateMachineFixture
             machine.State.ShouldBe(LightState.On);
         }
 
-        [Fact]
-        public void Should_Run_The_Exit_Actions_Then_The_Entry_Actions()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Run_The_Exit_Actions_Then_The_Entry_Actions(FiringMember member)
         {
             var log = new List<string>();
             var machine = new StateMachine<LightState, LightTrigger>(LightState.On);
@@ -842,7 +898,7 @@ public class StateMachineFixture
                 .OnEntryFrom(LightTrigger.SwitchOn, () => log.Add("entry from SwitchOn"))
                 .PermitReentry(LightTrigger.Reset);
 
-            machine.Fire(LightTrigger.Reset);
+            await FireThrough(member, machine, LightTrigger.Reset);
 
             log.ShouldBe(["exit", "entry", "entry from Reset"]);
         }
@@ -907,13 +963,15 @@ public class StateMachineFixture
 
     public class InternalTransitions : StateMachineFixture
     {
-        [Fact]
-        public void Should_Return_An_Internal_Result()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Return_An_Internal_Result(FiringMember member)
         {
             var machine = new StateMachine<LightState, LightTrigger>(LightState.On);
             machine.Configure(LightState.On).InternalTransition(LightTrigger.Flicker, () => { });
 
-            var transition = machine.Fire(LightTrigger.Flicker);
+            var transition = await FireThrough(member, machine, LightTrigger.Flicker);
 
             transition.Source.ShouldBe(LightState.On);
             transition.Destination.ShouldBe(LightState.On);
@@ -923,8 +981,10 @@ public class StateMachineFixture
             machine.State.ShouldBe(LightState.On);
         }
 
-        [Fact]
-        public void Should_Run_The_Internal_Action_Without_Exit_Or_Entry_Actions()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Run_The_Internal_Action_Without_Exit_Or_Entry_Actions(FiringMember member)
         {
             var log = new List<string>();
             var machine = new StateMachine<LightState, LightTrigger>(LightState.On);
@@ -935,7 +995,7 @@ public class StateMachineFixture
                 .OnEntryFrom(LightTrigger.Flicker, () => log.Add("entry from Flicker"))
                 .InternalTransition(LightTrigger.Flicker, () => log.Add("flicker"));
 
-            machine.Fire(LightTrigger.Flicker);
+            await FireThrough(member, machine, LightTrigger.Flicker);
 
             log.ShouldBe(["flicker"]);
         }
@@ -952,8 +1012,10 @@ public class StateMachineFixture
             received.ShouldBe([transition]);
         }
 
-        [Fact]
-        public void Should_Accept_The_Trigger_And_Change_Nothing_When_There_Is_No_Action()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Accept_The_Trigger_And_Change_Nothing_When_There_Is_No_Action(FiringMember member)
         {
             var log = new List<string>();
             var machine = new StateMachine<LightState, LightTrigger>(LightState.On);
@@ -963,7 +1025,7 @@ public class StateMachineFixture
                 .OnEntry(() => log.Add("entry"))
                 .InternalTransition(LightTrigger.Flicker);
 
-            var transition = machine.Fire(LightTrigger.Flicker);
+            var transition = await FireThrough(member, machine, LightTrigger.Flicker);
 
             transition.Kind.ShouldBe(TransitionKind.Internal);
             machine.State.ShouldBe(LightState.On);
@@ -1024,16 +1086,18 @@ public class StateMachineFixture
             log.ShouldBeEmpty();
         }
 
-        [Fact]
-        public void Should_Propagate_An_Internal_Action_Exception_And_Leave_The_State_Unchanged()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Propagate_An_Internal_Action_Exception_And_Leave_The_State_Unchanged(FiringMember member)
         {
             var failure = new InvalidOperationException("The bulb is loose.");
             var machine = new StateMachine<LightState, LightTrigger>(LightState.On);
             machine.Configure(LightState.On).InternalTransition(LightTrigger.Flicker, () => throw failure);
 
-            var fire = () => machine.Fire(LightTrigger.Flicker);
+            var fire = () => FireThrough(member, machine, LightTrigger.Flicker);
 
-            fire.ShouldThrow<InvalidOperationException>().ShouldBeSameAs(failure);
+            (await fire.ShouldThrowAsync<InvalidOperationException>()).ShouldBeSameAs(failure);
             machine.State.ShouldBe(LightState.On);
         }
     }
@@ -1126,20 +1190,24 @@ public class StateMachineFixture
             log.ShouldBe(["exit", "transition action", "entry", "entry from Toggle"]);
         }
 
-        [Fact]
-        public void Should_Propagate_A_Function_Exception_Unchanged()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Propagate_A_Function_Exception_Unchanged(FiringMember member)
         {
             var failure = new InvalidOperationException("The light sensor is offline.");
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
             machine.Configure(LightState.Off).PermitDynamic(LightTrigger.Toggle, () => throw failure);
 
-            var fire = () => machine.Fire(LightTrigger.Toggle);
+            var fire = () => FireThrough(member, machine, LightTrigger.Toggle);
 
-            fire.ShouldThrow<InvalidOperationException>().ShouldBeSameAs(failure);
+            (await fire.ShouldThrowAsync<InvalidOperationException>()).ShouldBeSameAs(failure);
         }
 
-        [Fact]
-        public void Should_Leave_The_State_Unchanged_And_Run_No_Action_When_The_Function_Throws()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Leave_The_State_Unchanged_And_Run_No_Action_When_The_Function_Throws(FiringMember member)
         {
             var log = new List<string>();
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
@@ -1148,7 +1216,7 @@ public class StateMachineFixture
                 .OnExit(() => log.Add("exit"))
                 .PermitDynamic(LightTrigger.Toggle, () => throw new TimeoutException(), () => log.Add("transition action"));
 
-            Should.Throw<TimeoutException>(() => machine.Fire(LightTrigger.Toggle));
+            await Should.ThrowAsync<TimeoutException>(() => FireThrough(member, machine, LightTrigger.Toggle));
 
             machine.State.ShouldBe(LightState.Off);
             log.ShouldBeEmpty();
@@ -1187,8 +1255,10 @@ public class StateMachineFixture
             received.ShouldBe([transition]);
         }
 
-        [Fact]
-        public void Should_Not_Call_The_Function_When_The_Guard_Fails()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Not_Call_The_Function_When_The_Guard_Fails(FiringMember member)
         {
             var calls = new List<string>();
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
@@ -1196,14 +1266,16 @@ public class StateMachineFixture
             machine.Configure(LightState.Off)
                 .PermitDynamicIf(LightTrigger.Toggle, () => SelectOn(calls), () => false, "the light must have power");
 
-            var transition = machine.Fire(LightTrigger.Toggle);
+            var transition = await FireThrough(member, machine, LightTrigger.Toggle);
 
             transition.Kind.ShouldBe(TransitionKind.Blocked);
             calls.ShouldBeEmpty();
         }
 
-        [Fact]
-        public void Should_Select_The_Destination_Before_The_Exit_Actions()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Select_The_Destination_Before_The_Exit_Actions(FiringMember member)
         {
             var log = new List<string>();
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
@@ -1214,13 +1286,15 @@ public class StateMachineFixture
 
             machine.Configure(LightState.On).OnEntry(() => log.Add("entry"));
 
-            machine.Fire(LightTrigger.Toggle);
+            await FireThrough(member, machine, LightTrigger.Toggle);
 
             log.ShouldBe(["select", "exit", "transition action", "entry"]);
         }
 
-        [Fact]
-        public void Should_Call_The_Function_Once_Per_Firing()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Call_The_Function_Once_Per_Firing(FiringMember member)
         {
             var calls = new List<string>();
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
@@ -1231,29 +1305,33 @@ public class StateMachineFixture
 
             machine.Configure(LightState.On).OnEntry(_ => { });
 
-            machine.Fire(LightTrigger.Toggle);
+            await FireThrough(member, machine, LightTrigger.Toggle);
 
             calls.ShouldBe(["select"]);
         }
 
-        [Fact]
-        public void Should_Throw_When_The_Function_Returns_Null()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Throw_When_The_Function_Returns_Null(FiringMember member)
         {
             var machine = new StateMachine<string, string>("off");
 
             // Returns null deliberately: the null check is the behaviour under test.
             machine.Configure("off").PermitDynamic("flip", () => null!);
 
-            var fire = () => machine.Fire("flip");
+            var fire = () => FireThrough(member, machine, "flip");
 
-            fire.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+            (await fire.ShouldThrowAsync<InvalidOperationException>()).Message.ShouldBe(
                 "Trigger 'flip' cannot leave state 'off': its destination function returned null. " +
                 "Return a state from the function, or guard the registration with PermitDynamicIf so the trigger is blocked " +
                 "when there is no destination.");
         }
 
-        [Fact]
-        public void Should_Leave_The_State_Unchanged_And_Run_No_Action_When_The_Function_Returns_Null()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Leave_The_State_Unchanged_And_Run_No_Action_When_The_Function_Returns_Null(FiringMember member)
         {
             var log = new List<string>();
             var machine = new StateMachine<string, string>("off");
@@ -1263,7 +1341,7 @@ public class StateMachineFixture
                 .OnExit(() => log.Add("exit"))
                 .PermitDynamic("flip", () => null!, () => log.Add("transition action"));
 
-            Should.Throw<InvalidOperationException>(() => machine.Fire("flip"));
+            await Should.ThrowAsync<InvalidOperationException>(() => FireThrough(member, machine, "flip"));
 
             machine.State.ShouldBe("off");
             log.ShouldBeEmpty();
@@ -1309,17 +1387,19 @@ public class StateMachineFixture
             machine.State.ShouldBe(LightState.On);
         }
 
-        [Fact]
-        public void Should_Throw_When_The_Function_Returns_An_Unlisted_State()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Throw_When_The_Function_Returns_An_Unlisted_State(FiringMember member)
         {
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
 
             machine.Configure(LightState.Off)
                 .PermitDynamic(LightTrigger.Toggle, () => LightState.Broken, possibleDestinations: [LightState.On]);
 
-            var fire = () => machine.Fire(LightTrigger.Toggle);
+            var fire = () => FireThrough(member, machine, LightTrigger.Toggle);
 
-            fire.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+            (await fire.ShouldThrowAsync<InvalidOperationException>()).Message.ShouldBe(
                 "Trigger 'Toggle' cannot leave state 'Off': its destination function returned 'Broken', which is not one of its " +
                 "possible destinations. Add 'Broken' to possibleDestinations, or correct the function.");
         }
@@ -1339,8 +1419,10 @@ public class StateMachineFixture
                 "possible destinations. Add 'Off' to possibleDestinations, or correct the function.");
         }
 
-        [Fact]
-        public void Should_Leave_The_State_Unchanged_And_Run_No_Action_When_The_Function_Returns_An_Unlisted_State()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Keep_The_State_And_Run_No_Action_When_The_Function_Returns_An_Unlisted_State(FiringMember member)
         {
             var log = new List<string>();
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
@@ -1352,7 +1434,7 @@ public class StateMachineFixture
 
             machine.Configure(LightState.Broken).OnEntry(() => log.Add("entry"));
 
-            Should.Throw<InvalidOperationException>(() => machine.Fire(LightTrigger.Toggle));
+            await Should.ThrowAsync<InvalidOperationException>(() => FireThrough(member, machine, LightTrigger.Toggle));
 
             machine.State.ShouldBe(LightState.Off);
             log.ShouldBeEmpty();
@@ -1867,8 +1949,10 @@ public class StateMachineFixture
 
     public class RunToCompletion : StateMachineFixture
     {
-        [Fact]
-        public void Should_Queue_A_Trigger_Fired_From_An_Entry_Action()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Queue_A_Trigger_Fired_From_An_Entry_Action(FiringMember member)
         {
             var log = new List<string>();
             var queued = new List<Transition<LightState, LightTrigger>>();
@@ -1886,7 +1970,7 @@ public class StateMachineFixture
 
             machine.Configure(LightState.Broken).OnEntry(() => log.Add("entry Broken"));
 
-            machine.Fire(LightTrigger.SwitchOn);
+            await FireThrough(member, machine, LightTrigger.SwitchOn);
 
             queued.Count.ShouldBe(1);
             queued[0].Kind.ShouldBe(TransitionKind.Queued);
@@ -1898,8 +1982,10 @@ public class StateMachineFixture
             machine.State.ShouldBe(LightState.Broken);
         }
 
-        [Fact]
-        public void Should_Queue_A_Trigger_Fired_From_An_Exit_Action()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Queue_A_Trigger_Fired_From_An_Exit_Action(FiringMember member)
         {
             var log = new List<string>();
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
@@ -1916,14 +2002,16 @@ public class StateMachineFixture
                 .OnEntry(() => log.Add("entry On"))
                 .Permit(LightTrigger.Break, LightState.Broken);
 
-            machine.Fire(LightTrigger.SwitchOn);
+            await FireThrough(member, machine, LightTrigger.SwitchOn);
 
             log.ShouldBe(["exit Queued in Off", "entry On"]);
             machine.State.ShouldBe(LightState.Broken);
         }
 
-        [Fact]
-        public void Should_Queue_A_Trigger_Fired_From_A_Transition_Action()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Queue_A_Trigger_Fired_From_A_Transition_Action(FiringMember member)
         {
             var log = new List<string>();
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
@@ -1936,14 +2024,16 @@ public class StateMachineFixture
                 .OnEntry(() => log.Add("entry On"))
                 .Permit(LightTrigger.Break, LightState.Broken);
 
-            machine.Fire(LightTrigger.SwitchOn);
+            await FireThrough(member, machine, LightTrigger.SwitchOn);
 
             log.ShouldBe(["transition action Queued", "entry On"]);
             machine.State.ShouldBe(LightState.Broken);
         }
 
-        [Fact]
-        public void Should_Queue_A_Trigger_Fired_From_An_Internal_Action()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Queue_A_Trigger_Fired_From_An_Internal_Action(FiringMember member)
         {
             var machine = new StateMachine<LightState, LightTrigger>(LightState.On);
 
@@ -1951,14 +2041,16 @@ public class StateMachineFixture
                 .InternalTransition(LightTrigger.Flicker, () => machine.Fire(LightTrigger.Break))
                 .Permit(LightTrigger.Break, LightState.Broken);
 
-            var transition = machine.Fire(LightTrigger.Flicker);
+            var transition = await FireThrough(member, machine, LightTrigger.Flicker);
 
             transition.Kind.ShouldBe(TransitionKind.Internal);
             machine.State.ShouldBe(LightState.Broken);
         }
 
-        [Fact]
-        public void Should_Run_Queued_Triggers_In_Firing_Order()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Run_Queued_Triggers_In_Firing_Order(FiringMember member)
         {
             var log = new List<string>();
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
@@ -1975,13 +2067,15 @@ public class StateMachineFixture
 
             machine.Configure(LightState.Broken).OnEntry(() => log.Add("broken"));
 
-            machine.Fire(LightTrigger.SwitchOn);
+            await FireThrough(member, machine, LightTrigger.SwitchOn);
 
             log.ShouldBe(["flicker", "broken"]);
         }
 
-        [Fact]
-        public void Should_Return_The_Transition_For_Its_Own_Trigger_When_Queued_Triggers_Ran()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Return_The_Transition_For_Its_Own_Trigger_When_Queued_Triggers_Ran(FiringMember member)
         {
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
             machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On);
@@ -1990,7 +2084,7 @@ public class StateMachineFixture
                 .OnEntry(() => machine.Fire(LightTrigger.Break))
                 .Permit(LightTrigger.Break, LightState.Broken);
 
-            var transition = machine.Fire(LightTrigger.SwitchOn);
+            var transition = await FireThrough(member, machine, LightTrigger.SwitchOn);
 
             transition.Kind.ShouldBe(TransitionKind.Transitioned);
             transition.Trigger.ShouldBe(LightTrigger.SwitchOn);
@@ -1998,8 +2092,10 @@ public class StateMachineFixture
             machine.State.ShouldBe(LightState.Broken);
         }
 
-        [Fact]
-        public void Should_Carry_The_Payload_In_A_Queued_Result_And_Pass_It_When_The_Trigger_Runs()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Carry_The_Payload_In_A_Queued_Result_And_Pass_It_When_The_Trigger_Runs(FiringMember member)
         {
             var received = new List<int>();
             var queued = new List<Transition<LightState, LightTrigger>>();
@@ -2011,14 +2107,16 @@ public class StateMachineFixture
                 .OnEntryFrom(LightTrigger.SwitchOn, () => queued.Add(machine.Fire(dim, 40)))
                 .InternalTransition(dim, received.Add);
 
-            machine.Fire(LightTrigger.SwitchOn);
+            await FireThrough(member, machine, LightTrigger.SwitchOn);
 
             queued.Single().Payload.ShouldBe(40);
             received.ShouldBe([40]);
         }
 
-        [Fact]
-        public void Should_Check_The_Arguments_Of_A_Trigger_Fired_From_An_Action_When_It_Is_Fired()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Check_The_Arguments_Of_A_Trigger_Fired_From_An_Action_When_It_Is_Fired(FiringMember member)
         {
             var log = new List<string>();
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
@@ -2033,14 +2131,16 @@ public class StateMachineFixture
                 })
                 .Permit(LightTrigger.Dim, LightState.Broken);
 
-            machine.Fire(LightTrigger.SwitchOn);
+            await FireThrough(member, machine, LightTrigger.SwitchOn);
 
             log.ShouldBe(["trigger"]);
             machine.State.ShouldBe(LightState.On);
         }
 
-        [Fact]
-        public void Should_Complete_A_Long_Chain_Of_Triggers_Fired_From_Entry_Actions()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Complete_A_Long_Chain_Of_Triggers_Fired_From_Entry_Actions(FiringMember member)
         {
             const int ChainLength = 100_000;
             var entries = 0;
@@ -2054,7 +2154,7 @@ public class StateMachineFixture
                 .OnEntry(() => FireNext(LightTrigger.SwitchOff))
                 .Permit(LightTrigger.SwitchOff, LightState.Off);
 
-            machine.Fire(LightTrigger.SwitchOn);
+            await FireThrough(member, machine, LightTrigger.SwitchOn);
 
             entries.ShouldBe(ChainLength);
 
@@ -2069,8 +2169,10 @@ public class StateMachineFixture
             }
         }
 
-        [Fact]
-        public void Should_Throw_From_The_Outermost_Fire_When_A_Queued_Trigger_Is_Unhandled()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Throw_From_The_Outermost_Fire_When_A_Queued_Trigger_Is_Unhandled(FiringMember member)
         {
             var log = new List<string>();
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
@@ -2084,9 +2186,9 @@ public class StateMachineFixture
                 })
                 .InternalTransition(LightTrigger.Flicker, () => log.Add("flicker"));
 
-            var fire = () => machine.Fire(LightTrigger.SwitchOn);
+            var fire = () => FireThrough(member, machine, LightTrigger.SwitchOn);
 
-            fire.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+            (await fire.ShouldThrowAsync<InvalidOperationException>()).Message.ShouldBe(
                 "Trigger 'Reset' is not handled in state 'On': the state has no registration for it. " +
                 "Permit it with Configure(On).Permit(Reset, destination), or another registration for the trigger.");
 
@@ -2094,8 +2196,10 @@ public class StateMachineFixture
             log.ShouldBeEmpty();
         }
 
-        [Fact]
-        public void Should_Throw_From_The_Outermost_Fire_When_A_Queued_Trigger_Faults_And_Discard_The_Rest()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Throw_From_The_Outermost_Fire_When_A_Queued_Trigger_Faults_And_Discard_The_Rest(FiringMember member)
         {
             var failure = new InvalidOperationException("The bulb blew.");
             var log = new List<string>();
@@ -2114,15 +2218,17 @@ public class StateMachineFixture
                 .OnEntry(() => throw failure)
                 .InternalTransition(LightTrigger.Reset, () => log.Add("reset"));
 
-            var fire = () => machine.Fire(LightTrigger.SwitchOn);
+            var fire = () => FireThrough(member, machine, LightTrigger.SwitchOn);
 
-            fire.ShouldThrow<InvalidOperationException>().ShouldBeSameAs(failure);
+            (await fire.ShouldThrowAsync<InvalidOperationException>()).ShouldBeSameAs(failure);
             machine.State.ShouldBe(LightState.Broken);
             log.ShouldBeEmpty();
         }
 
-        [Fact]
-        public void Should_Discard_Queued_Triggers_When_The_Current_Firing_Faults()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Discard_Queued_Triggers_When_The_Current_Firing_Faults(FiringMember member)
         {
             var log = new List<string>();
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
@@ -2133,14 +2239,16 @@ public class StateMachineFixture
                 .OnEntry(() => throw new TimeoutException())
                 .InternalTransition(LightTrigger.Flicker, () => log.Add("flicker"));
 
-            Should.Throw<TimeoutException>(() => machine.Fire(LightTrigger.SwitchOn));
+            await Should.ThrowAsync<TimeoutException>(() => FireThrough(member, machine, LightTrigger.SwitchOn));
 
             machine.State.ShouldBe(LightState.On);
             log.ShouldBeEmpty();
         }
 
-        [Fact]
-        public void Should_Fire_Again_After_A_Firing_Failed()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Fire_Again_After_A_Firing_Failed(FiringMember member)
         {
             var log = new List<string>();
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
@@ -2154,16 +2262,18 @@ public class StateMachineFixture
                 })
                 .InternalTransition(LightTrigger.Flicker, () => log.Add("flicker"));
 
-            Should.Throw<TimeoutException>(() => machine.Fire(LightTrigger.SwitchOn));
+            await Should.ThrowAsync<TimeoutException>(() => FireThrough(member, machine, LightTrigger.SwitchOn));
 
-            var transition = machine.Fire(LightTrigger.Flicker);
+            var transition = await FireThrough(member, machine, LightTrigger.Flicker);
 
             transition.Kind.ShouldBe(TransitionKind.Internal);
             log.ShouldBe(["flicker"]);
         }
 
-        [Fact]
-        public void Should_Queue_A_Trigger_Fired_From_An_Action_After_A_Guard_Threw()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Queue_A_Trigger_Fired_From_An_Action_After_A_Guard_Threw(FiringMember member)
         {
             var guardThrows = true;
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
@@ -2175,16 +2285,18 @@ public class StateMachineFixture
                 .OnEntry(() => machine.Fire(LightTrigger.Break))
                 .Permit(LightTrigger.Break, LightState.Broken);
 
-            Should.Throw<TimeoutException>(() => machine.Fire(LightTrigger.SwitchOn));
+            await Should.ThrowAsync<TimeoutException>(() => FireThrough(member, machine, LightTrigger.SwitchOn));
             guardThrows = false;
 
-            machine.Fire(LightTrigger.SwitchOn);
+            await FireThrough(member, machine, LightTrigger.SwitchOn);
 
             machine.State.ShouldBe(LightState.Broken);
         }
 
-        [Fact]
-        public void Should_Throw_When_A_Guard_Fires_A_Trigger()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Throw_When_A_Guard_Fires_A_Trigger(FiringMember member)
         {
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
 
@@ -2192,17 +2304,19 @@ public class StateMachineFixture
                 .PermitIf(LightTrigger.SwitchOn, LightState.On, () => machine.Fire(LightTrigger.Break).Kind == TransitionKind.Queued)
                 .Permit(LightTrigger.Break, LightState.Broken);
 
-            var fire = () => machine.Fire(LightTrigger.SwitchOn);
+            var fire = () => FireThrough(member, machine, LightTrigger.SwitchOn);
 
-            fire.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+            (await fire.ShouldThrowAsync<InvalidOperationException>()).Message.ShouldBe(
                 "Trigger 'Break' cannot be fired from a guard or a destination function: they decide what a trigger does " +
                 "and must not fire one. Fire it from an action, where it is queued.");
 
             machine.State.ShouldBe(LightState.Off);
         }
 
-        [Fact]
-        public void Should_Throw_When_A_Destination_Function_Fires_A_Trigger()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Throw_When_A_Destination_Function_Fires_A_Trigger(FiringMember member)
         {
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
 
@@ -2210,17 +2324,19 @@ public class StateMachineFixture
                 .PermitDynamic(LightTrigger.Toggle, () => machine.Fire(LightTrigger.Break).Destination)
                 .Permit(LightTrigger.Break, LightState.Broken);
 
-            var fire = () => machine.Fire(LightTrigger.Toggle);
+            var fire = () => FireThrough(member, machine, LightTrigger.Toggle);
 
-            fire.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+            (await fire.ShouldThrowAsync<InvalidOperationException>()).Message.ShouldBe(
                 "Trigger 'Break' cannot be fired from a guard or a destination function: they decide what a trigger does " +
                 "and must not fire one. Fire it from an action, where it is queued.");
 
             machine.State.ShouldBe(LightState.Off);
         }
 
-        [Fact]
-        public void Should_Queue_A_Trigger_Fired_From_An_Action_After_The_Guards_Passed()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Queue_A_Trigger_Fired_From_An_Action_After_The_Guards_Passed(FiringMember member)
         {
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
 
@@ -2230,7 +2346,7 @@ public class StateMachineFixture
 
             machine.Configure(LightState.On).Permit(LightTrigger.Break, LightState.Broken);
 
-            machine.Fire(LightTrigger.SwitchOn);
+            await FireThrough(member, machine, LightTrigger.SwitchOn);
 
             machine.State.ShouldBe(LightState.Broken);
         }
@@ -2578,8 +2694,10 @@ public class StateMachineFixture
 
     public class Notifications : StateMachineFixture
     {
-        [Fact]
-        public void Should_Arrive_At_Fixed_Points_In_The_Transition_Order()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Arrive_At_Fixed_Points_In_The_Transition_Order(FiringMember member)
         {
             var log = new List<string>();
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
@@ -2597,7 +2715,7 @@ public class StateMachineFixture
             using var states = machine.States.Skip(1).Subscribe(state => log.Add($"States {state}"));
             using var transitioned = machine.Transitioned.Subscribe(_ => log.Add($"Transitioned in {machine.State}"));
 
-            machine.Fire(LightTrigger.SwitchOn);
+            await FireThrough(member, machine, LightTrigger.SwitchOn);
 
             log.ShouldBe([
                 "exit", "transition action", "Transitioned in On", "States On", "entry", "entry from SwitchOn", "TransitionCompleted"]);
@@ -2627,8 +2745,10 @@ public class StateMachineFixture
             threadIds.ShouldBe([firingThreadId, firingThreadId, firingThreadId]);
         }
 
-        [Fact]
-        public void Should_Follow_The_Firing_Order_Of_Queued_Triggers()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Follow_The_Firing_Order_Of_Queued_Triggers(FiringMember member)
         {
             var log = new List<string>();
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
@@ -2648,7 +2768,7 @@ public class StateMachineFixture
             using var states = machine.States.Skip(1).Subscribe(state => log.Add($"{state}"));
             using var completed = machine.TransitionCompleted.Subscribe(transition => log.Add($"{transition.Trigger} completed"));
 
-            machine.Fire(LightTrigger.SwitchOn);
+            await FireThrough(member, machine, LightTrigger.SwitchOn);
 
             log.ShouldBe([
                 "SwitchOn Transitioned", "On", "SwitchOn completed",
@@ -2696,8 +2816,10 @@ public class StateMachineFixture
             log.ShouldBe(["slow", "next", "On"]);
         }
 
-        [Fact]
-        public void Should_Not_Arrive_When_An_Action_Throws_Before_The_Commit()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Not_Arrive_When_An_Action_Throws_Before_The_Commit(FiringMember member)
         {
             var log = new List<string>();
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
@@ -2710,15 +2832,17 @@ public class StateMachineFixture
             using var states = machine.States.Skip(1).Subscribe(state => log.Add($"{state}"));
             using var completed = machine.TransitionCompleted.Subscribe(transition => log.Add($"{transition.Trigger} completed"));
 
-            Should.Throw<TimeoutException>(() => machine.Fire(LightTrigger.SwitchOn));
-            machine.Fire(LightTrigger.Break);
+            await Should.ThrowAsync<TimeoutException>(() => FireThrough(member, machine, LightTrigger.SwitchOn));
+            await FireThrough(member, machine, LightTrigger.Break);
 
             // The second trigger is notified in full, which proves the first one's silence is not a dead subscription.
             log.ShouldBe(["Break", "Broken", "Break completed"]);
         }
 
-        [Fact]
-        public void Should_Not_Report_Completion_When_An_Entry_Action_Throws()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Not_Report_Completion_When_An_Entry_Action_Throws(FiringMember member)
         {
             var log = new List<string>();
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
@@ -2732,8 +2856,8 @@ public class StateMachineFixture
             using var states = machine.States.Skip(1).Subscribe(state => log.Add($"{state}"));
             using var completed = machine.TransitionCompleted.Subscribe(transition => log.Add($"{transition.Trigger} completed"));
 
-            Should.Throw<TimeoutException>(() => machine.Fire(LightTrigger.SwitchOn));
-            machine.Fire(LightTrigger.SwitchOff);
+            await Should.ThrowAsync<TimeoutException>(() => FireThrough(member, machine, LightTrigger.SwitchOn));
+            await FireThrough(member, machine, LightTrigger.SwitchOff);
 
             log.ShouldBe(["SwitchOn", "On", "SwitchOff", "Off", "SwitchOff completed"]);
         }
@@ -3374,8 +3498,10 @@ public class StateMachineFixture
             processed.ShouldBe(["Flicker", "Dim 30", "Flicker"]);
         }
 
-        [Fact]
-        public void Should_Queue_A_Trigger_The_Source_Emits_From_Inside_An_Action()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Queue_A_Trigger_The_Source_Emits_From_Inside_An_Action(FiringMember member)
         {
             var log = new List<string>();
             using var buttons = new Subject<LightTrigger>();
@@ -3393,7 +3519,7 @@ public class StateMachineFixture
             using var completed = machine.TransitionCompleted.Subscribe(transition => log.Add($"{transition.Trigger} completed"));
             using var input = machine.FireFrom(buttons);
 
-            machine.Fire(LightTrigger.SwitchOn);
+            await FireThrough(member, machine, LightTrigger.SwitchOn);
 
             log.ShouldBe(["entry ends in On", "SwitchOn completed", "SwitchOff completed"]);
         }
@@ -3788,8 +3914,10 @@ public class StateMachineFixture
             errors.ShouldBe([LightTrigger.Break]);
         }
 
-        [Fact]
-        public void Should_Not_Report_A_Failure_Of_A_Trigger_Queued_By_Fire_During_A_Fire()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Not_Report_A_Failure_Of_A_Trigger_Queued_By_Fire_During_A_Fire(FiringMember member)
         {
             var failure = new TimeoutException();
             var errors = new List<LightTrigger>();
@@ -3804,9 +3932,9 @@ public class StateMachineFixture
             using var buttons = new Subject<LightTrigger>();
             using var input = machine.FireFrom(buttons);
 
-            var fire = () => machine.Fire(LightTrigger.SwitchOn);
+            var fire = () => FireThrough(member, machine, LightTrigger.SwitchOn);
 
-            fire.ShouldThrow<TimeoutException>().ShouldBeSameAs(failure);
+            (await fire.ShouldThrowAsync<TimeoutException>()).ShouldBeSameAs(failure);
 
             buttons.OnNext(LightTrigger.Break);
 
@@ -3916,8 +4044,10 @@ public class StateMachineFixture
             machine.State.ShouldBe(LightState.Broken);
         }
 
-        [Fact]
-        public void Should_Report_An_Input_Trigger_Queued_During_A_Fire_And_Discard_The_Rest()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Report_An_Input_Trigger_Queued_During_A_Fire_And_Discard_The_Rest(FiringMember member)
         {
             var errors = new List<LightTrigger>();
             using var buttons = new Subject<LightTrigger>();
@@ -3925,7 +4055,7 @@ public class StateMachineFixture
             using var watching = machine.Errors.Subscribe(error => errors.Add(error.Trigger));
             using var input = machine.FireFrom(buttons);
 
-            var transition = machine.Fire(LightTrigger.SwitchOn);
+            var transition = await FireThrough(member, machine, LightTrigger.SwitchOn);
 
             transition.Trigger.ShouldBe(LightTrigger.SwitchOn);
             transition.Destination.ShouldBe(LightState.On);
@@ -3933,16 +4063,20 @@ public class StateMachineFixture
             machine.State.ShouldBe(LightState.On);
         }
 
-        [Fact]
-        public void Should_Throw_From_The_Outermost_Fire_When_A_Queued_Input_Trigger_Fails_And_Nobody_Is_Subscribed()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Throw_From_The_Outermost_Fire_When_A_Queued_Input_Trigger_Fails_With_No_Subscriber(FiringMember member)
         {
             using var buttons = new Subject<LightTrigger>();
             var machine = CreateLightEmittingOnEntry(buttons, LightTrigger.Break, LightTrigger.SwitchOff);
             using var input = machine.FireFrom(buttons);
 
-            var fire = () => machine.Fire(LightTrigger.SwitchOn);
+            var fire = () => FireThrough(member, machine, LightTrigger.SwitchOn);
 
-            fire.ShouldThrow<InvalidOperationException>().Message.ShouldStartWith("Trigger 'Break' is not handled in state 'On'");
+            var exception = await fire.ShouldThrowAsync<InvalidOperationException>();
+
+            exception.Message.ShouldStartWith("Trigger 'Break' is not handled in state 'On'");
             machine.State.ShouldBe(LightState.On);
         }
 
@@ -5072,8 +5206,10 @@ public class StateMachineFixture
             second.ShouldBe(["SwitchOn Permitted"]);
         }
 
-        [Fact]
-        public void Should_Be_Notified_After_Each_Move_Completes_And_Before_The_Next_Queued_Trigger()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Be_Notified_After_Each_Move_Completes_And_Before_The_Next_Queued_Trigger(FiringMember member)
         {
             var log = new List<string>();
             var machine = CreateSwitchableLight();
@@ -5081,7 +5217,7 @@ public class StateMachineFixture
             using var completed = machine.TransitionCompleted.Subscribe(transition => log.Add($"completed {transition.Destination}"));
             using var evaluated = Record(machine, log);
 
-            machine.Fire(LightTrigger.SwitchOn);
+            await FireThrough(member, machine, LightTrigger.SwitchOn);
 
             log.ShouldBe(["SwitchOn Permitted", "completed On", "SwitchOff Permitted", "completed Off", "SwitchOn Permitted"]);
         }
@@ -6180,8 +6316,10 @@ public class StateMachineFixture
             subscribe.ShouldThrow<ObjectDisposedException>();
         }
 
-        [Fact]
-        public void Should_Finish_The_Current_Trigger_When_Disposed_From_An_Action()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Finish_The_Current_Trigger_When_Disposed_From_An_Action(FiringMember member)
         {
             var events = new List<string>();
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
@@ -6189,7 +6327,7 @@ public class StateMachineFixture
             machine.Configure(LightState.On).OnEntry(() => events.Add("entered On"));
             using var watching = RecordEveryStream(machine, events);
 
-            var transition = machine.Fire(LightTrigger.SwitchOn);
+            var transition = await FireThrough(member, machine, LightTrigger.SwitchOn);
 
             transition.Kind.ShouldBe(TransitionKind.Transitioned);
             events.Take(5).ShouldBe(["States: Off", "Transitioned: On", "States: On", "entered On", "TransitionCompleted: On"]);
@@ -6216,8 +6354,10 @@ public class StateMachineFixture
                 ignoreOrder: true);
         }
 
-        [Fact]
-        public void Should_Discard_The_Triggers_Queued_When_Disposed_From_An_Action()
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Discard_The_Triggers_Queued_When_Disposed_From_An_Action(FiringMember member)
         {
             var kinds = new List<TransitionKind>();
             var visited = new List<LightState>();
@@ -6235,7 +6375,7 @@ public class StateMachineFixture
 
             using var watching = machine.States.Subscribe(visited.Add);
 
-            machine.Fire(LightTrigger.SwitchOn);
+            await FireThrough(member, machine, LightTrigger.SwitchOn);
 
             kinds.ShouldBe([TransitionKind.Queued, TransitionKind.Queued]);
             visited.ShouldBe([LightState.Off, LightState.On]);
@@ -6590,6 +6730,19 @@ public class StateMachineFixture
 
             return await calling;
         }
+    }
+
+    // Runs the outermost call of a test through either member, so that a rule both follow is stated once.
+    private static async Task<Transition<TState, TTrigger>> FireThrough<TState, TTrigger>(FiringMember member,
+        StateMachine<TState, TTrigger> machine, TTrigger trigger)
+        where TState : notnull
+        where TTrigger : notnull
+    {
+        return member switch
+        {
+            FiringMember.Fire => machine.Fire(trigger),
+            FiringMember.FireAsync => await machine.FireAsync(trigger, TestContext.Current.CancellationToken)
+        };
     }
 
     private static StateMachine<LightState, LightTrigger> CreateSwitchableLight()

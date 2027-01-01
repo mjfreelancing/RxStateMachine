@@ -29,4 +29,15 @@ internal sealed class ConfiguredAction<TState, TTrigger>
         Action = action;
         Description = description;
     }
+
+    /// <summary>
+    /// Runs the action as a step of an async firing.
+    /// </summary>
+    /// <param name="transition">The transition in progress.</param>
+    public ValueTask RunAsync(Transition<TState, TTrigger> transition)
+    {
+        Action.Invoke(transition);
+
+        return ValueTask.CompletedTask;
+    }
 }

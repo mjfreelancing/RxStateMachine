@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace RxStateMachine;
 
 /// <summary>
@@ -7,8 +9,9 @@ namespace RxStateMachine;
 /// <remarks>
 /// <para>
 /// Each state is configured through <see cref="Configure(TState)" />. Configuration closes at the first call to
-/// <see cref="Fire(TTrigger)" /> or <see cref="Fire{TPayload}(TriggerWithPayload{TTrigger, TPayload}, TPayload)" /> that
-/// passes its argument checks, after which any configuration call throws <see cref="InvalidOperationException" />.
+/// <see cref="Fire(TTrigger)" /> or <see cref="Fire{TPayload}(TriggerWithPayload{TTrigger, TPayload}, TPayload)" />, or to either
+/// <see cref="FireAsync(TTrigger, CancellationToken)" /> method, that passes its argument checks, after which any configuration
+/// call throws <see cref="InvalidOperationException" />.
 /// A call rejected for its arguments leaves configuration open.
 /// </para>
 /// <para>
@@ -49,7 +52,7 @@ namespace RxStateMachine;
 /// </remarks>
 /// <typeparam name="TState">The type of the machine's states.</typeparam>
 /// <typeparam name="TTrigger">The type of the machine's triggers.</typeparam>
-public sealed class StateMachine<TState, TTrigger> : IDisposable
+public sealed partial class StateMachine<TState, TTrigger> : IDisposable
     where TState : notnull
     where TTrigger : notnull
 {
@@ -1115,28 +1118,17 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
         return new TriggerEvaluation<TTrigger>(trigger, status, failedGuards);
     }
 
+    // The JIT would otherwise inline this into its callers, which made a simple transition about a third slower when measured.
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private Transition<TState, TTrigger> RunTrigger(TTrigger trigger, object? payload)
     {
         var source = State;
-
-        if (!_configurations.TryGetValue(source, out var sourceConfiguration) ||
-            sourceConfiguration.FindRegistrationsOrDefault(trigger) is not { } registrations)
-        {
-            throw new InvalidOperationException(
-                $"Trigger '{trigger}' is not handled in state '{source}': the state has no registration for it. " +
-                $"Permit it with Configure({source}).Permit({trigger}, destination), or another registration for the trigger.");
-        }
-
+        var registrations = GetRegistrations(trigger, source, out var sourceConfiguration);
         var registration = FindApplicableRegistration(registrations, payload, out var failedGuards, out _);
 
         if (registration is null)
         {
-            var blockedTransition = new Transition<TState, TTrigger>(source, source, trigger, TransitionKind.Blocked, payload,
-                failedGuards);
-
-            _blocked.Notify(blockedTransition);
-
-            return blockedTransition;
+            return ReportBlocked(trigger, source, payload, failedGuards);
         }
 
         if (registration.Kind is TransitionDefinitionKind.Internal)
@@ -1151,7 +1143,55 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
         }
 
         var destination = SelectDestination(registration, source, payload);
+        var transition = CreateTransition(registration, trigger, source, destination, payload, failedGuards);
 
+        sourceConfiguration.RunExitActions(transition);
+        registration.TransitionAction?.Action.Invoke(transition);
+
+        Commit(transition);
+
+        if (_configurations.TryGetValue(destination, out var destinationConfiguration))
+        {
+            destinationConfiguration.RunEntryActions(transition);
+        }
+
+        _transitionCompleted.Notify(transition);
+        NotifyTriggerEvaluations();
+
+        return transition;
+    }
+
+    private TriggerRegistrations<TState, TTrigger> GetRegistrations(TTrigger trigger, TState source,
+        out StateConfiguration<TState, TTrigger> configuration)
+    {
+        if (_configurations.TryGetValue(source, out var sourceConfiguration) &&
+            sourceConfiguration.FindRegistrationsOrDefault(trigger) is { } registrations)
+        {
+            configuration = sourceConfiguration;
+
+            return registrations;
+        }
+
+        throw new InvalidOperationException(
+            $"Trigger '{trigger}' is not handled in state '{source}': the state has no registration for it. " +
+            $"Permit it with Configure({source}).Permit({trigger}, destination), or another registration for the trigger.");
+    }
+
+    private Transition<TState, TTrigger> ReportBlocked(TTrigger trigger, TState source, object? payload,
+        IReadOnlyList<string> failedGuards)
+    {
+        var blockedTransition = new Transition<TState, TTrigger>(source, source, trigger, TransitionKind.Blocked, payload,
+            failedGuards);
+
+        _blocked.Notify(blockedTransition);
+
+        return blockedTransition;
+    }
+
+    // Checks the destination first, because a function may have selected one the machine cannot move to.
+    private static Transition<TState, TTrigger> CreateTransition(TriggerRegistration<TState, TTrigger> registration, TTrigger trigger,
+        TState source, TState destination, object? payload, IReadOnlyList<string> failedGuards)
+    {
         if (destination is null)
         {
             throw new InvalidOperationException(
@@ -1169,30 +1209,22 @@ public sealed class StateMachine<TState, TTrigger> : IDisposable
         }
 
         var kind = EqualityComparer<TState>.Default.Equals(destination, source) ? TransitionKind.Reentered : TransitionKind.Transitioned;
-        var transition = new Transition<TState, TTrigger>(source, destination, trigger, kind, payload, failedGuards);
 
-        sourceConfiguration.RunExitActions(transition);
-        registration.TransitionAction?.Action.Invoke(transition);
+        return new Transition<TState, TTrigger>(source, destination, trigger, kind, payload, failedGuards);
+    }
 
-        State = destination;
-        var stateSubscribers = _states.Commit(destination);
+    // Moves the machine to the destination, and notifies the streams that report the move.
+    private void Commit(Transition<TState, TTrigger> transition)
+    {
+        State = transition.Destination;
+        var stateSubscribers = _states.Commit(transition.Destination);
 
         _transitioned.Notify(transition);
 
-        if (kind is TransitionKind.Transitioned)
+        if (transition.Kind is TransitionKind.Transitioned)
         {
-            SubscriptionList<TState>.Notify(stateSubscribers, destination);
+            SubscriptionList<TState>.Notify(stateSubscribers, transition.Destination);
         }
-
-        if (_configurations.TryGetValue(destination, out var destinationConfiguration))
-        {
-            destinationConfiguration.RunEntryActions(transition);
-        }
-
-        _transitionCompleted.Notify(transition);
-        NotifyTriggerEvaluations();
-
-        return transition;
     }
 
     // Guards decide whether a trigger applies, so a Fire from inside one throws rather than queues; the flag marks

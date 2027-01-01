@@ -29,7 +29,7 @@ namespace RxStateMachine;
 /// </remarks>
 /// <typeparam name="TState">The type of the machine's states.</typeparam>
 /// <typeparam name="TTrigger">The type of the machine's triggers.</typeparam>
-public sealed class StateConfiguration<TState, TTrigger>
+public sealed partial class StateConfiguration<TState, TTrigger>
     where TState : notnull
     where TTrigger : notnull
 {

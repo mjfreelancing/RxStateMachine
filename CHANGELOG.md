@@ -113,5 +113,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The package readme has a getting-started example, an example of watching a machine and driving it from an
   observable, and an example of asking what is allowed. It links to pages that explain transitions, the observable
   surface, failures and asking a machine about itself, and to an FAQ.
+- `StateMachine<TState, TTrigger>.FireAsync`, with or without a payload, which fires a trigger and returns a task that gives
+  the transition `Fire` would return. A mistake in the call itself is thrown by the call; everything else arrives when the
+  task is awaited. The task completes when the trigger and every trigger queued behind it have been processed. From
+  inside an action or a subscriber it queues the trigger, as `Fire` does.
+- `FireAsync` takes a `CancellationToken`. One that is already cancelled cancels the task: nothing runs, no trigger is queued
+  and configuration stays open.
 
 [Unreleased]: https://github.com/mjfreelancing/RxStateMachine/commits/main/
