@@ -5684,11 +5684,12 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     /// and skips the rest.
     /// </summary>
     /// <param name="transition">The transition in progress.</param>
-    /// <param name="cancellationToken">The firing's cancellation token, given to each async action.</param>
+    /// <param name="cancellationToken">The firing's cancellation token, checked before each action and given to async ones.</param>
     internal async ValueTask RunExitActionsAsync(Transition<TState, TTrigger> transition, CancellationToken cancellationToken)
     {
         foreach (var exitAction in _exitActions)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             await exitAction.RunAsync(transition, cancellationToken).ConfigureAwait(false);
         }
     }

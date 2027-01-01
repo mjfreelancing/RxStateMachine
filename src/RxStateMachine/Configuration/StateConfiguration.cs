@@ -2159,11 +2159,13 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     /// Runs this state's exit actions in registration order. An exception propagates and skips the rest.
     /// </summary>
     /// <param name="transition">The transition in progress.</param>
+    /// <param name="cancellationToken">The firing's cancellation token, checked before each action.</param>
     /// <remarks>An async action has no synchronous form to run: the caller refuses the trigger before it gets here.</remarks>
-    internal void RunExitActions(Transition<TState, TTrigger> transition)
+    internal void RunExitActions(Transition<TState, TTrigger> transition, CancellationToken cancellationToken)
     {
         foreach (var exitAction in _exitActions)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             exitAction.Action?.Invoke(transition);
         }
     }

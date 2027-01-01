@@ -119,6 +119,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   inside an action or a subscriber it queues the trigger, as `Fire` does.
 - `FireAsync` takes a `CancellationToken`. One that is already cancelled cancels the task: nothing runs, no trigger is queued
   and configuration stays open.
+- Cancelling the token before the state changes leaves the state unchanged, even when the running guard, destination function or
+  action ignores the token: the machine checks it before each of them, and once more before the state changes. Awaiting the task
+  throws `OperationCanceledException`. Afterwards the remaining entry actions run, unless one of them stops because of the token.
+- Cancelling the token also discards the queued triggers that have not started. A token given to `FireAsync` from inside a firing,
+  `Fire` included, covers only the trigger it queues; cancelling it makes that trigger fail, so the outermost call throws.
 - `StateMachine` and `StateMachineError` are in the `RxStateMachine` namespace. The other public types are in
   `RxStateMachine.Configuration` (`StateConfiguration`), `RxStateMachine.Transitions` (`Transition` and `TransitionKind`),
   `RxStateMachine.Triggers` (`TriggerWithPayload`, `TriggerEvaluation` and `TriggerStatus`) and `RxStateMachine.Definitions`

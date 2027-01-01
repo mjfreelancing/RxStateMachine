@@ -48,6 +48,10 @@ public sealed partial class StateMachine<TState, TTrigger>
     /// trigger may need async work, whichever method queued it.
     /// </para>
     /// <para>
+    /// A token given to such a call covers only the trigger it queues. Cancelling it makes that trigger fail, so the outermost call
+    /// throws and the triggers behind it are discarded.
+    /// </para>
+    /// <para>
     /// The machine is busy until the task completes. Another call to fire or evaluate a trigger from outside the firing throws,
     /// even on the thread that started it. Work that an action started and did not await, such as <see cref="Task.Run(Action)" />,
     /// counts as inside until then: a trigger it fires is queued, or refused while a guard is running.
@@ -55,8 +59,9 @@ public sealed partial class StateMachine<TState, TTrigger>
     /// </remarks>
     /// <param name="trigger">The trigger to fire.</param>
     /// <param name="cancellationToken">
-    /// A token for this call only, which every async guard, destination function and action receives. When it is already cancelled the
-    /// task is cancelled, nothing runs, no trigger is queued and configuration stays open.
+    /// A token for this call only, which every async guard, destination function and action receives. Cancelling it before the state
+    /// changes leaves the state unchanged, even when they ignore it, and discards the queued triggers that have not started. When it
+    /// is already cancelled the task is cancelled, nothing runs, no trigger is queued and configuration stays open.
     /// </param>
     /// <returns>
     /// A task that gives the transition the trigger caused, the blocked result, or a result of kind
@@ -71,6 +76,9 @@ public sealed partial class StateMachine<TState, TTrigger>
     /// machine, or an earlier call to this method has not finished.
     /// </exception>
     /// <exception cref="ObjectDisposedException">The machine is disposed.</exception>
+    /// <exception cref="OperationCanceledException">
+    /// Thrown when the task is awaited, if the firing was cancelled. <see cref="State" /> says whether the state had changed by then.
+    /// </exception>
     public Task<Transition<TState, TTrigger>> FireAsync(TTrigger trigger, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(trigger);
@@ -90,8 +98,9 @@ public sealed partial class StateMachine<TState, TTrigger>
     /// <param name="trigger">The trigger, as the descriptor <see cref="SetTriggerPayload{TPayload}(TTrigger)" /> returned.</param>
     /// <param name="payload">The payload.</param>
     /// <param name="cancellationToken">
-    /// A token for this call only, which every async guard, destination function and action receives. When it is already cancelled the
-    /// task is cancelled, nothing runs, no trigger is queued and configuration stays open.
+    /// A token for this call only, which every async guard, destination function and action receives. Cancelling it before the state
+    /// changes leaves the state unchanged, even when they ignore it, and discards the queued triggers that have not started. When it
+    /// is already cancelled the task is cancelled, nothing runs, no trigger is queued and configuration stays open.
     /// </param>
     /// <returns>
     /// A task that gives the transition the trigger caused, the blocked result, or a result of kind
@@ -109,6 +118,9 @@ public sealed partial class StateMachine<TState, TTrigger>
     /// machine, or an earlier call to this method has not finished.
     /// </exception>
     /// <exception cref="ObjectDisposedException">The machine is disposed.</exception>
+    /// <exception cref="OperationCanceledException">
+    /// Thrown when the task is awaited, if the firing was cancelled. <see cref="State" /> says whether the state had changed by then.
+    /// </exception>
     public Task<Transition<TState, TTrigger>> FireAsync<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger, TPayload payload,
         CancellationToken cancellationToken = default)
         where TPayload : notnull
@@ -132,7 +144,7 @@ public sealed partial class StateMachine<TState, TTrigger>
             return Task.FromCanceled<Transition<TState, TTrigger>>(cancellationToken);
         }
 
-        if (!TryStartFiring(trigger, payload, isInput: false, isAsync: true))
+        if (!TryStartFiring(trigger, payload, isInput: false, isAsync: true, cancellationToken))
         {
             return Task.FromResult(CreateQueuedTransition(trigger, payload));
         }
@@ -164,7 +176,7 @@ public sealed partial class StateMachine<TState, TTrigger>
     }
 
     // Returns false when the firing in progress takes no more triggers.
-    private bool TryQueueInAsyncFiring(TTrigger trigger, object? payload, bool isInput)
+    private bool TryQueueInAsyncFiring(TTrigger trigger, object? payload, bool isInput, CancellationToken cancellationToken)
     {
         lock (_asyncQueueLock)
         {
@@ -182,7 +194,7 @@ public sealed partial class StateMachine<TState, TTrigger>
                     "Await it before the next call, or fire the trigger from one of its actions, where it is queued.");
             }
 
-            EnqueueUnlessDeciding(trigger, payload, isInput);
+            EnqueueUnlessDeciding(trigger, payload, isInput, cancellationToken);
 
             return true;
         }
@@ -206,7 +218,8 @@ public sealed partial class StateMachine<TState, TTrigger>
 
     // Ends the firing when there is nothing left to run. Doing both under the lock means that this firing
     // runs every trigger it accepted: a later one is an ordinary call.
-    private bool TryTakeQueuedTrigger(out (TTrigger Trigger, object? Payload, bool IsInput) queued)
+    private bool TryTakeQueuedTrigger(
+        out (TTrigger Trigger, object? Payload, bool IsInput, CancellationToken CancellationToken) queued)
     {
         lock (_asyncQueueLock)
         {
@@ -244,15 +257,45 @@ public sealed partial class StateMachine<TState, TTrigger>
         // A loop, not recursion, for the reason RunQueuedTriggers gives.
         while (TryTakeQueuedTrigger(out var queued))
         {
+            // Outside the handling of input failures, because it is the call that was cancelled and not the trigger that failed.
+            cancellationToken.ThrowIfCancellationRequested();
+
             if (queued.IsInput)
             {
                 await RunInputTriggerAsync(queued.Trigger, queued.Payload, cancellationToken).ConfigureAwait(false);
             }
             else
             {
-                await RunTriggerAsync(queued.Trigger, queued.Payload, cancellationToken).ConfigureAwait(false);
+                await RunTriggerWithItsTokenAsync(queued.Trigger, queued.Payload, queued.CancellationToken, cancellationToken)
+                    .ConfigureAwait(false);
             }
         }
+    }
+
+    // A trigger fired from inside the firing may have been given a token of its own. Either token then cancels it.
+    private async ValueTask RunTriggerWithItsTokenAsync(TTrigger trigger, object? payload, CancellationToken triggerToken,
+        CancellationToken firingToken)
+    {
+        if (!triggerToken.CanBeCanceled || triggerToken == firingToken)
+        {
+            await RunTriggerAsync(trigger, payload, firingToken).ConfigureAwait(false);
+
+            return;
+        }
+
+        // Checked here so that the exception carries the caller's token and not the linked one.
+        triggerToken.ThrowIfCancellationRequested();
+
+        if (!firingToken.CanBeCanceled)
+        {
+            await RunTriggerAsync(trigger, payload, triggerToken).ConfigureAwait(false);
+
+            return;
+        }
+
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(triggerToken, firingToken);
+
+        await RunTriggerAsync(trigger, payload, cts.Token).ConfigureAwait(false);
     }
 
     private async ValueTask RunInputTriggerAsync(TTrigger trigger, object? payload, CancellationToken cancellationToken)
@@ -280,12 +323,16 @@ public sealed partial class StateMachine<TState, TTrigger>
         var registrations = GetRegistrations(trigger, source, out var sourceConfiguration);
         var (registration, failedGuards) = registrations.HasAsyncGuards
             ? await FindApplicableRegistrationAsync(registrations, trigger, source, payload, cancellationToken).ConfigureAwait(false)
-            : (FindApplicableRegistration(registrations, payload, out var failedSynchronousGuards, out _), failedSynchronousGuards);
+            : (FindApplicableRegistration(registrations, payload, cancellationToken, out var failedSynchronousGuards, out _),
+                failedSynchronousGuards);
 
         if (registration is null)
         {
             return ReportBlocked(trigger, source, payload, failedGuards);
         }
+
+        // The machine checks the token before each step, because consumer code may ignore it.
+        cancellationToken.ThrowIfCancellationRequested();
 
         if (registration.Kind is TransitionDefinitionKind.Internal)
         {
@@ -303,11 +350,16 @@ public sealed partial class StateMachine<TState, TTrigger>
             : await SelectDestinationAsync(registration.SelectDestinationAsync, trigger, source, payload, cancellationToken)
                 .ConfigureAwait(false);
 
+        cancellationToken.ThrowIfCancellationRequested();
+
         var transition = CreateTransition(registration, trigger, source, destination, payload, failedGuards);
 
         await sourceConfiguration.RunExitActionsAsync(transition, cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
         await RunTransitionActionAsync(registration, transition, cancellationToken).ConfigureAwait(false);
 
+        // The last check. Once the state has changed, only an action can stop the rest.
+        cancellationToken.ThrowIfCancellationRequested();
         Commit(transition);
 
         if (_configurations.TryGetValue(destination, out var destinationConfiguration))

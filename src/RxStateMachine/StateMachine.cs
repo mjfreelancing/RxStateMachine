@@ -78,7 +78,7 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
     private readonly OrderedSet<TState> _namedStates = new();
     private readonly OrderedSet<TTrigger> _namedTriggers = new();
     private readonly TState _initialState;
-    private readonly Queue<(TTrigger Trigger, object? Payload, bool IsInput)> _queuedTriggers = [];
+    private readonly Queue<(TTrigger Trigger, object? Payload, bool IsInput, CancellationToken CancellationToken)> _queuedTriggers = [];
     private readonly StateStream<TState> _states;
     private readonly NotificationStream<Transition<TState, TTrigger>> _transitioned = new();
     private readonly NotificationStream<Transition<TState, TTrigger>> _transitionCompleted = new();
@@ -788,14 +788,14 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
 
     private Transition<TState, TTrigger> FireTrigger(TTrigger trigger, object? payload)
     {
-        if (!TryStartFiring(trigger, payload, isInput: false, isAsync: false))
+        if (!TryStartFiring(trigger, payload, isInput: false, isAsync: false, CancellationToken.None))
         {
             return CreateQueuedTransition(trigger, payload);
         }
 
         try
         {
-            var transition = RunTrigger(trigger, payload);
+            var transition = RunTrigger(trigger, payload, CancellationToken.None);
             RunQueuedTriggers(isInputOutermost: false);
 
             return transition;
@@ -824,7 +824,7 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
         {
             ThrowIfPayloadIsRejected(trigger, payload, payloadType);
 
-            if (!TryStartFiring(trigger, payload, isInput: true, isAsync: false))
+            if (!TryStartFiring(trigger, payload, isInput: true, isAsync: false, CancellationToken.None))
             {
                 return;
             }
@@ -847,7 +847,7 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
         // Outside the try above, so an exception thrown by a subscriber to the errors is not reported as another.
         try
         {
-            RunInputTrigger(trigger, payload);
+            RunInputTrigger(trigger, payload, CancellationToken.None);
             RunQueuedTriggers(isInputOutermost: true);
         }
         finally
@@ -867,7 +867,7 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
     }
 
     // Returns false when the call was made from inside a firing: the trigger is then queued.
-    private bool TryStartFiring(TTrigger trigger, object? payload, bool isInput, bool isAsync)
+    private bool TryStartFiring(TTrigger trigger, object? payload, bool isInput, bool isAsync, CancellationToken cancellationToken)
     {
         var currentThreadId = Environment.CurrentManagedThreadId;
         var holderId = isAsync ? AsyncFiringId : currentThreadId;
@@ -876,7 +876,7 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
 
         while (activeThreadId == AsyncFiringId)
         {
-            if (TryQueueInAsyncFiring(trigger, payload, isInput))
+            if (TryQueueInAsyncFiring(trigger, payload, isInput, cancellationToken))
             {
                 return false;
             }
@@ -888,7 +888,7 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
 
         if (activeThreadId != 0)
         {
-            QueueTrigger(trigger, payload, isInput, activeThreadId == currentThreadId);
+            QueueTrigger(trigger, payload, isInput, activeThreadId == currentThreadId, cancellationToken);
 
             return false;
         }
@@ -1025,20 +1025,20 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
             // A trigger queued by a call to Fire has a caller to throw to only when the outermost call is a Fire.
             if (isInputOutermost || queued.IsInput)
             {
-                RunInputTrigger(queued.Trigger, queued.Payload);
+                RunInputTrigger(queued.Trigger, queued.Payload, queued.CancellationToken);
             }
             else
             {
-                RunTrigger(queued.Trigger, queued.Payload);
+                RunTrigger(queued.Trigger, queued.Payload, queued.CancellationToken);
             }
         }
     }
 
-    private void RunInputTrigger(TTrigger trigger, object? payload)
+    private void RunInputTrigger(TTrigger trigger, object? payload, CancellationToken cancellationToken)
     {
         try
         {
-            RunTrigger(trigger, payload);
+            RunTrigger(trigger, payload, cancellationToken);
         }
         catch (Exception exception)
         {
@@ -1060,7 +1060,7 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
         return _errors.TryNotify(error);
     }
 
-    private void QueueTrigger(TTrigger trigger, object? payload, bool isInput, bool isFiringThread)
+    private void QueueTrigger(TTrigger trigger, object? payload, bool isInput, bool isFiringThread, CancellationToken cancellationToken)
     {
         if (!isFiringThread)
         {
@@ -1069,10 +1069,10 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
                 "The calls must not overlap; serialise them.");
         }
 
-        EnqueueUnlessDeciding(trigger, payload, isInput);
+        EnqueueUnlessDeciding(trigger, payload, isInput, cancellationToken);
     }
 
-    private void EnqueueUnlessDeciding(TTrigger trigger, object? payload, bool isInput)
+    private void EnqueueUnlessDeciding(TTrigger trigger, object? payload, bool isInput, CancellationToken cancellationToken)
     {
         if (_isDeciding)
         {
@@ -1081,7 +1081,7 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
                 "and must not fire one. Fire it from an action, where it is queued.");
         }
 
-        _queuedTriggers.Enqueue((trigger, payload, isInput));
+        _queuedTriggers.Enqueue((trigger, payload, isInput, cancellationToken));
     }
 
     private Subscription<IReadOnlyList<TriggerEvaluation<TTrigger>>> SubscribeToTriggerEvaluations(
@@ -1217,7 +1217,8 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
             throw CreateNeedsWaitingException(trigger, configuration.State, nameof(EvaluateTrigger));
         }
 
-        var registration = FindApplicableRegistration(registrations, payload, out var failedGuards, out var dependsOnPayload);
+        var registration = FindApplicableRegistration(registrations, payload, CancellationToken.None, out var failedGuards,
+            out var dependsOnPayload);
 
         var status = (registration, dependsOnPayload) switch
         {
@@ -1229,10 +1230,13 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
         return new TriggerEvaluation<TTrigger>(trigger, status, failedGuards);
     }
 
+    // The token is the one given to FireAsync by the action that queued this trigger. A trigger that Fire or a source fired has none.
     // The JIT would otherwise inline this into its callers, which made a simple transition about a third slower when measured.
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private Transition<TState, TTrigger> RunTrigger(TTrigger trigger, object? payload)
+    private Transition<TState, TTrigger> RunTrigger(TTrigger trigger, object? payload, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         var source = State;
         var registrations = GetRegistrations(trigger, source, out var sourceConfiguration);
 
@@ -1244,12 +1248,14 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
                 registrations.HasAsyncGuards ? "one of its guards" : "one of its destination functions");
         }
 
-        var registration = FindApplicableRegistration(registrations, payload, out var failedGuards, out _);
+        var registration = FindApplicableRegistration(registrations, payload, cancellationToken, out var failedGuards, out _);
 
         if (registration is null)
         {
             return ReportBlocked(trigger, source, payload, failedGuards);
         }
+
+        cancellationToken.ThrowIfCancellationRequested();
 
         if (registration.Kind is TransitionDefinitionKind.Internal)
         {
@@ -1268,6 +1274,9 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
         }
 
         var destination = SelectDestination(registration, source, payload);
+
+        cancellationToken.ThrowIfCancellationRequested();
+
         var transition = CreateTransition(registration, trigger, source, destination, payload, failedGuards);
 
         // Configuration is closed, so what is looked up here still holds after the commit.
@@ -1280,9 +1289,12 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
             ThrowIfAnActionIsAsync(transition, registration, sourceConfiguration, destinationConfiguration);
         }
 
-        sourceConfiguration.RunExitActions(transition);
+        sourceConfiguration.RunExitActions(transition, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         registration.TransitionAction?.Action?.Invoke(transition);
 
+        // The last check. Once the state has changed, only an action can stop the rest.
+        cancellationToken.ThrowIfCancellationRequested();
         Commit(transition);
 
         destinationConfiguration?.RunEntryActions(transition);
@@ -1393,13 +1405,13 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
     // that window and is cleared however the guards finish. Without guards there is no such window, and work that an async
     // firing started can still queue a trigger.
     private TriggerRegistration<TState, TTrigger>? FindApplicableRegistration(TriggerRegistrations<TState, TTrigger> registrations,
-        object? payload, out IReadOnlyList<string> failedGuards, out bool dependsOnPayload)
+        object? payload, CancellationToken cancellationToken, out IReadOnlyList<string> failedGuards, out bool dependsOnPayload)
     {
         _isDeciding = registrations.HasGuards;
 
         try
         {
-            return registrations.FindApplicableRegistrationOrDefault(payload, out failedGuards, out dependsOnPayload);
+            return registrations.FindApplicableRegistrationOrDefault(payload, cancellationToken, out failedGuards, out dependsOnPayload);
         }
         finally
         {

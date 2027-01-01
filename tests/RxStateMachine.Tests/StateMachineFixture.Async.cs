@@ -1944,6 +1944,514 @@ public partial class StateMachineFixture
         }
     }
 
+    public class Cancellation : StateMachineFixture
+    {
+        // Every function of the machine CreateLight makes, in the order they run. The first guard fails and the second passes.
+        private static readonly string[] Steps =
+            ["first guard", "second guard", "destination", "first exit", "second exit", "transition action", "first entry", "second entry"];
+
+        public static TheoryData<string> StepsBeforeTheCommit => [.. Steps.TakeWhile(step => step != "first entry")];
+
+        [Theory]
+        [MemberData(nameof(StepsBeforeTheCommit))]
+        public async Task Should_Leave_The_State_Unchanged_When_Cancelled_During_An_Async_Step_That_Stops(string step)
+        {
+            using var cts = new CancellationTokenSource();
+            var log = new List<string>();
+            var machine = CreateLight((name, token) => RunStepAsync(log, name, step, cts, token));
+
+            var failure = await Record.ExceptionAsync(() => machine.FireAsync(LightTrigger.Toggle, cts.Token));
+
+            failure.ShouldBeOfType<OperationCanceledException>().CancellationToken.ShouldBe(cts.Token);
+            machine.State.ShouldBe(LightState.Off);
+            log.ShouldBe(StepsUpTo(step));
+        }
+
+        [Theory]
+        [MemberData(nameof(StepsBeforeTheCommit))]
+        public async Task Should_Leave_The_State_Unchanged_When_Cancelled_During_An_Async_Step_That_Ignores_It(string step)
+        {
+            using var cts = new CancellationTokenSource();
+            var log = new List<string>();
+            var machine = CreateLight((name, _) => RunStepAsync(log, name, step, cts, CancellationToken.None));
+
+            var failure = await Record.ExceptionAsync(() => machine.FireAsync(LightTrigger.Toggle, cts.Token));
+
+            failure.ShouldBeOfType<OperationCanceledException>().CancellationToken.ShouldBe(cts.Token);
+            machine.State.ShouldBe(LightState.Off);
+            log.ShouldBe(StepsUpTo(step));
+        }
+
+        [Theory]
+        [MemberData(nameof(StepsBeforeTheCommit))]
+        public async Task Should_Leave_The_State_Unchanged_When_Cancelled_During_A_Synchronous_Step(string step)
+        {
+            using var cts = new CancellationTokenSource();
+            var log = new List<string>();
+            var machine = CreateSynchronousLight(name => RunStep(log, name, step, cts));
+
+            var failure = await Record.ExceptionAsync(() => machine.FireAsync(LightTrigger.Toggle, cts.Token));
+
+            failure.ShouldBeOfType<OperationCanceledException>().CancellationToken.ShouldBe(cts.Token);
+            machine.State.ShouldBe(LightState.Off);
+            log.ShouldBe(StepsUpTo(step));
+        }
+
+        [Fact]
+        public async Task Should_Stay_In_The_Destination_When_Cancelled_During_An_Entry_Action_That_Stops()
+        {
+            using var cts = new CancellationTokenSource();
+            var log = new List<string>();
+            var machine = CreateLight((name, token) => RunStepAsync(log, name, "first entry", cts, token));
+
+            var failure = await Record.ExceptionAsync(() => machine.FireAsync(LightTrigger.Toggle, cts.Token));
+
+            failure.ShouldBeOfType<OperationCanceledException>();
+            machine.State.ShouldBe(LightState.On);
+            log.ShouldBe(StepsUpTo("first entry"));
+        }
+
+        [Fact]
+        public async Task Should_Finish_As_Normal_When_Cancelled_During_An_Entry_Action_That_Ignores_It()
+        {
+            using var cts = new CancellationTokenSource();
+            var log = new List<string>();
+            var machine = CreateLight((name, _) => RunStepAsync(log, name, "first entry", cts, CancellationToken.None));
+
+            var transition = await machine.FireAsync(LightTrigger.Toggle, cts.Token);
+
+            transition.Kind.ShouldBe(TransitionKind.Transitioned);
+            machine.State.ShouldBe(LightState.On);
+            log.ShouldBe(Steps);
+        }
+
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Not_Run_A_Queued_Trigger_When_Cancelled_During_An_Entry_Action_That_Ignores_It(FiringMember member)
+        {
+            using var cts = new CancellationTokenSource();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On);
+
+            machine.Configure(LightState.On)
+                .OnEntryAsync(_ => FireThrough(member, machine, LightTrigger.Break))
+                .OnEntryAsync(_ => cts.CancelAsync())
+                .Permit(LightTrigger.Break, LightState.Broken);
+
+            var failure = await Record.ExceptionAsync(() => machine.FireAsync(LightTrigger.SwitchOn, cts.Token));
+
+            failure.ShouldBeOfType<OperationCanceledException>().CancellationToken.ShouldBe(cts.Token);
+            machine.State.ShouldBe(LightState.On);
+            machine.Fire(LightTrigger.Break).Kind.ShouldBe(TransitionKind.Transitioned);
+        }
+
+        [Fact]
+        public async Task Should_Cancel_The_Call_When_The_Trigger_Not_Started_Came_From_A_Source()
+        {
+            using var cts = new CancellationTokenSource();
+            using var buttons = new Subject<LightTrigger>();
+            var errors = new List<StateMachineError<LightState, LightTrigger>>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On);
+
+            machine.Configure(LightState.On)
+                .OnEntry(() => buttons.OnNext(LightTrigger.Break))
+                .OnEntry(cts.Cancel)
+                .Permit(LightTrigger.Break, LightState.Broken);
+
+            using var watching = machine.Errors.Subscribe(errors.Add);
+            using var input = machine.FireFrom(buttons);
+
+            var failure = await Record.ExceptionAsync(() => machine.FireAsync(LightTrigger.SwitchOn, cts.Token));
+
+            failure.ShouldBeOfType<OperationCanceledException>();
+            errors.ShouldBeEmpty();
+            machine.State.ShouldBe(LightState.On);
+        }
+
+        [Fact]
+        public async Task Should_Report_The_Failure_When_Cancelled_While_A_Trigger_From_A_Source_Runs()
+        {
+            using var cts = new CancellationTokenSource();
+            using var buttons = new Subject<LightTrigger>();
+            var errors = new List<StateMachineError<LightState, LightTrigger>>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On);
+
+            machine.Configure(LightState.On)
+                .OnEntry(() => buttons.OnNext(LightTrigger.Break))
+                .OnExit(cts.Cancel)
+                .Permit(LightTrigger.Break, LightState.Broken);
+
+            using var watching = machine.Errors.Subscribe(errors.Add);
+            using var input = machine.FireFrom(buttons);
+
+            var transition = await machine.FireAsync(LightTrigger.SwitchOn, cts.Token);
+
+            transition.Destination.ShouldBe(LightState.On);
+            errors.ShouldHaveSingleItem().Exception.ShouldBeOfType<OperationCanceledException>();
+            machine.State.ShouldBe(LightState.On);
+        }
+
+        [Fact]
+        public async Task Should_Not_Run_An_Internal_Action_When_Cancelled_During_The_Guard()
+        {
+            using var cts = new CancellationTokenSource();
+            var runs = 0;
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).InternalTransitionIf(LightTrigger.Flicker, () => CancelAnd(cts, true), () => runs++);
+
+            var failure = await Record.ExceptionAsync(() => machine.FireAsync(LightTrigger.Flicker, cts.Token));
+
+            failure.ShouldBeOfType<OperationCanceledException>();
+            runs.ShouldBe(0);
+        }
+
+        [Fact]
+        public async Task Should_Cancel_An_Internal_Transition_Without_An_Action_When_Cancelled_During_The_Guard()
+        {
+            using var cts = new CancellationTokenSource();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).InternalTransitionIf(LightTrigger.Flicker, () => CancelAnd(cts, true));
+
+            var failure = await Record.ExceptionAsync(() => machine.FireAsync(LightTrigger.Flicker, cts.Token));
+
+            failure.ShouldBeOfType<OperationCanceledException>();
+        }
+
+        [Fact]
+        public async Task Should_Finish_An_Internal_Transition_When_Its_Action_Ignores_The_Cancellation()
+        {
+            using var cts = new CancellationTokenSource();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).InternalTransitionAsync(LightTrigger.Flicker, _ => cts.CancelAsync());
+
+            var transition = await machine.FireAsync(LightTrigger.Flicker, cts.Token);
+
+            transition.Kind.ShouldBe(TransitionKind.Internal);
+        }
+
+        [Fact]
+        public async Task Should_Block_The_Trigger_When_The_Last_Guard_Ignores_The_Cancellation_And_Fails()
+        {
+            using var cts = new CancellationTokenSource();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).PermitIf(LightTrigger.Toggle, LightState.On, () => CancelAnd(cts, false), "the power is on");
+
+            var transition = await machine.FireAsync(LightTrigger.Toggle, cts.Token);
+
+            transition.Kind.ShouldBe(TransitionKind.Blocked);
+            transition.FailedGuards.ShouldBe(["the power is on"]);
+        }
+
+        [Fact]
+        public async Task Should_Not_Use_The_Fallback_When_The_Last_Guard_Ignores_The_Cancellation_And_Fails()
+        {
+            using var cts = new CancellationTokenSource();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitIf(LightTrigger.Toggle, LightState.On, () => CancelAnd(cts, false))
+                .PermitOtherwise(LightTrigger.Toggle, LightState.Broken);
+
+            var failure = await Record.ExceptionAsync(() => machine.FireAsync(LightTrigger.Toggle, cts.Token));
+
+            failure.ShouldBeOfType<OperationCanceledException>();
+            machine.State.ShouldBe(LightState.Off);
+        }
+
+        [Fact]
+        public async Task Should_Report_The_Cancellation_Rather_Than_A_State_That_Is_Not_Listed()
+        {
+            using var cts = new CancellationTokenSource();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off).PermitDynamic(LightTrigger.Toggle, () => CancelAnd(cts, LightState.Broken),
+                possibleDestinations: [LightState.On]);
+
+            var failure = await Record.ExceptionAsync(() => machine.FireAsync(LightTrigger.Toggle, cts.Token));
+
+            failure.ShouldBeOfType<OperationCanceledException>();
+        }
+
+        [Fact]
+        public async Task Should_Throw_The_Same_Exception_That_An_Action_Threw()
+        {
+            using var cts = new CancellationTokenSource();
+            OperationCanceledException? thrown = null;
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .Permit(LightTrigger.Toggle, LightState.On)
+                .OnExitAsync(async token =>
+                {
+                    await cts.CancelAsync();
+                    thrown = new OperationCanceledException("The save was abandoned.", token);
+
+                    throw thrown;
+                });
+
+            var failure = await Record.ExceptionAsync(() => machine.FireAsync(LightTrigger.Toggle, cts.Token));
+
+            failure.ShouldNotBeNull();
+            failure.ShouldBeSameAs(thrown);
+        }
+
+        [Fact]
+        public async Task Should_Accept_The_Next_Call_After_A_Cancelled_One()
+        {
+            using var cts = new CancellationTokenSource();
+            var log = new List<string>();
+            var machine = CreateSynchronousLight(name => RunStep(log, name, "first exit", cts));
+            await Record.ExceptionAsync(() => machine.FireAsync(LightTrigger.Toggle, cts.Token));
+
+            var transition = await machine.FireAsync(LightTrigger.Toggle, TestContext.Current.CancellationToken);
+
+            transition.Kind.ShouldBe(TransitionKind.Transitioned);
+        }
+
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Fail_The_Outermost_Call_When_The_Token_Of_A_Queued_Trigger_Is_Cancelled_Before_Its_Turn(
+            FiringMember outermost)
+        {
+            using var queuedCts = new CancellationTokenSource();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On);
+
+            machine.Configure(LightState.On)
+                .OnEntry(() => machine.FireAsync(LightTrigger.Break, queuedCts.Token))
+                .OnEntry(() => machine.Fire(LightTrigger.SwitchOff))
+                .OnEntry(queuedCts.Cancel)
+                .Permit(LightTrigger.Break, LightState.Broken)
+                .Permit(LightTrigger.SwitchOff, LightState.Off);
+
+            var failure = await Record.ExceptionAsync(() => FireThrough(outermost, machine, LightTrigger.SwitchOn));
+
+            failure.ShouldBeOfType<OperationCanceledException>().CancellationToken.ShouldBe(queuedCts.Token);
+            machine.State.ShouldBe(LightState.On);
+        }
+
+        [Theory]
+        [MemberData(nameof(StepsBeforeTheCommit))]
+        public void Should_Fail_The_Outermost_Fire_When_The_Token_Of_A_Queued_Trigger_Is_Cancelled_During_It(string step)
+        {
+            using var queuedCts = new CancellationTokenSource();
+            var log = new List<string>();
+            var machine = CreateSynchronousLight(name => RunStep(log, name, step, queuedCts));
+            QueueToggleBehindReset(machine, queuedCts.Token);
+
+            var failure = Record.Exception(() => machine.Fire(LightTrigger.Reset));
+
+            failure.ShouldBeOfType<OperationCanceledException>().CancellationToken.ShouldBe(queuedCts.Token);
+            machine.State.ShouldBe(LightState.Off);
+            log.ShouldBe(StepsUpTo(step));
+        }
+
+        [Theory]
+        [MemberData(nameof(StepsBeforeTheCommit))]
+        public async Task Should_Fail_The_Outermost_FireAsync_When_The_Token_Of_A_Queued_Trigger_Is_Cancelled_During_It(string step)
+        {
+            using var outerCts = new CancellationTokenSource();
+            using var queuedCts = new CancellationTokenSource();
+            var log = new List<string>();
+            var machine = CreateLight((name, token) => RunStepAsync(log, name, step, queuedCts, token));
+            QueueToggleBehindReset(machine, queuedCts.Token);
+
+            var failure = await Record.ExceptionAsync(() => machine.FireAsync(LightTrigger.Reset, outerCts.Token));
+
+            failure.ShouldBeOfType<OperationCanceledException>();
+            machine.State.ShouldBe(LightState.Off);
+            log.ShouldBe(StepsUpTo(step));
+        }
+
+        [Theory]
+        [MemberData(nameof(StepsBeforeTheCommit))]
+        public async Task Should_Stop_A_Queued_Trigger_With_Its_Own_Token_When_The_Outer_One_Is_Cancelled(string step)
+        {
+            using var outerCts = new CancellationTokenSource();
+            using var queuedCts = new CancellationTokenSource();
+            var log = new List<string>();
+            var machine = CreateLight((name, token) => RunStepAsync(log, name, step, outerCts, token));
+            QueueToggleBehindReset(machine, queuedCts.Token);
+
+            var failure = await Record.ExceptionAsync(() => machine.FireAsync(LightTrigger.Reset, outerCts.Token));
+
+            failure.ShouldBeOfType<OperationCanceledException>();
+            machine.State.ShouldBe(LightState.Off);
+            log.ShouldBe(StepsUpTo(step));
+        }
+
+        [Fact]
+        public async Task Should_Give_A_Queued_Trigger_The_Only_Token_There_Is()
+        {
+            using var cts = new CancellationTokenSource();
+
+            (await GetTokenOfQueuedTrigger(cts.Token, CancellationToken.None)).ShouldBe(cts.Token);
+            (await GetTokenOfQueuedTrigger(CancellationToken.None, cts.Token)).ShouldBe(cts.Token);
+            (await GetTokenOfQueuedTrigger(cts.Token, cts.Token)).ShouldBe(cts.Token);
+        }
+
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Run_The_Triggers_Behind_When_The_Token_Of_A_Queued_Trigger_Is_Cancelled_After_Its_Commit(
+            FiringMember outermost)
+        {
+            using var queuedCts = new CancellationTokenSource();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On);
+
+            machine.Configure(LightState.On)
+                .OnEntry(() => machine.FireAsync(LightTrigger.Break, queuedCts.Token))
+                .OnEntry(() => machine.Fire(LightTrigger.Reset))
+                .Permit(LightTrigger.Break, LightState.Broken);
+
+            machine.Configure(LightState.Broken).OnEntry(queuedCts.Cancel).Permit(LightTrigger.Reset, LightState.Off);
+
+            await FireThrough(outermost, machine, LightTrigger.SwitchOn);
+
+            machine.State.ShouldBe(LightState.Off);
+        }
+
+        [Fact]
+        public void Should_Report_The_Failure_When_The_Outermost_Trigger_Came_From_A_Source()
+        {
+            using var queuedCts = new CancellationTokenSource();
+            var errors = new List<StateMachineError<LightState, LightTrigger>>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On);
+
+            machine.Configure(LightState.On)
+                .OnEntry(() => machine.FireAsync(LightTrigger.Break, queuedCts.Token))
+                .OnEntry(queuedCts.Cancel)
+                .Permit(LightTrigger.Break, LightState.Broken);
+
+            using var watching = machine.Errors.Subscribe(errors.Add);
+            using var input = machine.FireFrom(Observable.Return(LightTrigger.SwitchOn));
+
+            var error = errors.ShouldHaveSingleItem();
+            error.Trigger.ShouldBe(LightTrigger.Break);
+            error.Exception.ShouldBeOfType<OperationCanceledException>();
+            machine.State.ShouldBe(LightState.On);
+        }
+
+        private static IEnumerable<string> StepsUpTo(string step)
+        {
+            return Steps.Take(Array.IndexOf(Steps, step) + 1);
+        }
+
+        private static StateMachine<LightState, LightTrigger> CreateLight(Func<string, CancellationToken, Task> runStep)
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .OnExitAsync(token => runStep.Invoke("first exit", token))
+                .OnExitAsync(token => runStep.Invoke("second exit", token))
+                .PermitIfAsync(LightTrigger.Toggle, LightState.Broken, token => After(runStep.Invoke("first guard", token), false))
+                .PermitDynamicIfAsync(LightTrigger.Toggle, token => After(runStep.Invoke("destination", token), LightState.On),
+                    token => After(runStep.Invoke("second guard", token), true),
+                    token => runStep.Invoke("transition action", token));
+
+            machine.Configure(LightState.On)
+                .OnEntryAsync(token => runStep.Invoke("first entry", token))
+                .OnEntryAsync(token => runStep.Invoke("second entry", token));
+
+            return machine;
+        }
+
+        private static StateMachine<LightState, LightTrigger> CreateSynchronousLight(Action<string> runStep)
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .OnExit(() => runStep.Invoke("first exit"))
+                .OnExit(() => runStep.Invoke("second exit"))
+                .PermitIf(LightTrigger.Toggle, LightState.Broken, () => Decide("first guard", false))
+                .PermitDynamicIf(LightTrigger.Toggle, () => Decide("destination", LightState.On), () => Decide("second guard", true),
+                    () => runStep.Invoke("transition action"));
+
+            machine.Configure(LightState.On)
+                .OnEntry(() => runStep.Invoke("first entry"))
+                .OnEntry(() => runStep.Invoke("second entry"));
+
+            return machine;
+
+            TResult Decide<TResult>(string step, TResult result)
+            {
+                runStep.Invoke(step);
+
+                return result;
+            }
+        }
+
+        // Reset is handled without leaving Off, so only the steps of Toggle are logged.
+        private static void QueueToggleBehindReset(StateMachine<LightState, LightTrigger> machine, CancellationToken token)
+        {
+            machine.Configure(LightState.Off)
+                .InternalTransition(LightTrigger.Reset, () => _ = machine.FireAsync(LightTrigger.Toggle, token));
+        }
+
+        private static async Task<CancellationToken> GetTokenOfQueuedTrigger(CancellationToken outer, CancellationToken queued)
+        {
+            var received = CancellationToken.None;
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .InternalTransition(LightTrigger.Reset, () => _ = machine.FireAsync(LightTrigger.Toggle, queued))
+                .InternalTransitionAsync(LightTrigger.Toggle, token =>
+                {
+                    received = token;
+
+                    return Task.CompletedTask;
+                });
+
+            await machine.FireAsync(LightTrigger.Reset, outer);
+
+            return received;
+        }
+
+        // Cancels during the step named. The step stops if it was given a token that is then cancelled.
+        private static async Task RunStepAsync(List<string> log, string step, string cancelledStep, CancellationTokenSource cts,
+            CancellationToken token)
+        {
+            log.Add(step);
+            await Task.Yield();
+
+            if (step == cancelledStep)
+            {
+                await cts.CancelAsync();
+                token.ThrowIfCancellationRequested();
+            }
+        }
+
+        private static void RunStep(List<string> log, string step, string cancelledStep, CancellationTokenSource cts)
+        {
+            log.Add(step);
+
+            if (step == cancelledStep)
+            {
+                cts.Cancel();
+            }
+        }
+
+        private static async Task<TResult> After<TResult>(Task step, TResult result)
+        {
+            await step;
+
+            return result;
+        }
+
+        private static TResult CancelAnd<TResult>(CancellationTokenSource cts, TResult result)
+        {
+            cts.Cancel();
+
+            return result;
+        }
+    }
+
     public class WaitingFirings : StateMachineFixture
     {
         private const string FiringRefused =

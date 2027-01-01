@@ -83,6 +83,7 @@ internal sealed class TriggerRegistrations<TState, TTrigger>
     /// <param name="payload">
     /// The trigger's payload, given to each guard, or <see langword="null" /> when it has none or none was given.
     /// </param>
+    /// <param name="cancellationToken">The firing's cancellation token, checked before each guard.</param>
     /// <param name="failedGuards">
     /// The descriptions of the guards that did not pass, in evaluation order, when the trigger is blocked;
     /// otherwise empty.
@@ -95,12 +96,14 @@ internal sealed class TriggerRegistrations<TState, TTrigger>
     /// The registration that applies, or <see langword="null" /> when the trigger is blocked or depends on its payload.
     /// </returns>
     public TriggerRegistration<TState, TTrigger>? FindApplicableRegistrationOrDefault(object? payload,
-        out IReadOnlyList<string> failedGuards, out bool dependsOnPayload)
+        CancellationToken cancellationToken, out IReadOnlyList<string> failedGuards, out bool dependsOnPayload)
     {
         dependsOnPayload = false;
 
         foreach (var registration in _registrations)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             // A payload is never null, so null means that none was given.
             if (payload is null && registration.Guard is { RequiresPayload: true })
             {
@@ -141,7 +144,7 @@ internal sealed class TriggerRegistrations<TState, TTrigger>
     /// <param name="trigger">The trigger being fired.</param>
     /// <param name="source">The state it is fired in.</param>
     /// <param name="payload">The trigger's payload, given to each guard, or <see langword="null" /> when it has none.</param>
-    /// <param name="cancellationToken">The firing's cancellation token, given to each async guard.</param>
+    /// <param name="cancellationToken">The firing's cancellation token, checked before each guard and given to async ones.</param>
     /// <returns>
     /// The registration that applies, or <see langword="null" /> when the trigger is blocked, with the descriptions of the guards
     /// that did not pass.
@@ -152,6 +155,8 @@ internal sealed class TriggerRegistrations<TState, TTrigger>
     {
         foreach (var registration in _registrations)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             if (registration.Guard is null ||
                 await PassesAsync(registration.Guard, trigger, source, payload, cancellationToken).ConfigureAwait(false))
             {

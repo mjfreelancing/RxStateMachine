@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0005-async-and-cancellation.md`
 - Status: In Progress
 - Started: 2027-01-01
-- Progress: 33/69
+- Progress: 38/69
 
 ## Settled for delivery
 
@@ -212,15 +212,18 @@ unless another fixture is named.
 
 - Goal: cancelling before the state changes leaves it unchanged.
 - Requirements: G1–G8; M9.
-- Touches: `StateMachine.Async.cs`; `StateMachineFixture.Async.cs`.
+- Touches: `StateMachine.Async.cs`, `StateMachine.cs`, `TriggerRegistrations.cs`, both `StateConfiguration` files;
+  `StateMachineFixture.Async.cs`.
 - Validation: as Stage 1.
-- Progress: 0/5 complete
+- Progress: 5/5 complete
+- Notes: `Fire` checks tokens too, because an action can call `FireAsync` with one during a `Fire` (G7). Cancelling while a trigger
+  from a source runs is an input failure, so it goes to `Errors`.
 
-- [ ] 7.1 **Tests (red)** — a theory over every row of the table in G8, with work that stops and work that ignores the token, asserting the state, the exception and which actions ran; the check just before the commit; an internal transition; the last guard ignoring the token and failing; the same exception instance when consumer code threw it
-- [ ] 7.2 **Tests (red)** — queued triggers: the outer token discards those not started; a token given to a nested `FireAsync`, cancelled before its turn and during it, fails the outermost call; one already cancelled is not queued
-- [ ] 7.3 **Green** — the checks, and both tokens for a nested trigger
-- [ ] 7.4 XML documentation and `CHANGELOG.md` updated
-- [ ] 7.5 Run the targeted tests and format the changed files
+- [x] 7.1 **Tests (red)** — a theory over every row of the table in G8, with work that stops and work that ignores the token, asserting the state, the exception and which actions ran; the check just before the commit; an internal transition; the last guard ignoring the token and failing; the same exception instance when consumer code threw it
+- [x] 7.2 **Tests (red)** — queued triggers: the outer token discards those not started; a token given to a nested `FireAsync`, cancelled before its turn and during it, fails the outermost call; one already cancelled is not queued
+- [x] 7.3 **Green** — the checks, and both tokens for a nested trigger
+- [x] 7.4 XML documentation and `CHANGELOG.md` updated
+- [x] 7.5 Run the targeted tests and format the changed files
 
 ## Stage 8 — Async queries
 
