@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0005-async-and-cancellation.md`
 - Status: In Progress
 - Started: 2027-01-01
-- Progress: 28/69
+- Progress: 33/69
 
 ## Settled for delivery
 
@@ -196,16 +196,17 @@ unless another fixture is named.
 
 - Goal: the machine can look a destination up, and only when a guard has let the trigger through.
 - Requirements: A2, A3, A4, A6, B2, B4, B5, D1 for destination functions, D5.
-- Touches: `TriggerRegistration.cs`, `StateConfiguration.Async.cs`, both engine files; both fixtures.
+- Touches: `TriggerRegistration.cs`, `TriggerRegistrations.cs`, `StateConfiguration.Async.cs`, both engine files; both fixtures.
 - Validation: `dotnet test RxStateMachine.slnx`
-- Progress: 0/5 complete
-- Notes: 44 overloads: the other 10 of `PermitDynamicAsync`, and all 34 of `PermitDynamicIfAsync`.
+- Progress: 5/5 complete
+- Notes: 44 overloads: the other 10 of `PermitDynamicAsync`, and all 34 of `PermitDynamicIfAsync`. The 196 calls are in a third
+  file of the fixture, `StateMachineFixture.AsyncOverloads.cs`, because their table is about 800 lines.
 
-- [ ] 6.1 **Tests (red)** — configuration, for each overload, as in 5.1, with listed destinations
-- [ ] 6.2 **Tests (red)** — running: once, after the guards and before any action, and not at all when the trigger is blocked; an unlisted state and `null`; firing from it throws; `Fire` refused before any guard; a query never calls it and is not refused
-- [ ] 6.3 **Green** — the overloads and the awaited selection
-- [ ] 6.4 Public API file, XML documentation and `CHANGELOG.md` updated, and the 196 probe calls kept as a compiled test of overload choice
-- [ ] 6.5 Run the whole suite and format the changed files
+- [x] 6.1 **Tests (red)** — configuration, for each overload, as in 5.1, with listed destinations
+- [x] 6.2 **Tests (red)** — running: once, after the guards and before any action, and not at all when the trigger is blocked; an unlisted state and `null`; firing from it throws; `Fire` refused before any guard; a query never calls it and is not refused
+- [x] 6.3 **Green** — the overloads and the awaited selection
+- [x] 6.4 Public API file, XML documentation and `CHANGELOG.md` updated, and the 196 probe calls kept as a compiled test of overload choice
+- [x] 6.5 Run the whole suite and format the changed files
 
 ## Stage 7 — Cancellation
 

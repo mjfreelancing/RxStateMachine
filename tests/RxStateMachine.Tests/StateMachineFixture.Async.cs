@@ -1601,7 +1601,7 @@ public partial class StateMachineFixture
         }
 
         // Names each argument, and the value itself when it is not the one expected.
-        private static string Describe(object[] arguments, Transition<LightState, LightTrigger> transition, CancellationToken token)
+        internal static string Describe(object[] arguments, Transition<LightState, LightTrigger> transition, CancellationToken token)
         {
             return string.Join(", ", arguments.Select(argument => argument switch
             {
@@ -1619,14 +1619,14 @@ public partial class StateMachineFixture
             return Task.CompletedTask;
         }
 
-        private static bool Log(List<string> log, string guard, bool result)
+        internal static bool Log(List<string> log, string guard, bool result)
         {
             log.Add(guard);
 
             return result;
         }
 
-        private static async Task<bool> LogAroundAWait(List<string> log, string guard, bool result)
+        internal static async Task<bool> LogAroundAWait(List<string> log, string guard, bool result)
         {
             log.Add($"{guard} starts");
             await Task.Yield();
@@ -1646,6 +1646,301 @@ public partial class StateMachineFixture
         private static Task<bool> FailToDecide(Exception failure, AsyncActions.FailurePoint point)
         {
             return FailToDecideAfter(AsyncActions.Fail(failure, point));
+        }
+    }
+
+    public class AsyncDestinations : StateMachineFixture
+    {
+        [Fact]
+        public async Task Should_Run_One_Once_After_The_Guards_And_Before_Any_Action()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .OnExit(() => log.Add("exit"))
+                .PermitDynamicIfAsync(LightTrigger.Toggle, _ => SelectAfterAWait(log, "first", LightState.Broken),
+                    () => AsyncGuards.Log(log, "first guard", false))
+                .PermitDynamicIfAsync(LightTrigger.Toggle, _ => SelectAfterAWait(log, "second", LightState.On),
+                    _ => AsyncGuards.LogAroundAWait(log, "second guard", true), () => log.Add("transition action"));
+
+            machine.Configure(LightState.On).OnEntry(() => log.Add("entry"));
+
+            var transition = await machine.FireAsync(LightTrigger.Toggle, TestContext.Current.CancellationToken);
+
+            transition.Destination.ShouldBe(LightState.On);
+            transition.Kind.ShouldBe(TransitionKind.Transitioned);
+            log.ShouldBe(
+            [
+                "first guard", "second guard starts", "second guard ends", "second starts", "second ends", "exit", "transition action",
+                "entry"
+            ]);
+        }
+
+        [Fact]
+        public async Task Should_Hold_Back_The_Firing_While_One_Waits()
+        {
+            var waiting = new TaskCompletionSource<LightState>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var exits = 0;
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).OnExit(() => exits++).PermitDynamicAsync(LightTrigger.Toggle, _ => waiting.Task);
+
+            var firing = machine.FireAsync(LightTrigger.Toggle, TestContext.Current.CancellationToken);
+
+            firing.IsCompleted.ShouldBeFalse();
+            exits.ShouldBe(0);
+
+            waiting.SetResult(LightState.On);
+            await firing;
+
+            exits.ShouldBe(1);
+            machine.State.ShouldBe(LightState.On);
+        }
+
+        [Fact]
+        public async Task Should_Reenter_The_State_When_One_Selects_It()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).PermitDynamicAsync(LightTrigger.Toggle, _ => Task.FromResult(LightState.Off));
+
+            var transition = await machine.FireAsync(LightTrigger.Toggle, TestContext.Current.CancellationToken);
+
+            transition.Kind.ShouldBe(TransitionKind.Reentered);
+        }
+
+        [Fact]
+        public async Task Should_Accept_A_State_That_Is_Listed()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off).PermitDynamicAsync(LightTrigger.Toggle, _ => Task.FromResult(LightState.On),
+                possibleDestinations: [LightState.On, LightState.Broken]);
+
+            await machine.FireAsync(LightTrigger.Toggle, TestContext.Current.CancellationToken);
+
+            machine.State.ShouldBe(LightState.On);
+        }
+
+        [Fact]
+        public async Task Should_Fail_The_Firing_Before_Any_Action_When_One_Selects_A_State_That_Is_Not_Listed()
+        {
+            var exits = 0;
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off).OnExit(() => exits++).PermitDynamicAsync(LightTrigger.Toggle,
+                _ => Task.FromResult(LightState.Broken), possibleDestinations: [LightState.On]);
+
+            var firing = machine.FireAsync(LightTrigger.Toggle, TestContext.Current.CancellationToken);
+
+            (await Should.ThrowAsync<InvalidOperationException>(() => firing)).Message.ShouldBe(
+                "Trigger 'Toggle' cannot leave state 'Off': its destination function returned 'Broken', " +
+                "which is not one of its possible destinations. Add 'Broken' to possibleDestinations, or correct the function.");
+
+            machine.State.ShouldBe(LightState.Off);
+            exits.ShouldBe(0);
+        }
+
+        [Fact]
+        public async Task Should_Fail_The_Firing_Before_Any_Action_When_One_Selects_Null()
+        {
+            var exits = 0;
+            var machine = new StateMachine<string, string>("off");
+
+            // Selects null deliberately: the null check is the behaviour under test.
+            machine.Configure("off").OnExit(() => exits++).PermitDynamicAsync("toggle", _ => Task.FromResult<string>(null!));
+
+            var firing = machine.FireAsync("toggle", TestContext.Current.CancellationToken);
+
+            (await Should.ThrowAsync<InvalidOperationException>(() => firing)).Message.ShouldBe(
+                "Trigger 'toggle' cannot leave state 'off': its destination function returned null. " +
+                "Return a state from the function, or guard the registration with PermitDynamicIf so the trigger is blocked " +
+                "when there is no destination.");
+
+            machine.State.ShouldBe("off");
+            exits.ShouldBe(0);
+        }
+
+        [Fact]
+        public async Task Should_Fail_The_Firing_When_One_Returns_Null_Instead_Of_A_Task()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            // Returns null deliberately: the null check is the behaviour under test.
+            machine.Configure(LightState.Off).PermitDynamicAsync(LightTrigger.Toggle, _ => null!);
+
+            var firing = machine.FireAsync(LightTrigger.Toggle, TestContext.Current.CancellationToken);
+
+            (await Should.ThrowAsync<InvalidOperationException>(() => firing)).Message.ShouldBe(
+                "Trigger 'Toggle' failed in state 'Off': the async destination function returned null instead of a task. " +
+                "Return the task to wait for, or Task.FromResult when there is none.");
+
+            machine.State.ShouldBe(LightState.Off);
+        }
+
+        [Theory]
+        [InlineData(AsyncActions.FailurePoint.BeforeATaskExists)]
+        [InlineData(AsyncActions.FailurePoint.BeforeWaiting)]
+        [InlineData(AsyncActions.FailurePoint.AfterWaiting)]
+        public async Task Should_Leave_The_State_Unchanged_And_Run_No_Action_When_One_Fails(AsyncActions.FailurePoint point)
+        {
+            var failure = new TimeoutException();
+            var exits = 0;
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .OnExit(() => exits++)
+                .PermitDynamicAsync(LightTrigger.Toggle, _ => FailToSelect(failure, point))
+                .Permit(LightTrigger.Break, LightState.Broken);
+
+            var firing = machine.FireAsync(LightTrigger.Toggle, TestContext.Current.CancellationToken);
+
+            (await Should.ThrowAsync<TimeoutException>(() => firing)).ShouldBeSameAs(failure);
+            machine.State.ShouldBe(LightState.Off);
+            exits.ShouldBe(0);
+            machine.Fire(LightTrigger.Break).Kind.ShouldBe(TransitionKind.Transitioned);
+        }
+
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Not_Fire_A_Trigger_Before_Or_After_Waiting(FiringMember member)
+        {
+            var failures = new List<string?>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .Permit(LightTrigger.Break, LightState.Broken)
+                .PermitDynamicAsync(LightTrigger.Toggle, async _ =>
+                {
+                    failures.Add((await Record.ExceptionAsync(() => FireThrough(member, machine, LightTrigger.Break)))?.Message);
+                    await new NewThread();
+                    failures.Add((await Record.ExceptionAsync(() => FireThrough(member, machine, LightTrigger.Break)))?.Message);
+
+                    return LightState.On;
+                });
+
+            await machine.FireAsync(LightTrigger.Toggle, TestContext.Current.CancellationToken);
+
+            const string refused = "Trigger 'Break' cannot be fired from a guard or a destination function: " +
+                "they decide what a trigger does and must not fire one. Fire it from an action, where it is queued.";
+
+            failures.ShouldBe([refused, refused]);
+            machine.State.ShouldBe(LightState.On);
+        }
+
+        [Fact]
+        public async Task Should_Not_Run_A_Query_Before_Or_After_Waiting()
+        {
+            var failures = new List<string?>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .Permit(LightTrigger.Break, LightState.Broken)
+                .PermitDynamicAsync(LightTrigger.Toggle, async _ =>
+                {
+                    failures.Add(Record.Exception(() => machine.EvaluateTrigger(LightTrigger.Break))?.Message);
+                    await new NewThread();
+                    failures.Add(Record.Exception(() => machine.EvaluateTrigger(LightTrigger.Break))?.Message);
+
+                    return LightState.On;
+                });
+
+            await machine.FireAsync(LightTrigger.Toggle, TestContext.Current.CancellationToken);
+
+            const string refused = "Triggers cannot be evaluated from a guard or a destination function: " +
+                "they decide what a trigger does and must not ask about one. Evaluate triggers from an action or a subscriber.";
+
+            failures.ShouldBe([refused, refused]);
+        }
+
+        [Fact]
+        public async Task Should_Let_An_Action_Fire_A_Trigger_After_One_Has_Waited()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .OnExit(() => machine.Fire(LightTrigger.Break))
+                .PermitDynamicAsync(LightTrigger.Toggle, _ => SelectAfterAWait([], "", LightState.On));
+
+            machine.Configure(LightState.On).Permit(LightTrigger.Break, LightState.Broken);
+
+            await machine.FireAsync(LightTrigger.Toggle, TestContext.Current.CancellationToken);
+
+            machine.State.ShouldBe(LightState.Broken);
+        }
+
+        [Fact]
+        public void Should_Stop_Fire_Before_Any_Guard_Even_When_An_Earlier_Registration_Would_Apply()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitIf(LightTrigger.Toggle, LightState.On, () => AsyncGuards.Log(log, "first guard", true))
+                .PermitDynamicIfAsync(LightTrigger.Toggle, _ => SelectAfterAWait(log, "destination", LightState.Broken),
+                    () => AsyncGuards.Log(log, "second guard", true));
+
+            var fire = () => machine.Fire(LightTrigger.Toggle);
+
+            fire.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+                "Trigger 'Toggle' needs async work in state 'Off', so Fire cannot run it: one of its destination functions is async. " +
+                "No action has run and the state is unchanged. Use FireAsync instead.");
+
+            log.ShouldBeEmpty();
+        }
+
+        [Fact]
+        public void Should_Not_Stop_Fire_For_Another_Trigger_Of_The_State()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitDynamicAsync(LightTrigger.Toggle, _ => Task.FromResult(LightState.On))
+                .PermitDynamic(LightTrigger.Break, () => LightState.Broken);
+
+            machine.Fire(LightTrigger.Break);
+
+            machine.State.ShouldBe(LightState.Broken);
+        }
+
+        [Fact]
+        public void Should_Not_Run_One_Or_Be_Stopped_When_Triggers_Are_Evaluated()
+        {
+            var log = new List<string>();
+            var evaluations = new List<IReadOnlyList<TriggerEvaluation<LightTrigger>>>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitDynamicIfAsync(LightTrigger.Toggle, _ => SelectAfterAWait(log, "destination", LightState.On), () => true);
+
+            using var subscription = machine.TriggerEvaluations.Subscribe(evaluations.Add);
+
+            machine.EvaluateTrigger(LightTrigger.Toggle).Status.ShouldBe(TriggerStatus.Permitted);
+            machine.EvaluateTriggers().ShouldHaveSingleItem().Status.ShouldBe(TriggerStatus.Permitted);
+            evaluations.ShouldHaveSingleItem().ShouldHaveSingleItem().Status.ShouldBe(TriggerStatus.Permitted);
+            log.ShouldBeEmpty();
+        }
+
+        private static async Task<LightState> SelectAfterAWait(List<string> log, string function, LightState destination)
+        {
+            log.Add($"{function} starts");
+            await Task.Yield();
+            log.Add($"{function} ends");
+
+            return destination;
+        }
+
+        private static async Task<LightState> FailToSelectAfter(Task failing)
+        {
+            await failing;
+
+            return LightState.On;
+        }
+
+        // Not async, so that an exception thrown before a task exists leaves the function itself.
+        private static Task<LightState> FailToSelect(Exception failure, AsyncActions.FailurePoint point)
+        {
+            return FailToSelectAfter(AsyncActions.Fail(failure, point));
         }
     }
 

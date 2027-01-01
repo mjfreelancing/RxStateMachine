@@ -55,8 +55,8 @@ public sealed partial class StateMachine<TState, TTrigger>
     /// </remarks>
     /// <param name="trigger">The trigger to fire.</param>
     /// <param name="cancellationToken">
-    /// A token for this call only, which every async action receives. When it is already cancelled the task is cancelled, nothing
-    /// runs, no trigger is queued and configuration stays open.
+    /// A token for this call only, which every async guard, destination function and action receives. When it is already cancelled the
+    /// task is cancelled, nothing runs, no trigger is queued and configuration stays open.
     /// </param>
     /// <returns>
     /// A task that gives the transition the trigger caused, the blocked result, or a result of kind
@@ -90,8 +90,8 @@ public sealed partial class StateMachine<TState, TTrigger>
     /// <param name="trigger">The trigger, as the descriptor <see cref="SetTriggerPayload{TPayload}(TTrigger)" /> returned.</param>
     /// <param name="payload">The payload.</param>
     /// <param name="cancellationToken">
-    /// A token for this call only, which every async action receives. When it is already cancelled the task is cancelled, nothing
-    /// runs, no trigger is queued and configuration stays open.
+    /// A token for this call only, which every async guard, destination function and action receives. When it is already cancelled the
+    /// task is cancelled, nothing runs, no trigger is queued and configuration stays open.
     /// </param>
     /// <returns>
     /// A task that gives the transition the trigger caused, the blocked result, or a result of kind
@@ -298,7 +298,11 @@ public sealed partial class StateMachine<TState, TTrigger>
             return internalTransition;
         }
 
-        var destination = SelectDestination(registration, source, payload);
+        var destination = registration.SelectDestinationAsync is null
+            ? SelectDestination(registration, source, payload)
+            : await SelectDestinationAsync(registration.SelectDestinationAsync, trigger, source, payload, cancellationToken)
+                .ConfigureAwait(false);
+
         var transition = CreateTransition(registration, trigger, source, destination, payload, failedGuards);
 
         await sourceConfiguration.RunExitActionsAsync(transition, cancellationToken).ConfigureAwait(false);
@@ -328,6 +332,27 @@ public sealed partial class StateMachine<TState, TTrigger>
         {
             return await registrations.FindApplicableRegistrationOrDefaultAsync(trigger, source, payload, cancellationToken)
                 .ConfigureAwait(false);
+        }
+        finally
+        {
+            _isDeciding = false;
+        }
+    }
+
+    // The flag stays set while the function waits, because it is still deciding.
+    private async ValueTask<TState> SelectDestinationAsync(Func<object?, CancellationToken, Task<TState>> selectDestination,
+        TTrigger trigger, TState source, object? payload, CancellationToken cancellationToken)
+    {
+        _isDeciding = true;
+
+        try
+        {
+            var task = selectDestination.Invoke(payload, cancellationToken) ??
+                throw new InvalidOperationException(
+                    $"Trigger '{trigger}' failed in state '{source}': the async destination function returned null instead of a task. " +
+                    "Return the task to wait for, or Task.FromResult when there is none.");
+
+            return await task.ConfigureAwait(false);
         }
         finally
         {

@@ -34,6 +34,12 @@ internal sealed class TriggerRegistrations<TState, TTrigger>
     public bool HasAsyncGuards { get; private set; }
 
     /// <summary>
+    /// Gets whether one of the registrations has an async guard or an async destination function, so that deciding what the trigger
+    /// does may have to wait.
+    /// </summary>
+    public bool DecidesAsync { get; private set; }
+
+    /// <summary>
     /// Lists the registrations in the order they are considered when the trigger is fired, so the fallback is last.
     /// </summary>
     /// <returns>Every registration, the fallback included.</returns>
@@ -55,6 +61,8 @@ internal sealed class TriggerRegistrations<TState, TTrigger>
             _guardDescriptions.Add(registration.Guard.Description);
             HasAsyncGuards |= registration.Guard.AsyncCondition is not null;
         }
+
+        DecidesAsync |= HasAsyncGuards || registration.SelectDestinationAsync is not null;
     }
 
     /// <summary>

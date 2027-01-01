@@ -2468,6 +2468,2930 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     }
 
     /// <summary>
+    /// Permits a trigger, moving the machine to the state an async function selects. It is
+    /// <see cref="PermitDynamic(TTrigger, Func{TState}, IEnumerable{TState})" /> with a destination function the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The function runs once, before any action. While a trigger has an async destination function in the current state, it has to be
+    /// fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> throws, and runs
+    /// no guard.
+    /// </remarks>
+    /// <param name="trigger">The trigger to permit.</param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination, called once per firing and only when this registration applies. Its last argument is
+    /// the cancellation token of the firing. Its task must not give <see langword="null" />: a null destination throws when the
+    /// trigger is fired.
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" /> or <paramref name="destinationSelector" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger already has a registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicAsync(TTrigger trigger,
+        Func<CancellationToken, Task<TState>> destinationSelector,
+        IEnumerable<TState>? possibleDestinations = null)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+
+        var destinations = CopyPossibleDestinations(trigger, possibleDestinations);
+
+        return AddUnguardedRegistration(trigger,
+            CreateAsyncDynamicRegistration(destinationSelector, null, null, destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger, moving the machine to the state an async function selects and running a synchronous transition action on the
+    /// way. It is <see cref="PermitDynamic(TTrigger, Func{TState}, Action, string, IEnumerable{TState})" /> with a destination
+    /// function the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The function runs once, before any action. While a trigger has an async destination function in the current state, it has to be
+    /// fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> throws, and runs
+    /// no guard.
+    /// </remarks>
+    /// <param name="trigger">The trigger to permit.</param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination, called once per firing and only when this registration applies. Its last argument is
+    /// the cancellation token of the firing. Its task must not give <see langword="null" />: a null destination throws when the
+    /// trigger is fired.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way.</param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="transitionAction" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="actionDescription" /> is empty or white space, or <paramref name="possibleDestinations" /> is
+    /// empty or contains <see langword="null" />.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger already has a registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicAsync(TTrigger trigger,
+        Func<CancellationToken, Task<TState>> destinationSelector, Action transitionAction,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAction(transitionAction, actionDescription);
+        var destinations = CopyPossibleDestinations(trigger, possibleDestinations);
+
+        return AddUnguardedRegistration(trigger,
+            CreateAsyncDynamicRegistration(destinationSelector, null, action, destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger, moving the machine to the state an async function selects and running an async transition action on the way.
+    /// It is <see cref="PermitDynamic(TTrigger, Func{TState}, Action, string, IEnumerable{TState})" /> with a destination function and
+    /// an action the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The function runs once, before any action. While a trigger has an async destination function in the current state, it has to be
+    /// fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> throws, and runs
+    /// no guard.
+    /// </remarks>
+    /// <param name="trigger">The trigger to permit.</param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination, called once per firing and only when this registration applies. Its last argument is
+    /// the cancellation token of the firing. Its task must not give <see langword="null" />: a null destination throws when the
+    /// trigger is fired.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way. Its last argument is the cancellation token of the firing.</param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="transitionAction" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="actionDescription" /> is empty or white space, or <paramref name="possibleDestinations" /> is
+    /// empty or contains <see langword="null" />.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger already has a registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicAsync(TTrigger trigger,
+        Func<CancellationToken, Task<TState>> destinationSelector, Func<CancellationToken, Task> transitionAction,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAsyncAction(transitionAction, actionDescription);
+        var destinations = CopyPossibleDestinations(trigger, possibleDestinations);
+
+        return AddUnguardedRegistration(trigger,
+            CreateAsyncDynamicRegistration(destinationSelector, null, action, destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger, moving the machine to the state an async function selects and running a synchronous transition action, which
+    /// receives the transition in progress, on the way. It is
+    /// <see cref="PermitDynamic(TTrigger, Func{TState}, Action{Transition{TState, TTrigger}}, string, IEnumerable{TState})" /> with a
+    /// destination function the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The function runs once, before any action. While a trigger has an async destination function in the current state, it has to be
+    /// fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> throws, and runs
+    /// no guard.
+    /// </remarks>
+    /// <param name="trigger">The trigger to permit.</param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination, called once per firing and only when this registration applies. Its last argument is
+    /// the cancellation token of the firing. Its task must not give <see langword="null" />: a null destination throws when the
+    /// trigger is fired.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way.</param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="transitionAction" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="actionDescription" /> is empty or white space, or <paramref name="possibleDestinations" /> is
+    /// empty or contains <see langword="null" />.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger already has a registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicAsync(TTrigger trigger,
+        Func<CancellationToken, Task<TState>> destinationSelector, Action<Transition<TState, TTrigger>> transitionAction,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAction(transitionAction, actionDescription);
+        var destinations = CopyPossibleDestinations(trigger, possibleDestinations);
+
+        return AddUnguardedRegistration(trigger,
+            CreateAsyncDynamicRegistration(destinationSelector, null, action, destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger, moving the machine to the state an async function selects and running an async transition action, which
+    /// receives the transition in progress, on the way. It is
+    /// <see cref="PermitDynamic(TTrigger, Func{TState}, Action{Transition{TState, TTrigger}}, string, IEnumerable{TState})" /> with a
+    /// destination function and an action the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The function runs once, before any action. While a trigger has an async destination function in the current state, it has to be
+    /// fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> throws, and runs
+    /// no guard.
+    /// </remarks>
+    /// <param name="trigger">The trigger to permit.</param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination, called once per firing and only when this registration applies. Its last argument is
+    /// the cancellation token of the firing. Its task must not give <see langword="null" />: a null destination throws when the
+    /// trigger is fired.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way. Its last argument is the cancellation token of the firing.</param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="transitionAction" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="actionDescription" /> is empty or white space, or <paramref name="possibleDestinations" /> is
+    /// empty or contains <see langword="null" />.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger already has a registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicAsync(TTrigger trigger,
+        Func<CancellationToken, Task<TState>> destinationSelector,
+        Func<Transition<TState, TTrigger>, CancellationToken, Task> transitionAction,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAsyncAction(transitionAction, actionDescription);
+        var destinations = CopyPossibleDestinations(trigger, possibleDestinations);
+
+        return AddUnguardedRegistration(trigger,
+            CreateAsyncDynamicRegistration(destinationSelector, null, action, destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger that carries a payload, moving the machine to the state an async function selects. It is
+    /// <see cref="PermitDynamic{TPayload}(TriggerWithPayload{TTrigger, TPayload}, Func{TPayload, TState}, IEnumerable{TState})" />
+    /// with a destination function the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The function runs once, before any action. While a trigger has an async destination function in the current state, it has to be
+    /// fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> throws, and runs
+    /// no guard.
+    /// </remarks>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination from the payload, called once per firing and only when this registration applies. Its
+    /// last argument is the cancellation token of the firing. Its task must not give <see langword="null" />: a null destination
+    /// throws when the trigger is fired.
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" /> or <paramref name="destinationSelector" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />, or the machine does not
+    /// declare <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger already has a registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicAsync<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Func<TPayload, CancellationToken, Task<TState>> destinationSelector,
+        IEnumerable<TState>? possibleDestinations = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+
+        var destinations = CopyPossibleDestinations(trigger.Trigger, possibleDestinations);
+
+        return AddUnguardedRegistration(GetDeclaredTrigger(trigger),
+            CreateAsyncDynamicRegistration(destinationSelector, null, null, destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger that carries a payload, moving the machine to the state an async function selects and running a synchronous
+    /// transition action, which receives the payload, on the way. It is <c>PermitDynamic</c> with a destination function the machine
+    /// waits for.
+    /// </summary>
+    /// <remarks>
+    /// The function runs once, before any action. While a trigger has an async destination function in the current state, it has to be
+    /// fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> throws, and runs
+    /// no guard.
+    /// </remarks>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination from the payload, called once per firing and only when this registration applies. Its
+    /// last argument is the cancellation token of the firing. Its task must not give <see langword="null" />: a null destination
+    /// throws when the trigger is fired.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way.</param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="transitionAction" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="actionDescription" /> is empty or white space, <paramref name="possibleDestinations" /> is empty
+    /// or contains <see langword="null" />, or the machine does not declare <typeparamref name="TPayload" /> as the
+    /// trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger already has a registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicAsync<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Func<TPayload, CancellationToken, Task<TState>> destinationSelector, Action<TPayload> transitionAction,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAction(transitionAction, actionDescription);
+        var destinations = CopyPossibleDestinations(trigger.Trigger, possibleDestinations);
+
+        return AddUnguardedRegistration(GetDeclaredTrigger(trigger),
+            CreateAsyncDynamicRegistration(destinationSelector, null, action, destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger that carries a payload, moving the machine to the state an async function selects and running an async
+    /// transition action, which receives the payload, on the way. It is <c>PermitDynamic</c> with a destination function and an action
+    /// the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The function runs once, before any action. While a trigger has an async destination function in the current state, it has to be
+    /// fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> throws, and runs
+    /// no guard.
+    /// </remarks>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination from the payload, called once per firing and only when this registration applies. Its
+    /// last argument is the cancellation token of the firing. Its task must not give <see langword="null" />: a null destination
+    /// throws when the trigger is fired.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way. Its last argument is the cancellation token of the firing.</param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="transitionAction" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="actionDescription" /> is empty or white space, <paramref name="possibleDestinations" /> is empty
+    /// or contains <see langword="null" />, or the machine does not declare <typeparamref name="TPayload" /> as the
+    /// trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger already has a registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicAsync<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Func<TPayload, CancellationToken, Task<TState>> destinationSelector, Func<TPayload, CancellationToken, Task> transitionAction,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAsyncAction(transitionAction, actionDescription);
+        var destinations = CopyPossibleDestinations(trigger.Trigger, possibleDestinations);
+
+        return AddUnguardedRegistration(GetDeclaredTrigger(trigger),
+            CreateAsyncDynamicRegistration(destinationSelector, null, action, destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger that carries a payload, moving the machine to the state an async function selects and running a synchronous
+    /// transition action, which receives the payload and the transition in progress, on the way. It is <c>PermitDynamic</c> with a
+    /// destination function the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The function runs once, before any action. While a trigger has an async destination function in the current state, it has to be
+    /// fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> throws, and runs
+    /// no guard.
+    /// </remarks>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination from the payload, called once per firing and only when this registration applies. Its
+    /// last argument is the cancellation token of the firing. Its task must not give <see langword="null" />: a null destination
+    /// throws when the trigger is fired.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way.</param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="transitionAction" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="actionDescription" /> is empty or white space, <paramref name="possibleDestinations" /> is empty
+    /// or contains <see langword="null" />, or the machine does not declare <typeparamref name="TPayload" /> as the
+    /// trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger already has a registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicAsync<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Func<TPayload, CancellationToken, Task<TState>> destinationSelector,
+        Action<TPayload, Transition<TState, TTrigger>> transitionAction,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAction(transitionAction, actionDescription);
+        var destinations = CopyPossibleDestinations(trigger.Trigger, possibleDestinations);
+
+        return AddUnguardedRegistration(GetDeclaredTrigger(trigger),
+            CreateAsyncDynamicRegistration(destinationSelector, null, action, destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger that carries a payload, moving the machine to the state an async function selects and running an async
+    /// transition action, which receives the payload and the transition in progress, on the way. It is <c>PermitDynamic</c> with a
+    /// destination function and an action the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The function runs once, before any action. While a trigger has an async destination function in the current state, it has to be
+    /// fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> throws, and runs
+    /// no guard.
+    /// </remarks>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination from the payload, called once per firing and only when this registration applies. Its
+    /// last argument is the cancellation token of the firing. Its task must not give <see langword="null" />: a null destination
+    /// throws when the trigger is fired.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way. Its last argument is the cancellation token of the firing.</param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="transitionAction" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="actionDescription" /> is empty or white space, <paramref name="possibleDestinations" /> is empty
+    /// or contains <see langword="null" />, or the machine does not declare <typeparamref name="TPayload" /> as the
+    /// trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger already has a registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicAsync<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Func<TPayload, CancellationToken, Task<TState>> destinationSelector,
+        Func<TPayload, Transition<TState, TTrigger>, CancellationToken, Task> transitionAction,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAsyncAction(transitionAction, actionDescription);
+        var destinations = CopyPossibleDestinations(trigger.Trigger, possibleDestinations);
+
+        return AddUnguardedRegistration(GetDeclaredTrigger(trigger),
+            CreateAsyncDynamicRegistration(destinationSelector, null, action, destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger when an async guard passes, moving the machine to the state an async function selects. It is
+    /// <see cref="PermitDynamicIf(TTrigger, Func{TState}, Func{bool}, string, IEnumerable{TState})" /> with a guard and a destination
+    /// function the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// Each returned task completes before the next guard, function or action starts. While a trigger has an async guard in the
+    /// current state, it has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />:
+    /// <c>Fire</c> and <c>EvaluateTrigger</c> throw, and run no guard.
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> cannot be used when any guard of the machine is async.
+    /// </remarks>
+    /// <param name="trigger">The trigger to permit.</param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination, called once per firing and only when this registration applies. Its last argument is
+    /// the cancellation token of the firing. Its task must not give <see langword="null" />: a null destination throws when the
+    /// trigger is fired.
+    /// </param>
+    /// <param name="guard">
+    /// The condition whose task must give <see langword="true" /> for this registration to apply. Its last argument is the
+    /// cancellation token of the firing.
+    /// </param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" /> or
+    /// <paramref name="guardDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> is empty or white space, or <paramref name="possibleDestinations" /> is empty
+    /// or contains <see langword="null" />.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, the machine's configuration is closed, or
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> has a subscriber.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicIfAsync(TTrigger trigger,
+        Func<CancellationToken, Task<TState>> destinationSelector, Func<CancellationToken, Task<bool>> guard,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+
+        var transitionGuard = CreateAsyncGuard(guard, guardDescription);
+        var destinations = CopyPossibleDestinations(trigger, possibleDestinations);
+
+        return AddGuardedRegistration(trigger,
+            CreateAsyncDynamicRegistration(destinationSelector, transitionGuard, null, destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger when an async guard passes, moving the machine to the state a synchronous function selects. It is
+    /// <see cref="PermitDynamicIf(TTrigger, Func{TState}, Func{bool}, string, IEnumerable{TState})" /> with a guard the machine waits
+    /// for.
+    /// </summary>
+    /// <remarks>
+    /// Each returned task completes before the next guard, function or action starts. While a trigger has an async guard in the
+    /// current state, it has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />:
+    /// <c>Fire</c> and <c>EvaluateTrigger</c> throw, and run no guard.
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> cannot be used when any guard of the machine is async.
+    /// </remarks>
+    /// <param name="trigger">The trigger to permit.</param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination, called once per firing and only when this registration
+    /// applies. It must not return <see langword="null" />: a null destination throws when the trigger is fired.
+    /// </param>
+    /// <param name="guard">
+    /// The condition whose task must give <see langword="true" /> for this registration to apply. Its last argument is the
+    /// cancellation token of the firing.
+    /// </param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" /> or
+    /// <paramref name="guardDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> is empty or white space, or <paramref name="possibleDestinations" /> is empty
+    /// or contains <see langword="null" />.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, the machine's configuration is closed, or
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> has a subscriber.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicIfAsync(TTrigger trigger,
+        Func<TState> destinationSelector, Func<CancellationToken, Task<bool>> guard,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+
+        var transitionGuard = CreateAsyncGuard(guard, guardDescription);
+        var destinations = CopyPossibleDestinations(trigger, possibleDestinations);
+
+        return AddGuardedRegistration(trigger,
+            CreateDynamicRegistration(destinationSelector, transitionGuard, null, destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger when a synchronous guard passes, moving the machine to the state an async function selects. It is
+    /// <see cref="PermitDynamicIf(TTrigger, Func{TState}, Func{bool}, string, IEnumerable{TState})" /> with a destination function the
+    /// machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The function runs once, after the guards and before any action. While a trigger has an async destination function in the
+    /// current state, it has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />:
+    /// <c>Fire</c> throws, and runs no guard.
+    /// </remarks>
+    /// <param name="trigger">The trigger to permit.</param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination, called once per firing and only when this registration applies. Its last argument is
+    /// the cancellation token of the firing. Its task must not give <see langword="null" />: a null destination throws when the
+    /// trigger is fired.
+    /// </param>
+    /// <param name="guard">The condition that must return <see langword="true" /> for this registration to apply.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" /> or
+    /// <paramref name="guardDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> is empty or white space, or <paramref name="possibleDestinations" /> is empty
+    /// or contains <see langword="null" />.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicIfAsync(TTrigger trigger,
+        Func<CancellationToken, Task<TState>> destinationSelector, Func<bool> guard,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+
+        var transitionGuard = CreateGuard(guard, guardDescription);
+        var destinations = CopyPossibleDestinations(trigger, possibleDestinations);
+
+        return AddGuardedRegistration(trigger,
+            CreateAsyncDynamicRegistration(destinationSelector, transitionGuard, null, destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger when an async guard passes, moving the machine to the state an async function selects and running a
+    /// synchronous transition action on the way. It is
+    /// <see cref="PermitDynamicIf(TTrigger, Func{TState}, Func{bool}, Action, string, string, IEnumerable{TState})" /> with a guard
+    /// and a destination function the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// Each returned task completes before the next guard, function or action starts. While a trigger has an async guard in the
+    /// current state, it has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />:
+    /// <c>Fire</c> and <c>EvaluateTrigger</c> throw, and run no guard.
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> cannot be used when any guard of the machine is async.
+    /// </remarks>
+    /// <param name="trigger">The trigger to permit.</param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination, called once per firing and only when this registration applies. Its last argument is
+    /// the cancellation token of the firing. Its task must not give <see langword="null" />: a null destination throws when the
+    /// trigger is fired.
+    /// </param>
+    /// <param name="guard">
+    /// The condition whose task must give <see langword="true" /> for this registration to apply. Its last argument is the
+    /// cancellation token of the firing.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" />, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space, or
+    /// <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, the machine's configuration is closed, or
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> has a subscriber.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicIfAsync(TTrigger trigger,
+        Func<CancellationToken, Task<TState>> destinationSelector, Func<CancellationToken, Task<bool>> guard, Action transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAction(transitionAction, actionDescription);
+        var transitionGuard = CreateAsyncGuard(guard, guardDescription);
+        var destinations = CopyPossibleDestinations(trigger, possibleDestinations);
+
+        return AddGuardedRegistration(trigger,
+            CreateAsyncDynamicRegistration(destinationSelector, transitionGuard, action, destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger when an async guard passes, moving the machine to the state an async function selects and running an async
+    /// transition action on the way. It is
+    /// <see cref="PermitDynamicIf(TTrigger, Func{TState}, Func{bool}, Action, string, string, IEnumerable{TState})" /> with a guard, a
+    /// destination function and an action the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// Each returned task completes before the next guard, function or action starts. While a trigger has an async guard in the
+    /// current state, it has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />:
+    /// <c>Fire</c> and <c>EvaluateTrigger</c> throw, and run no guard.
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> cannot be used when any guard of the machine is async.
+    /// </remarks>
+    /// <param name="trigger">The trigger to permit.</param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination, called once per firing and only when this registration applies. Its last argument is
+    /// the cancellation token of the firing. Its task must not give <see langword="null" />: a null destination throws when the
+    /// trigger is fired.
+    /// </param>
+    /// <param name="guard">
+    /// The condition whose task must give <see langword="true" /> for this registration to apply. Its last argument is the
+    /// cancellation token of the firing.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way. Its last argument is the cancellation token of the firing.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" />, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space, or
+    /// <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, the machine's configuration is closed, or
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> has a subscriber.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicIfAsync(TTrigger trigger,
+        Func<CancellationToken, Task<TState>> destinationSelector, Func<CancellationToken, Task<bool>> guard,
+        Func<CancellationToken, Task> transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAsyncAction(transitionAction, actionDescription);
+        var transitionGuard = CreateAsyncGuard(guard, guardDescription);
+        var destinations = CopyPossibleDestinations(trigger, possibleDestinations);
+
+        return AddGuardedRegistration(trigger,
+            CreateAsyncDynamicRegistration(destinationSelector, transitionGuard, action, destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger when an async guard passes, moving the machine to the state a synchronous function selects and running a
+    /// synchronous transition action on the way. It is
+    /// <see cref="PermitDynamicIf(TTrigger, Func{TState}, Func{bool}, Action, string, string, IEnumerable{TState})" /> with a guard
+    /// the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// Each returned task completes before the next guard, function or action starts. While a trigger has an async guard in the
+    /// current state, it has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />:
+    /// <c>Fire</c> and <c>EvaluateTrigger</c> throw, and run no guard.
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> cannot be used when any guard of the machine is async.
+    /// </remarks>
+    /// <param name="trigger">The trigger to permit.</param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination, called once per firing and only when this registration
+    /// applies. It must not return <see langword="null" />: a null destination throws when the trigger is fired.
+    /// </param>
+    /// <param name="guard">
+    /// The condition whose task must give <see langword="true" /> for this registration to apply. Its last argument is the
+    /// cancellation token of the firing.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" />, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space, or
+    /// <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, the machine's configuration is closed, or
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> has a subscriber.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicIfAsync(TTrigger trigger,
+        Func<TState> destinationSelector, Func<CancellationToken, Task<bool>> guard, Action transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAction(transitionAction, actionDescription);
+        var transitionGuard = CreateAsyncGuard(guard, guardDescription);
+        var destinations = CopyPossibleDestinations(trigger, possibleDestinations);
+
+        return AddGuardedRegistration(trigger,
+            CreateDynamicRegistration(destinationSelector, transitionGuard, action, destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger when an async guard passes, moving the machine to the state a synchronous function selects and running an
+    /// async transition action on the way. It is
+    /// <see cref="PermitDynamicIf(TTrigger, Func{TState}, Func{bool}, Action, string, string, IEnumerable{TState})" /> with a guard
+    /// and an action the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// Each returned task completes before the next guard, function or action starts. While a trigger has an async guard in the
+    /// current state, it has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />:
+    /// <c>Fire</c> and <c>EvaluateTrigger</c> throw, and run no guard.
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> cannot be used when any guard of the machine is async.
+    /// </remarks>
+    /// <param name="trigger">The trigger to permit.</param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination, called once per firing and only when this registration
+    /// applies. It must not return <see langword="null" />: a null destination throws when the trigger is fired.
+    /// </param>
+    /// <param name="guard">
+    /// The condition whose task must give <see langword="true" /> for this registration to apply. Its last argument is the
+    /// cancellation token of the firing.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way. Its last argument is the cancellation token of the firing.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" />, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space, or
+    /// <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, the machine's configuration is closed, or
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> has a subscriber.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicIfAsync(TTrigger trigger,
+        Func<TState> destinationSelector, Func<CancellationToken, Task<bool>> guard, Func<CancellationToken, Task> transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAsyncAction(transitionAction, actionDescription);
+        var transitionGuard = CreateAsyncGuard(guard, guardDescription);
+        var destinations = CopyPossibleDestinations(trigger, possibleDestinations);
+
+        return AddGuardedRegistration(trigger,
+            CreateDynamicRegistration(destinationSelector, transitionGuard, action, destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger when a synchronous guard passes, moving the machine to the state an async function selects and running a
+    /// synchronous transition action on the way. It is
+    /// <see cref="PermitDynamicIf(TTrigger, Func{TState}, Func{bool}, Action, string, string, IEnumerable{TState})" /> with a
+    /// destination function the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The function runs once, after the guards and before any action. While a trigger has an async destination function in the
+    /// current state, it has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />:
+    /// <c>Fire</c> throws, and runs no guard.
+    /// </remarks>
+    /// <param name="trigger">The trigger to permit.</param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination, called once per firing and only when this registration applies. Its last argument is
+    /// the cancellation token of the firing. Its task must not give <see langword="null" />: a null destination throws when the
+    /// trigger is fired.
+    /// </param>
+    /// <param name="guard">The condition that must return <see langword="true" /> for this registration to apply.</param>
+    /// <param name="transitionAction">The action to run on the way.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" />, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space, or
+    /// <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicIfAsync(TTrigger trigger,
+        Func<CancellationToken, Task<TState>> destinationSelector, Func<bool> guard, Action transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAction(transitionAction, actionDescription);
+        var transitionGuard = CreateGuard(guard, guardDescription);
+        var destinations = CopyPossibleDestinations(trigger, possibleDestinations);
+
+        return AddGuardedRegistration(trigger,
+            CreateAsyncDynamicRegistration(destinationSelector, transitionGuard, action, destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger when a synchronous guard passes, moving the machine to the state an async function selects and running an
+    /// async transition action on the way. It is
+    /// <see cref="PermitDynamicIf(TTrigger, Func{TState}, Func{bool}, Action, string, string, IEnumerable{TState})" /> with a
+    /// destination function and an action the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The function runs once, after the guards and before any action. While a trigger has an async destination function in the
+    /// current state, it has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />:
+    /// <c>Fire</c> throws, and runs no guard.
+    /// </remarks>
+    /// <param name="trigger">The trigger to permit.</param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination, called once per firing and only when this registration applies. Its last argument is
+    /// the cancellation token of the firing. Its task must not give <see langword="null" />: a null destination throws when the
+    /// trigger is fired.
+    /// </param>
+    /// <param name="guard">The condition that must return <see langword="true" /> for this registration to apply.</param>
+    /// <param name="transitionAction">The action to run on the way. Its last argument is the cancellation token of the firing.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" />, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space, or
+    /// <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicIfAsync(TTrigger trigger,
+        Func<CancellationToken, Task<TState>> destinationSelector, Func<bool> guard, Func<CancellationToken, Task> transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAsyncAction(transitionAction, actionDescription);
+        var transitionGuard = CreateGuard(guard, guardDescription);
+        var destinations = CopyPossibleDestinations(trigger, possibleDestinations);
+
+        return AddGuardedRegistration(trigger,
+            CreateAsyncDynamicRegistration(destinationSelector, transitionGuard, action, destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger when a synchronous guard passes, moving the machine to the state a synchronous function selects and running
+    /// an async transition action on the way. It is
+    /// <see cref="PermitDynamicIf(TTrigger, Func{TState}, Func{bool}, Action, string, string, IEnumerable{TState})" /> with an action
+    /// the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The next step of the firing starts when the returned task completes. A trigger that would run this action has to be fired with
+    /// <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> throws, and runs no action.
+    /// </remarks>
+    /// <param name="trigger">The trigger to permit.</param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination, called once per firing and only when this registration
+    /// applies. It must not return <see langword="null" />: a null destination throws when the trigger is fired.
+    /// </param>
+    /// <param name="guard">The condition that must return <see langword="true" /> for this registration to apply.</param>
+    /// <param name="transitionAction">The action to run on the way. Its last argument is the cancellation token of the firing.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" />, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space, or
+    /// <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicIfAsync(TTrigger trigger,
+        Func<TState> destinationSelector, Func<bool> guard, Func<CancellationToken, Task> transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAsyncAction(transitionAction, actionDescription);
+        var transitionGuard = CreateGuard(guard, guardDescription);
+        var destinations = CopyPossibleDestinations(trigger, possibleDestinations);
+
+        return AddGuardedRegistration(trigger,
+            CreateDynamicRegistration(destinationSelector, transitionGuard, action, destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger when an async guard passes, moving the machine to the state an async function selects and running a
+    /// synchronous transition action, which receives the transition in progress, on the way. It is <c>PermitDynamicIf</c> with a guard
+    /// and a destination function the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// Each returned task completes before the next guard, function or action starts. While a trigger has an async guard in the
+    /// current state, it has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />:
+    /// <c>Fire</c> and <c>EvaluateTrigger</c> throw, and run no guard.
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> cannot be used when any guard of the machine is async.
+    /// </remarks>
+    /// <param name="trigger">The trigger to permit.</param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination, called once per firing and only when this registration applies. Its last argument is
+    /// the cancellation token of the firing. Its task must not give <see langword="null" />: a null destination throws when the
+    /// trigger is fired.
+    /// </param>
+    /// <param name="guard">
+    /// The condition whose task must give <see langword="true" /> for this registration to apply. Its last argument is the
+    /// cancellation token of the firing.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" />, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space, or
+    /// <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, the machine's configuration is closed, or
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> has a subscriber.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicIfAsync(TTrigger trigger,
+        Func<CancellationToken, Task<TState>> destinationSelector, Func<CancellationToken, Task<bool>> guard,
+        Action<Transition<TState, TTrigger>> transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAction(transitionAction, actionDescription);
+        var transitionGuard = CreateAsyncGuard(guard, guardDescription);
+        var destinations = CopyPossibleDestinations(trigger, possibleDestinations);
+
+        return AddGuardedRegistration(trigger,
+            CreateAsyncDynamicRegistration(destinationSelector, transitionGuard, action, destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger when an async guard passes, moving the machine to the state an async function selects and running an async
+    /// transition action, which receives the transition in progress, on the way. It is <c>PermitDynamicIf</c> with a guard, a
+    /// destination function and an action the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// Each returned task completes before the next guard, function or action starts. While a trigger has an async guard in the
+    /// current state, it has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />:
+    /// <c>Fire</c> and <c>EvaluateTrigger</c> throw, and run no guard.
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> cannot be used when any guard of the machine is async.
+    /// </remarks>
+    /// <param name="trigger">The trigger to permit.</param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination, called once per firing and only when this registration applies. Its last argument is
+    /// the cancellation token of the firing. Its task must not give <see langword="null" />: a null destination throws when the
+    /// trigger is fired.
+    /// </param>
+    /// <param name="guard">
+    /// The condition whose task must give <see langword="true" /> for this registration to apply. Its last argument is the
+    /// cancellation token of the firing.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way. Its last argument is the cancellation token of the firing.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" />, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space, or
+    /// <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, the machine's configuration is closed, or
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> has a subscriber.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicIfAsync(TTrigger trigger,
+        Func<CancellationToken, Task<TState>> destinationSelector, Func<CancellationToken, Task<bool>> guard,
+        Func<Transition<TState, TTrigger>, CancellationToken, Task> transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAsyncAction(transitionAction, actionDescription);
+        var transitionGuard = CreateAsyncGuard(guard, guardDescription);
+        var destinations = CopyPossibleDestinations(trigger, possibleDestinations);
+
+        return AddGuardedRegistration(trigger,
+            CreateAsyncDynamicRegistration(destinationSelector, transitionGuard, action, destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger when an async guard passes, moving the machine to the state a synchronous function selects and running a
+    /// synchronous transition action, which receives the transition in progress, on the way. It is <c>PermitDynamicIf</c> with a guard
+    /// the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// Each returned task completes before the next guard, function or action starts. While a trigger has an async guard in the
+    /// current state, it has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />:
+    /// <c>Fire</c> and <c>EvaluateTrigger</c> throw, and run no guard.
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> cannot be used when any guard of the machine is async.
+    /// </remarks>
+    /// <param name="trigger">The trigger to permit.</param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination, called once per firing and only when this registration
+    /// applies. It must not return <see langword="null" />: a null destination throws when the trigger is fired.
+    /// </param>
+    /// <param name="guard">
+    /// The condition whose task must give <see langword="true" /> for this registration to apply. Its last argument is the
+    /// cancellation token of the firing.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" />, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space, or
+    /// <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, the machine's configuration is closed, or
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> has a subscriber.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicIfAsync(TTrigger trigger,
+        Func<TState> destinationSelector, Func<CancellationToken, Task<bool>> guard, Action<Transition<TState, TTrigger>> transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAction(transitionAction, actionDescription);
+        var transitionGuard = CreateAsyncGuard(guard, guardDescription);
+        var destinations = CopyPossibleDestinations(trigger, possibleDestinations);
+
+        return AddGuardedRegistration(trigger,
+            CreateDynamicRegistration(destinationSelector, transitionGuard, action, destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger when an async guard passes, moving the machine to the state a synchronous function selects and running an
+    /// async transition action, which receives the transition in progress, on the way. It is <c>PermitDynamicIf</c> with a guard and
+    /// an action the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// Each returned task completes before the next guard, function or action starts. While a trigger has an async guard in the
+    /// current state, it has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />:
+    /// <c>Fire</c> and <c>EvaluateTrigger</c> throw, and run no guard.
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> cannot be used when any guard of the machine is async.
+    /// </remarks>
+    /// <param name="trigger">The trigger to permit.</param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination, called once per firing and only when this registration
+    /// applies. It must not return <see langword="null" />: a null destination throws when the trigger is fired.
+    /// </param>
+    /// <param name="guard">
+    /// The condition whose task must give <see langword="true" /> for this registration to apply. Its last argument is the
+    /// cancellation token of the firing.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way. Its last argument is the cancellation token of the firing.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" />, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space, or
+    /// <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, the machine's configuration is closed, or
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> has a subscriber.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicIfAsync(TTrigger trigger,
+        Func<TState> destinationSelector, Func<CancellationToken, Task<bool>> guard,
+        Func<Transition<TState, TTrigger>, CancellationToken, Task> transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAsyncAction(transitionAction, actionDescription);
+        var transitionGuard = CreateAsyncGuard(guard, guardDescription);
+        var destinations = CopyPossibleDestinations(trigger, possibleDestinations);
+
+        return AddGuardedRegistration(trigger,
+            CreateDynamicRegistration(destinationSelector, transitionGuard, action, destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger when a synchronous guard passes, moving the machine to the state an async function selects and running a
+    /// synchronous transition action, which receives the transition in progress, on the way. It is <c>PermitDynamicIf</c> with a
+    /// destination function the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The function runs once, after the guards and before any action. While a trigger has an async destination function in the
+    /// current state, it has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />:
+    /// <c>Fire</c> throws, and runs no guard.
+    /// </remarks>
+    /// <param name="trigger">The trigger to permit.</param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination, called once per firing and only when this registration applies. Its last argument is
+    /// the cancellation token of the firing. Its task must not give <see langword="null" />: a null destination throws when the
+    /// trigger is fired.
+    /// </param>
+    /// <param name="guard">The condition that must return <see langword="true" /> for this registration to apply.</param>
+    /// <param name="transitionAction">The action to run on the way.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" />, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space, or
+    /// <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicIfAsync(TTrigger trigger,
+        Func<CancellationToken, Task<TState>> destinationSelector, Func<bool> guard, Action<Transition<TState, TTrigger>> transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAction(transitionAction, actionDescription);
+        var transitionGuard = CreateGuard(guard, guardDescription);
+        var destinations = CopyPossibleDestinations(trigger, possibleDestinations);
+
+        return AddGuardedRegistration(trigger,
+            CreateAsyncDynamicRegistration(destinationSelector, transitionGuard, action, destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger when a synchronous guard passes, moving the machine to the state an async function selects and running an
+    /// async transition action, which receives the transition in progress, on the way. It is <c>PermitDynamicIf</c> with a destination
+    /// function and an action the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The function runs once, after the guards and before any action. While a trigger has an async destination function in the
+    /// current state, it has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />:
+    /// <c>Fire</c> throws, and runs no guard.
+    /// </remarks>
+    /// <param name="trigger">The trigger to permit.</param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination, called once per firing and only when this registration applies. Its last argument is
+    /// the cancellation token of the firing. Its task must not give <see langword="null" />: a null destination throws when the
+    /// trigger is fired.
+    /// </param>
+    /// <param name="guard">The condition that must return <see langword="true" /> for this registration to apply.</param>
+    /// <param name="transitionAction">The action to run on the way. Its last argument is the cancellation token of the firing.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" />, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space, or
+    /// <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicIfAsync(TTrigger trigger,
+        Func<CancellationToken, Task<TState>> destinationSelector, Func<bool> guard,
+        Func<Transition<TState, TTrigger>, CancellationToken, Task> transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAsyncAction(transitionAction, actionDescription);
+        var transitionGuard = CreateGuard(guard, guardDescription);
+        var destinations = CopyPossibleDestinations(trigger, possibleDestinations);
+
+        return AddGuardedRegistration(trigger,
+            CreateAsyncDynamicRegistration(destinationSelector, transitionGuard, action, destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger when a synchronous guard passes, moving the machine to the state a synchronous function selects and running
+    /// an async transition action, which receives the transition in progress, on the way. It is <c>PermitDynamicIf</c> with an action
+    /// the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The next step of the firing starts when the returned task completes. A trigger that would run this action has to be fired with
+    /// <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> throws, and runs no action.
+    /// </remarks>
+    /// <param name="trigger">The trigger to permit.</param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination, called once per firing and only when this registration
+    /// applies. It must not return <see langword="null" />: a null destination throws when the trigger is fired.
+    /// </param>
+    /// <param name="guard">The condition that must return <see langword="true" /> for this registration to apply.</param>
+    /// <param name="transitionAction">The action to run on the way. Its last argument is the cancellation token of the firing.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" />, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space, or
+    /// <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicIfAsync(TTrigger trigger,
+        Func<TState> destinationSelector, Func<bool> guard, Func<Transition<TState, TTrigger>, CancellationToken, Task> transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAsyncAction(transitionAction, actionDescription);
+        var transitionGuard = CreateGuard(guard, guardDescription);
+        var destinations = CopyPossibleDestinations(trigger, possibleDestinations);
+
+        return AddGuardedRegistration(trigger,
+            CreateDynamicRegistration(destinationSelector, transitionGuard, action, destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger that carries a payload when an async guard passes, moving the machine to the state an async function selects.
+    /// It is <c>PermitDynamicIf</c> with a guard and a destination function the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// Each returned task completes before the next guard, function or action starts. While a trigger has an async guard in the
+    /// current state, it has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />:
+    /// <c>Fire</c> and <c>EvaluateTrigger</c> throw, and run no guard.
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> cannot be used when any guard of the machine is async.
+    /// </remarks>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination from the payload, called once per firing and only when this registration applies. Its
+    /// last argument is the cancellation token of the firing. Its task must not give <see langword="null" />: a null destination
+    /// throws when the trigger is fired.
+    /// </param>
+    /// <param name="guard">
+    /// The condition, given the payload, whose task must give <see langword="true" /> for this registration to apply. Its last
+    /// argument is the cancellation token of the firing.
+    /// </param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" /> or
+    /// <paramref name="guardDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> is empty or white space, <paramref name="possibleDestinations" /> is empty or
+    /// contains <see langword="null" />, or the machine does not declare <typeparamref name="TPayload" /> as the
+    /// trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, the machine's configuration is closed, or
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> has a subscriber.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicIfAsync<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Func<TPayload, CancellationToken, Task<TState>> destinationSelector, Func<TPayload, CancellationToken, Task<bool>> guard,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+
+        var destinations = CopyPossibleDestinations(trigger.Trigger, possibleDestinations);
+
+        return AddGuardedRegistration(GetDeclaredTrigger(trigger),
+            CreateAsyncDynamicRegistration(destinationSelector, CreateAsyncGuard(guard, guardDescription), null, destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger that carries a payload when an async guard passes, moving the machine to the state a synchronous function
+    /// selects. It is <c>PermitDynamicIf</c> with a guard the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// Each returned task completes before the next guard, function or action starts. While a trigger has an async guard in the
+    /// current state, it has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />:
+    /// <c>Fire</c> and <c>EvaluateTrigger</c> throw, and run no guard.
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> cannot be used when any guard of the machine is async.
+    /// </remarks>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination from the payload, called once per firing and only when this
+    /// registration applies. It must not return <see langword="null" />: a null destination throws when the
+    /// trigger is fired.
+    /// </param>
+    /// <param name="guard">
+    /// The condition, given the payload, whose task must give <see langword="true" /> for this registration to apply. Its last
+    /// argument is the cancellation token of the firing.
+    /// </param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" /> or
+    /// <paramref name="guardDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> is empty or white space, <paramref name="possibleDestinations" /> is empty or
+    /// contains <see langword="null" />, or the machine does not declare <typeparamref name="TPayload" /> as the
+    /// trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, the machine's configuration is closed, or
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> has a subscriber.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicIfAsync<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Func<TPayload, TState> destinationSelector, Func<TPayload, CancellationToken, Task<bool>> guard,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+
+        var destinations = CopyPossibleDestinations(trigger.Trigger, possibleDestinations);
+
+        return AddGuardedRegistration(GetDeclaredTrigger(trigger),
+            CreateDynamicRegistration(destinationSelector, CreateAsyncGuard(guard, guardDescription), null, destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger that carries a payload when a synchronous guard passes, moving the machine to the state an async function
+    /// selects. It is <c>PermitDynamicIf</c> with a destination function the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The function runs once, after the guards and before any action. While a trigger has an async destination function in the
+    /// current state, it has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />:
+    /// <c>Fire</c> throws, and runs no guard.
+    /// </remarks>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination from the payload, called once per firing and only when this registration applies. Its
+    /// last argument is the cancellation token of the firing. Its task must not give <see langword="null" />: a null destination
+    /// throws when the trigger is fired.
+    /// </param>
+    /// <param name="guard">
+    /// The condition, given the payload, that must return <see langword="true" /> for this registration to apply.
+    /// </param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" /> or
+    /// <paramref name="guardDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> is empty or white space, <paramref name="possibleDestinations" /> is empty or
+    /// contains <see langword="null" />, or the machine does not declare <typeparamref name="TPayload" /> as the
+    /// trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicIfAsync<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Func<TPayload, CancellationToken, Task<TState>> destinationSelector, Func<TPayload, bool> guard,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+
+        var destinations = CopyPossibleDestinations(trigger.Trigger, possibleDestinations);
+
+        return AddGuardedRegistration(GetDeclaredTrigger(trigger),
+            CreateAsyncDynamicRegistration(destinationSelector, CreateGuard(guard, guardDescription), null, destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger that carries a payload when an async guard passes, moving the machine to the state an async function selects
+    /// and running a synchronous transition action, which receives the payload, on the way. It is <c>PermitDynamicIf</c> with a guard
+    /// and a destination function the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// Each returned task completes before the next guard, function or action starts. While a trigger has an async guard in the
+    /// current state, it has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />:
+    /// <c>Fire</c> and <c>EvaluateTrigger</c> throw, and run no guard.
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> cannot be used when any guard of the machine is async.
+    /// </remarks>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination from the payload, called once per firing and only when this registration applies. Its
+    /// last argument is the cancellation token of the firing. Its task must not give <see langword="null" />: a null destination
+    /// throws when the trigger is fired.
+    /// </param>
+    /// <param name="guard">
+    /// The condition, given the payload, whose task must give <see langword="true" /> for this registration to apply. Its last
+    /// argument is the cancellation token of the firing.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" />, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space,
+    /// <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />, or the machine does not
+    /// declare <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, the machine's configuration is closed, or
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> has a subscriber.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicIfAsync<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Func<TPayload, CancellationToken, Task<TState>> destinationSelector, Func<TPayload, CancellationToken, Task<bool>> guard,
+        Action<TPayload> transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAction(transitionAction, actionDescription);
+        var destinations = CopyPossibleDestinations(trigger.Trigger, possibleDestinations);
+
+        return AddGuardedRegistration(GetDeclaredTrigger(trigger),
+            CreateAsyncDynamicRegistration(destinationSelector, CreateAsyncGuard(guard, guardDescription), action,
+                destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger that carries a payload when an async guard passes, moving the machine to the state an async function selects
+    /// and running an async transition action, which receives the payload, on the way. It is <c>PermitDynamicIf</c> with a guard, a
+    /// destination function and an action the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// Each returned task completes before the next guard, function or action starts. While a trigger has an async guard in the
+    /// current state, it has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />:
+    /// <c>Fire</c> and <c>EvaluateTrigger</c> throw, and run no guard.
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> cannot be used when any guard of the machine is async.
+    /// </remarks>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination from the payload, called once per firing and only when this registration applies. Its
+    /// last argument is the cancellation token of the firing. Its task must not give <see langword="null" />: a null destination
+    /// throws when the trigger is fired.
+    /// </param>
+    /// <param name="guard">
+    /// The condition, given the payload, whose task must give <see langword="true" /> for this registration to apply. Its last
+    /// argument is the cancellation token of the firing.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way. Its last argument is the cancellation token of the firing.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" />, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space,
+    /// <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />, or the machine does not
+    /// declare <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, the machine's configuration is closed, or
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> has a subscriber.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicIfAsync<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Func<TPayload, CancellationToken, Task<TState>> destinationSelector, Func<TPayload, CancellationToken, Task<bool>> guard,
+        Func<TPayload, CancellationToken, Task> transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAsyncAction(transitionAction, actionDescription);
+        var destinations = CopyPossibleDestinations(trigger.Trigger, possibleDestinations);
+
+        return AddGuardedRegistration(GetDeclaredTrigger(trigger),
+            CreateAsyncDynamicRegistration(destinationSelector, CreateAsyncGuard(guard, guardDescription), action,
+                destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger that carries a payload when an async guard passes, moving the machine to the state a synchronous function
+    /// selects and running a synchronous transition action, which receives the payload, on the way. It is <c>PermitDynamicIf</c> with
+    /// a guard the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// Each returned task completes before the next guard, function or action starts. While a trigger has an async guard in the
+    /// current state, it has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />:
+    /// <c>Fire</c> and <c>EvaluateTrigger</c> throw, and run no guard.
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> cannot be used when any guard of the machine is async.
+    /// </remarks>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination from the payload, called once per firing and only when this
+    /// registration applies. It must not return <see langword="null" />: a null destination throws when the
+    /// trigger is fired.
+    /// </param>
+    /// <param name="guard">
+    /// The condition, given the payload, whose task must give <see langword="true" /> for this registration to apply. Its last
+    /// argument is the cancellation token of the firing.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" />, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space,
+    /// <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />, or the machine does not
+    /// declare <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, the machine's configuration is closed, or
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> has a subscriber.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicIfAsync<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Func<TPayload, TState> destinationSelector, Func<TPayload, CancellationToken, Task<bool>> guard, Action<TPayload> transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAction(transitionAction, actionDescription);
+        var destinations = CopyPossibleDestinations(trigger.Trigger, possibleDestinations);
+
+        return AddGuardedRegistration(GetDeclaredTrigger(trigger),
+            CreateDynamicRegistration(destinationSelector, CreateAsyncGuard(guard, guardDescription), action,
+                destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger that carries a payload when an async guard passes, moving the machine to the state a synchronous function
+    /// selects and running an async transition action, which receives the payload, on the way. It is <c>PermitDynamicIf</c> with a
+    /// guard and an action the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// Each returned task completes before the next guard, function or action starts. While a trigger has an async guard in the
+    /// current state, it has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />:
+    /// <c>Fire</c> and <c>EvaluateTrigger</c> throw, and run no guard.
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> cannot be used when any guard of the machine is async.
+    /// </remarks>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination from the payload, called once per firing and only when this
+    /// registration applies. It must not return <see langword="null" />: a null destination throws when the
+    /// trigger is fired.
+    /// </param>
+    /// <param name="guard">
+    /// The condition, given the payload, whose task must give <see langword="true" /> for this registration to apply. Its last
+    /// argument is the cancellation token of the firing.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way. Its last argument is the cancellation token of the firing.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" />, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space,
+    /// <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />, or the machine does not
+    /// declare <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, the machine's configuration is closed, or
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> has a subscriber.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicIfAsync<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Func<TPayload, TState> destinationSelector, Func<TPayload, CancellationToken, Task<bool>> guard,
+        Func<TPayload, CancellationToken, Task> transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAsyncAction(transitionAction, actionDescription);
+        var destinations = CopyPossibleDestinations(trigger.Trigger, possibleDestinations);
+
+        return AddGuardedRegistration(GetDeclaredTrigger(trigger),
+            CreateDynamicRegistration(destinationSelector, CreateAsyncGuard(guard, guardDescription), action,
+                destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger that carries a payload when a synchronous guard passes, moving the machine to the state an async function
+    /// selects and running a synchronous transition action, which receives the payload, on the way. It is <c>PermitDynamicIf</c> with
+    /// a destination function the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The function runs once, after the guards and before any action. While a trigger has an async destination function in the
+    /// current state, it has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />:
+    /// <c>Fire</c> throws, and runs no guard.
+    /// </remarks>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination from the payload, called once per firing and only when this registration applies. Its
+    /// last argument is the cancellation token of the firing. Its task must not give <see langword="null" />: a null destination
+    /// throws when the trigger is fired.
+    /// </param>
+    /// <param name="guard">
+    /// The condition, given the payload, that must return <see langword="true" /> for this registration to apply.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" />, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space,
+    /// <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />, or the machine does not
+    /// declare <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicIfAsync<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Func<TPayload, CancellationToken, Task<TState>> destinationSelector, Func<TPayload, bool> guard, Action<TPayload> transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAction(transitionAction, actionDescription);
+        var destinations = CopyPossibleDestinations(trigger.Trigger, possibleDestinations);
+
+        return AddGuardedRegistration(GetDeclaredTrigger(trigger),
+            CreateAsyncDynamicRegistration(destinationSelector, CreateGuard(guard, guardDescription), action,
+                destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger that carries a payload when a synchronous guard passes, moving the machine to the state an async function
+    /// selects and running an async transition action, which receives the payload, on the way. It is <c>PermitDynamicIf</c> with a
+    /// destination function and an action the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The function runs once, after the guards and before any action. While a trigger has an async destination function in the
+    /// current state, it has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />:
+    /// <c>Fire</c> throws, and runs no guard.
+    /// </remarks>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination from the payload, called once per firing and only when this registration applies. Its
+    /// last argument is the cancellation token of the firing. Its task must not give <see langword="null" />: a null destination
+    /// throws when the trigger is fired.
+    /// </param>
+    /// <param name="guard">
+    /// The condition, given the payload, that must return <see langword="true" /> for this registration to apply.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way. Its last argument is the cancellation token of the firing.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" />, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space,
+    /// <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />, or the machine does not
+    /// declare <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicIfAsync<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Func<TPayload, CancellationToken, Task<TState>> destinationSelector, Func<TPayload, bool> guard,
+        Func<TPayload, CancellationToken, Task> transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAsyncAction(transitionAction, actionDescription);
+        var destinations = CopyPossibleDestinations(trigger.Trigger, possibleDestinations);
+
+        return AddGuardedRegistration(GetDeclaredTrigger(trigger),
+            CreateAsyncDynamicRegistration(destinationSelector, CreateGuard(guard, guardDescription), action,
+                destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger that carries a payload when a synchronous guard passes, moving the machine to the state a synchronous
+    /// function selects and running an async transition action, which receives the payload, on the way. It is <c>PermitDynamicIf</c>
+    /// with an action the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The next step of the firing starts when the returned task completes. A trigger that would run this action has to be fired with
+    /// <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> throws, and runs no action.
+    /// </remarks>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination from the payload, called once per firing and only when this
+    /// registration applies. It must not return <see langword="null" />: a null destination throws when the
+    /// trigger is fired.
+    /// </param>
+    /// <param name="guard">
+    /// The condition, given the payload, that must return <see langword="true" /> for this registration to apply.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way. Its last argument is the cancellation token of the firing.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" />, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space,
+    /// <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />, or the machine does not
+    /// declare <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicIfAsync<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Func<TPayload, TState> destinationSelector, Func<TPayload, bool> guard, Func<TPayload, CancellationToken, Task> transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAsyncAction(transitionAction, actionDescription);
+        var destinations = CopyPossibleDestinations(trigger.Trigger, possibleDestinations);
+
+        return AddGuardedRegistration(GetDeclaredTrigger(trigger),
+            CreateDynamicRegistration(destinationSelector, CreateGuard(guard, guardDescription), action,
+                destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger that carries a payload when an async guard passes, moving the machine to the state an async function selects
+    /// and running a synchronous transition action, which receives the payload and the transition in progress, on the way. It is
+    /// <c>PermitDynamicIf</c> with a guard and a destination function the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// Each returned task completes before the next guard, function or action starts. While a trigger has an async guard in the
+    /// current state, it has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />:
+    /// <c>Fire</c> and <c>EvaluateTrigger</c> throw, and run no guard.
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> cannot be used when any guard of the machine is async.
+    /// </remarks>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination from the payload, called once per firing and only when this registration applies. Its
+    /// last argument is the cancellation token of the firing. Its task must not give <see langword="null" />: a null destination
+    /// throws when the trigger is fired.
+    /// </param>
+    /// <param name="guard">
+    /// The condition, given the payload, whose task must give <see langword="true" /> for this registration to apply. Its last
+    /// argument is the cancellation token of the firing.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" />, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space,
+    /// <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />, or the machine does not
+    /// declare <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, the machine's configuration is closed, or
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> has a subscriber.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicIfAsync<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Func<TPayload, CancellationToken, Task<TState>> destinationSelector, Func<TPayload, CancellationToken, Task<bool>> guard,
+        Action<TPayload, Transition<TState, TTrigger>> transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAction(transitionAction, actionDescription);
+        var destinations = CopyPossibleDestinations(trigger.Trigger, possibleDestinations);
+
+        return AddGuardedRegistration(GetDeclaredTrigger(trigger),
+            CreateAsyncDynamicRegistration(destinationSelector, CreateAsyncGuard(guard, guardDescription), action,
+                destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger that carries a payload when an async guard passes, moving the machine to the state an async function selects
+    /// and running an async transition action, which receives the payload and the transition in progress, on the way. It is
+    /// <c>PermitDynamicIf</c> with a guard, a destination function and an action the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// Each returned task completes before the next guard, function or action starts. While a trigger has an async guard in the
+    /// current state, it has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />:
+    /// <c>Fire</c> and <c>EvaluateTrigger</c> throw, and run no guard.
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> cannot be used when any guard of the machine is async.
+    /// </remarks>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination from the payload, called once per firing and only when this registration applies. Its
+    /// last argument is the cancellation token of the firing. Its task must not give <see langword="null" />: a null destination
+    /// throws when the trigger is fired.
+    /// </param>
+    /// <param name="guard">
+    /// The condition, given the payload, whose task must give <see langword="true" /> for this registration to apply. Its last
+    /// argument is the cancellation token of the firing.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way. Its last argument is the cancellation token of the firing.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" />, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space,
+    /// <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />, or the machine does not
+    /// declare <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, the machine's configuration is closed, or
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> has a subscriber.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicIfAsync<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Func<TPayload, CancellationToken, Task<TState>> destinationSelector, Func<TPayload, CancellationToken, Task<bool>> guard,
+        Func<TPayload, Transition<TState, TTrigger>, CancellationToken, Task> transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAsyncAction(transitionAction, actionDescription);
+        var destinations = CopyPossibleDestinations(trigger.Trigger, possibleDestinations);
+
+        return AddGuardedRegistration(GetDeclaredTrigger(trigger),
+            CreateAsyncDynamicRegistration(destinationSelector, CreateAsyncGuard(guard, guardDescription), action,
+                destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger that carries a payload when an async guard passes, moving the machine to the state a synchronous function
+    /// selects and running a synchronous transition action, which receives the payload and the transition in progress, on the way. It
+    /// is <c>PermitDynamicIf</c> with a guard the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// Each returned task completes before the next guard, function or action starts. While a trigger has an async guard in the
+    /// current state, it has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />:
+    /// <c>Fire</c> and <c>EvaluateTrigger</c> throw, and run no guard.
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> cannot be used when any guard of the machine is async.
+    /// </remarks>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination from the payload, called once per firing and only when this
+    /// registration applies. It must not return <see langword="null" />: a null destination throws when the
+    /// trigger is fired.
+    /// </param>
+    /// <param name="guard">
+    /// The condition, given the payload, whose task must give <see langword="true" /> for this registration to apply. Its last
+    /// argument is the cancellation token of the firing.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" />, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space,
+    /// <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />, or the machine does not
+    /// declare <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, the machine's configuration is closed, or
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> has a subscriber.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicIfAsync<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Func<TPayload, TState> destinationSelector, Func<TPayload, CancellationToken, Task<bool>> guard,
+        Action<TPayload, Transition<TState, TTrigger>> transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAction(transitionAction, actionDescription);
+        var destinations = CopyPossibleDestinations(trigger.Trigger, possibleDestinations);
+
+        return AddGuardedRegistration(GetDeclaredTrigger(trigger),
+            CreateDynamicRegistration(destinationSelector, CreateAsyncGuard(guard, guardDescription), action,
+                destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger that carries a payload when an async guard passes, moving the machine to the state a synchronous function
+    /// selects and running an async transition action, which receives the payload and the transition in progress, on the way. It is
+    /// <c>PermitDynamicIf</c> with a guard and an action the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// Each returned task completes before the next guard, function or action starts. While a trigger has an async guard in the
+    /// current state, it has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />:
+    /// <c>Fire</c> and <c>EvaluateTrigger</c> throw, and run no guard.
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> cannot be used when any guard of the machine is async.
+    /// </remarks>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination from the payload, called once per firing and only when this
+    /// registration applies. It must not return <see langword="null" />: a null destination throws when the
+    /// trigger is fired.
+    /// </param>
+    /// <param name="guard">
+    /// The condition, given the payload, whose task must give <see langword="true" /> for this registration to apply. Its last
+    /// argument is the cancellation token of the firing.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way. Its last argument is the cancellation token of the firing.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" />, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space,
+    /// <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />, or the machine does not
+    /// declare <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, the machine's configuration is closed, or
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> has a subscriber.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicIfAsync<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Func<TPayload, TState> destinationSelector, Func<TPayload, CancellationToken, Task<bool>> guard,
+        Func<TPayload, Transition<TState, TTrigger>, CancellationToken, Task> transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAsyncAction(transitionAction, actionDescription);
+        var destinations = CopyPossibleDestinations(trigger.Trigger, possibleDestinations);
+
+        return AddGuardedRegistration(GetDeclaredTrigger(trigger),
+            CreateDynamicRegistration(destinationSelector, CreateAsyncGuard(guard, guardDescription), action,
+                destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger that carries a payload when a synchronous guard passes, moving the machine to the state an async function
+    /// selects and running a synchronous transition action, which receives the payload and the transition in progress, on the way. It
+    /// is <c>PermitDynamicIf</c> with a destination function the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The function runs once, after the guards and before any action. While a trigger has an async destination function in the
+    /// current state, it has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />:
+    /// <c>Fire</c> throws, and runs no guard.
+    /// </remarks>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination from the payload, called once per firing and only when this registration applies. Its
+    /// last argument is the cancellation token of the firing. Its task must not give <see langword="null" />: a null destination
+    /// throws when the trigger is fired.
+    /// </param>
+    /// <param name="guard">
+    /// The condition, given the payload, that must return <see langword="true" /> for this registration to apply.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" />, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space,
+    /// <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />, or the machine does not
+    /// declare <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicIfAsync<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Func<TPayload, CancellationToken, Task<TState>> destinationSelector, Func<TPayload, bool> guard,
+        Action<TPayload, Transition<TState, TTrigger>> transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAction(transitionAction, actionDescription);
+        var destinations = CopyPossibleDestinations(trigger.Trigger, possibleDestinations);
+
+        return AddGuardedRegistration(GetDeclaredTrigger(trigger),
+            CreateAsyncDynamicRegistration(destinationSelector, CreateGuard(guard, guardDescription), action,
+                destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger that carries a payload when a synchronous guard passes, moving the machine to the state an async function
+    /// selects and running an async transition action, which receives the payload and the transition in progress, on the way. It is
+    /// <c>PermitDynamicIf</c> with a destination function and an action the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The function runs once, after the guards and before any action. While a trigger has an async destination function in the
+    /// current state, it has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />:
+    /// <c>Fire</c> throws, and runs no guard.
+    /// </remarks>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination from the payload, called once per firing and only when this registration applies. Its
+    /// last argument is the cancellation token of the firing. Its task must not give <see langword="null" />: a null destination
+    /// throws when the trigger is fired.
+    /// </param>
+    /// <param name="guard">
+    /// The condition, given the payload, that must return <see langword="true" /> for this registration to apply.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way. Its last argument is the cancellation token of the firing.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" />, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space,
+    /// <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />, or the machine does not
+    /// declare <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicIfAsync<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Func<TPayload, CancellationToken, Task<TState>> destinationSelector, Func<TPayload, bool> guard,
+        Func<TPayload, Transition<TState, TTrigger>, CancellationToken, Task> transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAsyncAction(transitionAction, actionDescription);
+        var destinations = CopyPossibleDestinations(trigger.Trigger, possibleDestinations);
+
+        return AddGuardedRegistration(GetDeclaredTrigger(trigger),
+            CreateAsyncDynamicRegistration(destinationSelector, CreateGuard(guard, guardDescription), action,
+                destinations));
+    }
+
+    /// <summary>
+    /// Permits a trigger that carries a payload when a synchronous guard passes, moving the machine to the state a synchronous
+    /// function selects and running an async transition action, which receives the payload and the transition in progress, on the way.
+    /// It is <c>PermitDynamicIf</c> with an action the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The next step of the firing starts when the returned task completes. A trigger that would run this action has to be fired with
+    /// <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> throws, and runs no action.
+    /// </remarks>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="destinationSelector">
+    /// The function that selects the destination from the payload, called once per firing and only when this
+    /// registration applies. It must not return <see langword="null" />: a null destination throws when the
+    /// trigger is fired.
+    /// </param>
+    /// <param name="guard">
+    /// The condition, given the payload, that must return <see langword="true" /> for this registration to apply.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way. Its last argument is the cancellation token of the firing.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <param name="possibleDestinations">
+    /// Every state <paramref name="destinationSelector" /> can return, copied by this call. When it is given, returning
+    /// any other state throws when the trigger is fired. When it is omitted, the function can return any state.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationSelector" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" />, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space,
+    /// <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />, or the machine does not
+    /// declare <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitDynamicIfAsync<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Func<TPayload, TState> destinationSelector, Func<TPayload, bool> guard,
+        Func<TPayload, Transition<TState, TTrigger>, CancellationToken, Task> transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null,
+        IEnumerable<TState>? possibleDestinations = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationSelector);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAsyncAction(transitionAction, actionDescription);
+        var destinations = CopyPossibleDestinations(trigger.Trigger, possibleDestinations);
+
+        return AddGuardedRegistration(GetDeclaredTrigger(trigger),
+            CreateDynamicRegistration(destinationSelector, CreateGuard(guard, guardDescription), action,
+                destinations));
+    }
+
+    /// <summary>
     /// Adds an async action run whenever the machine enters this state. It is
     /// <see cref="OnEntry(Action, string)" /> with an action the machine waits for.
     /// </summary>
@@ -2789,6 +5713,23 @@ public sealed partial class StateConfiguration<TState, TTrigger>
                 await entryAction.RunAsync(transition, cancellationToken).ConfigureAwait(false);
             }
         }
+    }
+
+    private static TriggerRegistration<TState, TTrigger> CreateAsyncDynamicRegistration(
+        Func<CancellationToken, Task<TState>> destinationSelector, TransitionGuard? guard,
+        ConfiguredAction<TState, TTrigger>? transitionAction, IReadOnlyList<TState> possibleDestinations)
+    {
+        return new TriggerRegistration<TState, TTrigger>((_, token) => destinationSelector.Invoke(token),
+            possibleDestinations, guard, transitionAction);
+    }
+
+    private static TriggerRegistration<TState, TTrigger> CreateAsyncDynamicRegistration<TPayload>(
+        Func<TPayload, CancellationToken, Task<TState>> destinationSelector, TransitionGuard? guard,
+        ConfiguredAction<TState, TTrigger>? transitionAction, IReadOnlyList<TState> possibleDestinations)
+        where TPayload : notnull
+    {
+        return new TriggerRegistration<TState, TTrigger>(
+            (payload, token) => destinationSelector.Invoke((TPayload)payload!, token), possibleDestinations, guard, transitionAction);
     }
 
     private static TransitionGuard CreateAsyncGuard(Func<CancellationToken, Task<bool>> guard, string guardDescription)

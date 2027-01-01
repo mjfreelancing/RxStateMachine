@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using RxStateMachine.Collections;
 using RxStateMachine.Configuration;
@@ -1236,9 +1237,11 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
         var registrations = GetRegistrations(trigger, source, out var sourceConfiguration);
 
         // Whether or not the guard would be reached, so that the answer does not depend on what the guards before it say.
-        if (registrations.HasAsyncGuards)
+        // The same holds for a destination function.
+        if (registrations.DecidesAsync)
         {
-            throw CreateNeedsAsyncException(trigger, source, "one of its guards");
+            throw CreateNeedsAsyncException(trigger, source,
+                registrations.HasAsyncGuards ? "one of its guards" : "one of its destination functions");
         }
 
         var registration = FindApplicableRegistration(registrations, payload, out var failedGuards, out _);
@@ -1411,7 +1414,10 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
 
         try
         {
-            return registration.SelectDestination.Invoke(source, payload);
+            // Only an async destination function leaves this null, and both callers deal with one before they call this.
+            return registration.SelectDestination is null
+                ? throw new UnreachableException()
+                : registration.SelectDestination.Invoke(source, payload);
         }
         finally
         {

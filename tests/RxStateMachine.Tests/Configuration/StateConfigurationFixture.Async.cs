@@ -1076,6 +1076,664 @@ public partial class StateConfigurationFixture
             GuardedCall CallWithNullGuard, GuardedCall? CallWithNullAction);
     }
 
+    public class AsyncDestinations : StateConfigurationFixture
+    {
+        private static readonly Dictionary<string, DynamicCase> Cases = new()
+        {
+            ["PermitDynamicAsync, async destination"] = new(
+                null, null,
+                (configuration, arguments) =>
+                    configuration.PermitDynamicAsync(arguments.Trigger, arguments.SelectorAsync, arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicAsync(arguments.Trigger, _ => Task.FromResult("on"))),
+            ["PermitDynamicAsync, async destination, sync action"] = new(
+                null, "() => { }",
+                (configuration, arguments) =>
+                    configuration.PermitDynamicAsync(arguments.Trigger, arguments.SelectorAsync, arguments.Action,
+                        arguments.ActionDescription, arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicAsync(arguments.Trigger, _ => Task.FromResult("on"), () => { })),
+            ["PermitDynamicAsync, async destination, async action"] = new(
+                null, "_ => Task.CompletedTask",
+                (configuration, arguments) =>
+                    configuration.PermitDynamicAsync(arguments.Trigger, arguments.SelectorAsync, arguments.ActionAsync,
+                        arguments.ActionDescription, arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicAsync(arguments.Trigger, _ => Task.FromResult("on"), _ => Task.CompletedTask)),
+            ["PermitDynamicAsync, async destination, sync action, with transition"] = new(
+                null, "_ => { }",
+                (configuration, arguments) =>
+                    configuration.PermitDynamicAsync(arguments.Trigger, arguments.SelectorAsync, arguments.TransitionAction,
+                        arguments.ActionDescription, arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicAsync(arguments.Trigger, _ => Task.FromResult("on"), _ => { })),
+            ["PermitDynamicAsync, async destination, async action, with transition"] = new(
+                null, "(_, _) => Task.CompletedTask",
+                (configuration, arguments) =>
+                    configuration.PermitDynamicAsync(arguments.Trigger, arguments.SelectorAsync, arguments.TransitionActionAsync,
+                        arguments.ActionDescription, arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicAsync(arguments.Trigger, _ => Task.FromResult("on"), (_, _) => Task.CompletedTask)),
+            ["PermitDynamicAsync, async destination, with payload"] = new(
+                null, null,
+                (configuration, arguments) =>
+                    configuration.PermitDynamicAsync(arguments.Dim, arguments.PayloadSelectorAsync, arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicAsync(arguments.Dim, (_, _) => Task.FromResult("on"))),
+            ["PermitDynamicAsync, async destination, sync action, with payload"] = new(
+                null, "_ => { }",
+                (configuration, arguments) =>
+                    configuration.PermitDynamicAsync(arguments.Dim, arguments.PayloadSelectorAsync, arguments.PayloadAction,
+                        arguments.ActionDescription, arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicAsync(arguments.Dim, (_, _) => Task.FromResult("on"), _ => { })),
+            ["PermitDynamicAsync, async destination, async action, with payload"] = new(
+                null, "(_, _) => Task.CompletedTask",
+                (configuration, arguments) =>
+                    configuration.PermitDynamicAsync(arguments.Dim, arguments.PayloadSelectorAsync, arguments.PayloadActionAsync,
+                        arguments.ActionDescription, arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicAsync(arguments.Dim, (_, _) => Task.FromResult("on"), (_, _) => Task.CompletedTask)),
+            ["PermitDynamicAsync, async destination, sync action, with payload and transition"] = new(
+                null, "(_, _) => { }",
+                (configuration, arguments) =>
+                    configuration.PermitDynamicAsync(arguments.Dim, arguments.PayloadSelectorAsync, arguments.PayloadTransitionAction,
+                        arguments.ActionDescription, arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicAsync(arguments.Dim, (_, _) => Task.FromResult("on"), (_, _) => { })),
+            ["PermitDynamicAsync, async destination, async action, with payload and transition"] = new(
+                null, "(_, _, _) => Task.CompletedTask",
+                (configuration, arguments) =>
+                    configuration.PermitDynamicAsync(arguments.Dim, arguments.PayloadSelectorAsync,
+                        arguments.PayloadTransitionActionAsync, arguments.ActionDescription, arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicAsync(arguments.Dim, (_, _) => Task.FromResult("on"), (_, _, _) => Task.CompletedTask)),
+            ["PermitDynamicIfAsync, async guard, async destination"] = new(
+                "_ => Task.FromResult(true)", null,
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Trigger, arguments.SelectorAsync, arguments.GuardAsync,
+                        arguments.GuardDescription, arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Trigger, _ => Task.FromResult("on"), _ => Task.FromResult(true))),
+            ["PermitDynamicIfAsync, async guard, sync destination"] = new(
+                "_ => Task.FromResult(true)", null,
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Trigger, arguments.Selector, arguments.GuardAsync,
+                        arguments.GuardDescription, arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Trigger, () => "on", _ => Task.FromResult(true))),
+            ["PermitDynamicIfAsync, sync guard, async destination"] = new(
+                "() => true", null,
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Trigger, arguments.SelectorAsync, arguments.Guard,
+                        arguments.GuardDescription, arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Trigger, _ => Task.FromResult("on"), () => true)),
+            ["PermitDynamicIfAsync, async guard, async destination, sync action"] = new(
+                "_ => Task.FromResult(true)", "() => { }",
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Trigger, arguments.SelectorAsync, arguments.GuardAsync,
+                        arguments.Action, arguments.GuardDescription, arguments.ActionDescription, arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Trigger, _ => Task.FromResult("on"), _ => Task.FromResult(true),
+                        () => { })),
+            ["PermitDynamicIfAsync, async guard, async destination, async action"] = new(
+                "_ => Task.FromResult(true)", "_ => Task.CompletedTask",
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Trigger, arguments.SelectorAsync, arguments.GuardAsync,
+                        arguments.ActionAsync, arguments.GuardDescription, arguments.ActionDescription, arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Trigger, _ => Task.FromResult("on"), _ => Task.FromResult(true),
+                        _ => Task.CompletedTask)),
+            ["PermitDynamicIfAsync, async guard, sync destination, sync action"] = new(
+                "_ => Task.FromResult(true)", "() => { }",
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Trigger, arguments.Selector, arguments.GuardAsync, arguments.Action,
+                        arguments.GuardDescription, arguments.ActionDescription, arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Trigger, () => "on", _ => Task.FromResult(true), () => { })),
+            ["PermitDynamicIfAsync, async guard, sync destination, async action"] = new(
+                "_ => Task.FromResult(true)", "_ => Task.CompletedTask",
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Trigger, arguments.Selector, arguments.GuardAsync,
+                        arguments.ActionAsync, arguments.GuardDescription, arguments.ActionDescription, arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Trigger, () => "on", _ => Task.FromResult(true),
+                        _ => Task.CompletedTask)),
+            ["PermitDynamicIfAsync, sync guard, async destination, sync action"] = new(
+                "() => true", "() => { }",
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Trigger, arguments.SelectorAsync, arguments.Guard, arguments.Action,
+                        arguments.GuardDescription, arguments.ActionDescription, arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Trigger, _ => Task.FromResult("on"), () => true, () => { })),
+            ["PermitDynamicIfAsync, sync guard, async destination, async action"] = new(
+                "() => true", "_ => Task.CompletedTask",
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Trigger, arguments.SelectorAsync, arguments.Guard,
+                        arguments.ActionAsync, arguments.GuardDescription, arguments.ActionDescription, arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Trigger, _ => Task.FromResult("on"), () => true,
+                        _ => Task.CompletedTask)),
+            ["PermitDynamicIfAsync, sync guard, sync destination, async action"] = new(
+                "() => true", "_ => Task.CompletedTask",
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Trigger, arguments.Selector, arguments.Guard, arguments.ActionAsync,
+                        arguments.GuardDescription, arguments.ActionDescription, arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Trigger, () => "on", () => true, _ => Task.CompletedTask)),
+            ["PermitDynamicIfAsync, async guard, async destination, sync action, with transition"] = new(
+                "_ => Task.FromResult(true)", "_ => { }",
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Trigger, arguments.SelectorAsync, arguments.GuardAsync,
+                        arguments.TransitionAction, arguments.GuardDescription, arguments.ActionDescription,
+                        arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Trigger, _ => Task.FromResult("on"), _ => Task.FromResult(true),
+                        _ => { })),
+            ["PermitDynamicIfAsync, async guard, async destination, async action, with transition"] = new(
+                "_ => Task.FromResult(true)", "(_, _) => Task.CompletedTask",
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Trigger, arguments.SelectorAsync, arguments.GuardAsync,
+                        arguments.TransitionActionAsync, arguments.GuardDescription, arguments.ActionDescription,
+                        arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Trigger, _ => Task.FromResult("on"), _ => Task.FromResult(true),
+                        (_, _) => Task.CompletedTask)),
+            ["PermitDynamicIfAsync, async guard, sync destination, sync action, with transition"] = new(
+                "_ => Task.FromResult(true)", "_ => { }",
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Trigger, arguments.Selector, arguments.GuardAsync,
+                        arguments.TransitionAction, arguments.GuardDescription, arguments.ActionDescription,
+                        arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Trigger, () => "on", _ => Task.FromResult(true), _ => { })),
+            ["PermitDynamicIfAsync, async guard, sync destination, async action, with transition"] = new(
+                "_ => Task.FromResult(true)", "(_, _) => Task.CompletedTask",
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Trigger, arguments.Selector, arguments.GuardAsync,
+                        arguments.TransitionActionAsync, arguments.GuardDescription, arguments.ActionDescription,
+                        arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Trigger, () => "on", _ => Task.FromResult(true),
+                        (_, _) => Task.CompletedTask)),
+            ["PermitDynamicIfAsync, sync guard, async destination, sync action, with transition"] = new(
+                "() => true", "_ => { }",
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Trigger, arguments.SelectorAsync, arguments.Guard,
+                        arguments.TransitionAction, arguments.GuardDescription, arguments.ActionDescription,
+                        arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Trigger, _ => Task.FromResult("on"), () => true, _ => { })),
+            ["PermitDynamicIfAsync, sync guard, async destination, async action, with transition"] = new(
+                "() => true", "(_, _) => Task.CompletedTask",
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Trigger, arguments.SelectorAsync, arguments.Guard,
+                        arguments.TransitionActionAsync, arguments.GuardDescription, arguments.ActionDescription,
+                        arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Trigger, _ => Task.FromResult("on"), () => true,
+                        (_, _) => Task.CompletedTask)),
+            ["PermitDynamicIfAsync, sync guard, sync destination, async action, with transition"] = new(
+                "() => true", "(_, _) => Task.CompletedTask",
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Trigger, arguments.Selector, arguments.Guard,
+                        arguments.TransitionActionAsync, arguments.GuardDescription, arguments.ActionDescription,
+                        arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Trigger, () => "on", () => true, (_, _) => Task.CompletedTask)),
+            ["PermitDynamicIfAsync, async guard, async destination, with payload"] = new(
+                "(_, _) => Task.FromResult(true)", null,
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Dim, arguments.PayloadSelectorAsync, arguments.PayloadGuardAsync,
+                        arguments.GuardDescription, arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Dim, (_, _) => Task.FromResult("on"), (_, _) => Task.FromResult(true))),
+            ["PermitDynamicIfAsync, async guard, sync destination, with payload"] = new(
+                "(_, _) => Task.FromResult(true)", null,
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Dim, arguments.PayloadSelector, arguments.PayloadGuardAsync,
+                        arguments.GuardDescription, arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Dim, _ => "on", (_, _) => Task.FromResult(true))),
+            ["PermitDynamicIfAsync, sync guard, async destination, with payload"] = new(
+                "_ => true", null,
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Dim, arguments.PayloadSelectorAsync, arguments.PayloadGuard,
+                        arguments.GuardDescription, arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Dim, (_, _) => Task.FromResult("on"), _ => true)),
+            ["PermitDynamicIfAsync, async guard, async destination, sync action, with payload"] = new(
+                "(_, _) => Task.FromResult(true)", "_ => { }",
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Dim, arguments.PayloadSelectorAsync, arguments.PayloadGuardAsync,
+                        arguments.PayloadAction, arguments.GuardDescription, arguments.ActionDescription, arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Dim, (_, _) => Task.FromResult("on"), (_, _) => Task.FromResult(true),
+                        _ => { })),
+            ["PermitDynamicIfAsync, async guard, async destination, async action, with payload"] = new(
+                "(_, _) => Task.FromResult(true)", "(_, _) => Task.CompletedTask",
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Dim, arguments.PayloadSelectorAsync, arguments.PayloadGuardAsync,
+                        arguments.PayloadActionAsync, arguments.GuardDescription, arguments.ActionDescription,
+                        arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Dim, (_, _) => Task.FromResult("on"), (_, _) => Task.FromResult(true),
+                        (_, _) => Task.CompletedTask)),
+            ["PermitDynamicIfAsync, async guard, sync destination, sync action, with payload"] = new(
+                "(_, _) => Task.FromResult(true)", "_ => { }",
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Dim, arguments.PayloadSelector, arguments.PayloadGuardAsync,
+                        arguments.PayloadAction, arguments.GuardDescription, arguments.ActionDescription, arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Dim, _ => "on", (_, _) => Task.FromResult(true), _ => { })),
+            ["PermitDynamicIfAsync, async guard, sync destination, async action, with payload"] = new(
+                "(_, _) => Task.FromResult(true)", "(_, _) => Task.CompletedTask",
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Dim, arguments.PayloadSelector, arguments.PayloadGuardAsync,
+                        arguments.PayloadActionAsync, arguments.GuardDescription, arguments.ActionDescription,
+                        arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Dim, _ => "on", (_, _) => Task.FromResult(true),
+                        (_, _) => Task.CompletedTask)),
+            ["PermitDynamicIfAsync, sync guard, async destination, sync action, with payload"] = new(
+                "_ => true", "_ => { }",
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Dim, arguments.PayloadSelectorAsync, arguments.PayloadGuard,
+                        arguments.PayloadAction, arguments.GuardDescription, arguments.ActionDescription, arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Dim, (_, _) => Task.FromResult("on"), _ => true, _ => { })),
+            ["PermitDynamicIfAsync, sync guard, async destination, async action, with payload"] = new(
+                "_ => true", "(_, _) => Task.CompletedTask",
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Dim, arguments.PayloadSelectorAsync, arguments.PayloadGuard,
+                        arguments.PayloadActionAsync, arguments.GuardDescription, arguments.ActionDescription,
+                        arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Dim, (_, _) => Task.FromResult("on"), _ => true,
+                        (_, _) => Task.CompletedTask)),
+            ["PermitDynamicIfAsync, sync guard, sync destination, async action, with payload"] = new(
+                "_ => true", "(_, _) => Task.CompletedTask",
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Dim, arguments.PayloadSelector, arguments.PayloadGuard,
+                        arguments.PayloadActionAsync, arguments.GuardDescription, arguments.ActionDescription,
+                        arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Dim, _ => "on", _ => true, (_, _) => Task.CompletedTask)),
+            ["PermitDynamicIfAsync, async guard, async destination, sync action, with payload and transition"] = new(
+                "(_, _) => Task.FromResult(true)", "(_, _) => { }",
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Dim, arguments.PayloadSelectorAsync, arguments.PayloadGuardAsync,
+                        arguments.PayloadTransitionAction, arguments.GuardDescription, arguments.ActionDescription,
+                        arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Dim, (_, _) => Task.FromResult("on"), (_, _) => Task.FromResult(true),
+                        (_, _) => { })),
+            ["PermitDynamicIfAsync, async guard, async destination, async action, with payload and transition"] = new(
+                "(_, _) => Task.FromResult(true)", "(_, _, _) => Task.CompletedTask",
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Dim, arguments.PayloadSelectorAsync, arguments.PayloadGuardAsync,
+                        arguments.PayloadTransitionActionAsync, arguments.GuardDescription, arguments.ActionDescription,
+                        arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Dim, (_, _) => Task.FromResult("on"), (_, _) => Task.FromResult(true),
+                        (_, _, _) => Task.CompletedTask)),
+            ["PermitDynamicIfAsync, async guard, sync destination, sync action, with payload and transition"] = new(
+                "(_, _) => Task.FromResult(true)", "(_, _) => { }",
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Dim, arguments.PayloadSelector, arguments.PayloadGuardAsync,
+                        arguments.PayloadTransitionAction, arguments.GuardDescription, arguments.ActionDescription,
+                        arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Dim, _ => "on", (_, _) => Task.FromResult(true), (_, _) => { })),
+            ["PermitDynamicIfAsync, async guard, sync destination, async action, with payload and transition"] = new(
+                "(_, _) => Task.FromResult(true)", "(_, _, _) => Task.CompletedTask",
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Dim, arguments.PayloadSelector, arguments.PayloadGuardAsync,
+                        arguments.PayloadTransitionActionAsync, arguments.GuardDescription, arguments.ActionDescription,
+                        arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Dim, _ => "on", (_, _) => Task.FromResult(true),
+                        (_, _, _) => Task.CompletedTask)),
+            ["PermitDynamicIfAsync, sync guard, async destination, sync action, with payload and transition"] = new(
+                "_ => true", "(_, _) => { }",
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Dim, arguments.PayloadSelectorAsync, arguments.PayloadGuard,
+                        arguments.PayloadTransitionAction, arguments.GuardDescription, arguments.ActionDescription,
+                        arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Dim, (_, _) => Task.FromResult("on"), _ => true, (_, _) => { })),
+            ["PermitDynamicIfAsync, sync guard, async destination, async action, with payload and transition"] = new(
+                "_ => true", "(_, _, _) => Task.CompletedTask",
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Dim, arguments.PayloadSelectorAsync, arguments.PayloadGuard,
+                        arguments.PayloadTransitionActionAsync, arguments.GuardDescription, arguments.ActionDescription,
+                        arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Dim, (_, _) => Task.FromResult("on"), _ => true,
+                        (_, _, _) => Task.CompletedTask)),
+            ["PermitDynamicIfAsync, sync guard, sync destination, async action, with payload and transition"] = new(
+                "_ => true", "(_, _, _) => Task.CompletedTask",
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Dim, arguments.PayloadSelector, arguments.PayloadGuard,
+                        arguments.PayloadTransitionActionAsync, arguments.GuardDescription, arguments.ActionDescription,
+                        arguments.PossibleDestinations),
+                (configuration, arguments) =>
+                    configuration.PermitDynamicIfAsync(arguments.Dim, _ => "on", _ => true, (_, _, _) => Task.CompletedTask)),
+        };
+
+        public static TheoryData<string> Methods => [.. Cases.Keys];
+
+        public static TheoryData<string> MethodsWithAGuard =>
+            [.. Cases.Where(item => item.Value.GuardText is not null).Select(item => item.Key)];
+
+        public static TheoryData<string> MethodsWithAnAction =>
+            [.. Cases.Where(item => item.Value.ActionText is not null).Select(item => item.Key)];
+
+        public static TheoryData<string> MethodsWithAPayload =>
+            [.. Cases.Keys.Where(method => method.Contains("payload", StringComparison.Ordinal))];
+
+        public static TheoryData<string> MethodsWithAnAsyncGuard =>
+            [.. Cases.Keys.Where(method => method.Contains(", async guard", StringComparison.Ordinal))];
+
+        public static TheoryData<string> MethodsWithoutAnAsyncGuard =>
+            [.. Cases.Keys.Where(method => !method.Contains(", async guard", StringComparison.Ordinal))];
+
+        // Each of these passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+        [Theory]
+        [MemberData(nameof(Methods))]
+        public void Should_Throw_When_The_Trigger_Is_Null(string method)
+        {
+            var (configuration, dim) = CreateLightOfStrings();
+            var arguments = new DynamicArguments(dim) { Trigger = null, Dim = null };
+
+            var configure = () => Cases[method].Call.Invoke(configuration, arguments);
+
+            configure.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("trigger");
+        }
+
+        [Theory]
+        [MemberData(nameof(Methods))]
+        public void Should_Throw_When_The_Destination_Selector_Is_Null(string method)
+        {
+            var (configuration, dim) = CreateLightOfStrings();
+
+            var arguments = new DynamicArguments(dim)
+            {
+                Selector = null,
+                SelectorAsync = null,
+                PayloadSelector = null,
+                PayloadSelectorAsync = null
+            };
+
+            var configure = () => Cases[method].Call.Invoke(configuration, arguments);
+
+            configure.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("destinationSelector");
+        }
+
+        [Theory]
+        [MemberData(nameof(MethodsWithAGuard))]
+        public void Should_Throw_When_The_Guard_Is_Null(string method)
+        {
+            var (configuration, dim) = CreateLightOfStrings();
+
+            var arguments = new DynamicArguments(dim)
+            {
+                Guard = null,
+                GuardAsync = null,
+                PayloadGuard = null,
+                PayloadGuardAsync = null
+            };
+
+            var configure = () => Cases[method].Call.Invoke(configuration, arguments);
+
+            configure.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("guard");
+        }
+
+        [Theory]
+        [MemberData(nameof(MethodsWithAnAction))]
+        public void Should_Throw_When_The_Action_Is_Null(string method)
+        {
+            var (configuration, dim) = CreateLightOfStrings();
+
+            var arguments = new DynamicArguments(dim)
+            {
+                Action = null,
+                ActionAsync = null,
+                TransitionAction = null,
+                TransitionActionAsync = null,
+                PayloadAction = null,
+                PayloadActionAsync = null,
+                PayloadTransitionAction = null,
+                PayloadTransitionActionAsync = null
+            };
+
+            var configure = () => Cases[method].Call.Invoke(configuration, arguments);
+
+            configure.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("transitionAction");
+        }
+
+        [Theory]
+        [MemberData(nameof(Methods))]
+        public void Should_Throw_When_The_Possible_Destinations_Are_Empty_Or_Contain_Null(string method)
+        {
+            var (configuration, dim) = CreateLightOfStrings();
+            var empty = new DynamicArguments(dim) { PossibleDestinations = [] };
+            var withNull = new DynamicArguments(dim) { PossibleDestinations = ["on", null] };
+
+            var configureEmpty = () => Cases[method].Call.Invoke(configuration, empty);
+            var configureNull = () => Cases[method].Call.Invoke(configuration, withNull);
+
+            configureEmpty.ShouldThrow<ArgumentException>().ParamName.ShouldBe("possibleDestinations");
+            configureNull.ShouldThrow<ArgumentException>().ParamName.ShouldBe("possibleDestinations");
+        }
+#pragma warning restore CS8625
+
+        [Theory]
+        [MemberData(nameof(Methods))]
+        public void Should_List_The_Possible_Destinations_In_The_Definition(string method)
+        {
+            var machine = new StateMachine<string, string>("off");
+            var dim = machine.SetTriggerPayload<int>("dim");
+            var arguments = new DynamicArguments(dim) { PossibleDestinations = ["on", "broken"] };
+
+            Cases[method].Call.Invoke(machine.Configure("off"), arguments);
+
+            var transition = machine.GetDefinition().States[0].Transitions.ShouldHaveSingleItem();
+            transition.IsDynamic.ShouldBeTrue();
+            transition.Destinations.ShouldBe(["on", "broken"]);
+        }
+
+        [Theory]
+        [MemberData(nameof(MethodsWithAPayload))]
+        public void Should_Throw_When_The_Machine_Does_Not_Declare_The_Payload_Type(string method)
+        {
+            var (_, dim) = CreateLightOfStrings();
+            var configuration = new StateMachine<string, string>("off").Configure("off");
+
+            var configure = () => Cases[method].Call.Invoke(configuration, new DynamicArguments(dim));
+
+            configure.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'dim' is registered in state 'off' with a payload of type 'Int32', but it has no payload type on this machine. " +
+                "Declare it with SetTriggerPayload<Int32>(dim). (Parameter 'trigger')");
+        }
+
+        [Theory]
+        [MemberData(nameof(Methods))]
+        public void Should_Throw_When_The_Trigger_Has_An_Unguarded_Registration(string method)
+        {
+            var (configuration, dim) = CreateLightOfStrings();
+            configuration.InternalTransition("toggle").InternalTransition("dim");
+
+            var configure = () => Cases[method].Call.Invoke(configuration, new DynamicArguments(dim));
+
+            configure.ShouldThrow<InvalidOperationException>().Message.ShouldContain("unguarded");
+        }
+
+        [Theory]
+        [MemberData(nameof(Methods))]
+        public void Should_Throw_When_Configuration_Is_Closed(string method)
+        {
+            var machine = new StateMachine<string, string>("off");
+            var dim = machine.SetTriggerPayload<int>("dim");
+            var configuration = machine.Configure("off").Permit("switch on", "on");
+            machine.Fire("switch on");
+
+            var configure = () => Cases[method].Call.Invoke(configuration, new DynamicArguments(dim));
+
+            configure.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+                "State 'off' cannot be configured: configuration closed when the first trigger was fired. " +
+                "Configure every state before firing.");
+        }
+
+        [Theory]
+        [MemberData(nameof(Methods))]
+        public void Should_Return_The_Same_Configuration(string method)
+        {
+            var (configuration, dim) = CreateLightOfStrings();
+
+            var returned = Cases[method].Call.Invoke(configuration, new DynamicArguments(dim));
+
+            returned.ShouldBeSameAs(configuration);
+        }
+
+        [Theory]
+        [MemberData(nameof(Methods))]
+        public void Should_Describe_The_Guard_And_The_Action_By_Their_Source_Text(string method)
+        {
+            var machine = new StateMachine<string, string>("off");
+            var dim = machine.SetTriggerPayload<int>("dim");
+
+            Cases[method].CallWithLambdas.Invoke(machine.Configure("off"), new DynamicArguments(dim));
+
+            var transition = machine.GetDefinition().States[0].Transitions.ShouldHaveSingleItem();
+            (transition.Guard?.Description).ShouldBe(Cases[method].GuardText);
+            (transition.Action?.Description).ShouldBe(Cases[method].ActionText);
+            transition.Destinations.ShouldBeEmpty();
+        }
+
+        [Theory]
+        [MemberData(nameof(Methods))]
+        public void Should_Not_Swap_The_Descriptions(string method)
+        {
+            var machine = new StateMachine<string, string>("off");
+            var dim = machine.SetTriggerPayload<int>("dim");
+
+            Cases[method].Call.Invoke(machine.Configure("off"), new DynamicArguments(dim));
+
+            var transition = machine.GetDefinition().States[0].Transitions.ShouldHaveSingleItem();
+            (transition.Guard?.Description ?? "the guard").ShouldBe("the guard");
+            (transition.Action?.Description ?? "the action").ShouldBe("the action");
+        }
+
+        [Theory]
+        [MemberData(nameof(MethodsWithAGuard))]
+        public void Should_Throw_When_The_Guard_Description_Is_Blank(string method)
+        {
+            var (configuration, dim) = CreateLightOfStrings();
+            var arguments = new DynamicArguments(dim) { GuardDescription = " " };
+
+            var configure = () => Cases[method].Call.Invoke(configuration, arguments);
+
+            configure.ShouldThrow<ArgumentException>().ParamName.ShouldBe("guardDescription");
+        }
+
+        [Theory]
+        [MemberData(nameof(MethodsWithAnAction))]
+        public void Should_Throw_When_The_Action_Description_Is_Blank(string method)
+        {
+            var (configuration, dim) = CreateLightOfStrings();
+            var arguments = new DynamicArguments(dim) { ActionDescription = " " };
+
+            var configure = () => Cases[method].Call.Invoke(configuration, arguments);
+
+            configure.ShouldThrow<ArgumentException>().ParamName.ShouldBe("actionDescription");
+        }
+
+        [Theory]
+        [MemberData(nameof(MethodsWithAnAsyncGuard))]
+        public void Should_Throw_When_The_Guard_Is_Async_And_Trigger_Evaluations_Has_A_Subscriber(string method)
+        {
+            var machine = new StateMachine<string, string>("off");
+            var dim = machine.SetTriggerPayload<int>("dim");
+            var configuration = machine.Configure("off");
+            using var subscription = machine.TriggerEvaluations.Subscribe(_ => { });
+
+            var configure = () => Cases[method].Call.Invoke(configuration, new DynamicArguments(dim));
+
+            configure.ShouldThrow<InvalidOperationException>().Message.ShouldContain("cannot have an async guard in state 'off'");
+            machine.GetDefinition().States[0].Transitions.ShouldBeEmpty();
+        }
+
+        [Theory]
+        [MemberData(nameof(MethodsWithoutAnAsyncGuard))]
+        public void Should_Accept_An_Async_Destination_While_Trigger_Evaluations_Has_A_Subscriber(string method)
+        {
+            var machine = new StateMachine<string, string>("off");
+            var dim = machine.SetTriggerPayload<int>("dim");
+            var configuration = machine.Configure("off");
+            using var subscription = machine.TriggerEvaluations.Subscribe(_ => { });
+
+            Cases[method].Call.Invoke(configuration, new DynamicArguments(dim));
+
+            machine.GetDefinition().States[0].Transitions.ShouldHaveSingleItem();
+        }
+
+        private delegate StateConfiguration<string, string> DynamicCall(StateConfiguration<string, string> configuration,
+            DynamicArguments arguments);
+
+        private sealed record DynamicCase(string? GuardText, string? ActionText, DynamicCall Call, DynamicCall CallWithLambdas);
+
+        // One valid argument for every parameter the overloads have, so that a test can replace the one it is about.
+        private sealed class DynamicArguments(TriggerWithPayload<string, int> dim)
+        {
+            public string Trigger { get; init; } = "toggle";
+
+            public TriggerWithPayload<string, int> Dim { get; init; } = dim;
+
+            public Func<string> Selector { get; init; } = () => "on";
+
+            public Func<CancellationToken, Task<string>> SelectorAsync { get; init; } = _ => Task.FromResult("on");
+
+            public Func<int, string> PayloadSelector { get; init; } = _ => "on";
+
+            public Func<int, CancellationToken, Task<string>> PayloadSelectorAsync { get; init; } = (_, _) => Task.FromResult("on");
+
+            public Func<bool> Guard { get; init; } = () => true;
+
+            public Func<CancellationToken, Task<bool>> GuardAsync { get; init; } = _ => Task.FromResult(true);
+
+            public Func<int, bool> PayloadGuard { get; init; } = _ => true;
+
+            public Func<int, CancellationToken, Task<bool>> PayloadGuardAsync { get; init; } = (_, _) => Task.FromResult(true);
+
+            public Action Action { get; init; } = () => { };
+
+            public Func<CancellationToken, Task> ActionAsync { get; init; } = _ => Task.CompletedTask;
+
+            public Action<Transition<string, string>> TransitionAction { get; init; } = _ => { };
+
+            public Func<Transition<string, string>, CancellationToken, Task> TransitionActionAsync { get; init; } =
+                (_, _) => Task.CompletedTask;
+
+            public Action<int> PayloadAction { get; init; } = _ => { };
+
+            public Func<int, CancellationToken, Task> PayloadActionAsync { get; init; } = (_, _) => Task.CompletedTask;
+
+            public Action<int, Transition<string, string>> PayloadTransitionAction { get; init; } = (_, _) => { };
+
+            public Func<int, Transition<string, string>, CancellationToken, Task> PayloadTransitionActionAsync { get; init; } =
+                (_, _, _) => Task.CompletedTask;
+
+            public string GuardDescription { get; init; } = "the guard";
+
+            public string ActionDescription { get; init; } = "the action";
+
+            public string[]? PossibleDestinations { get; init; }
+        }
+    }
+
     // Every payload case uses the trigger that has one.
     private static LightTrigger GetTrigger(string method)
     {

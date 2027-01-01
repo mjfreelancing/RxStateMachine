@@ -137,6 +137,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `Fire` and `EvaluateTrigger` throw `InvalidOperationException` when any of the trigger's guards in the current state is async,
   and `EvaluateTriggers` when a guard of any trigger of the state is. No guard has run by then. `TriggerEvaluations` cannot be used
   on a machine with an async guard: subscribing to it throws, and so does configuring such a guard while it has a subscriber.
+- `PermitDynamicAsync` with an async destination function, and `PermitDynamicIfAsync`, whose guard, destination function, action or
+  any mixture of them can be async. An async destination function returns a `Task<TState>` and receives the payload, when its
+  trigger has one, and the `CancellationToken`. It runs once, after the guards and before any action, and not at all when the
+  trigger is blocked.
+- `Fire` throws `InvalidOperationException` when any of the trigger's destination functions in the current state is async. No guard
+  has run by then. `EvaluateTrigger`, `EvaluateTriggers` and `TriggerEvaluations` never call a destination function, so an async
+  one does not stop them.
 - While `FireAsync` waits, a trigger fired from inside the firing is queued on whichever thread an action resumes, and may itself
   need async work. A call from outside to fire or evaluate a trigger throws `InvalidOperationException` until the task completes,
   even on the thread that started the firing; a trigger from a connected source is reported to `Errors` instead. Work that an
