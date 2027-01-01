@@ -2,7 +2,7 @@
 
 **Status:** Complete
 **Last Updated:** 2027-01-01
-**Amended:** 2027-01-01 — 1 amendment, see [Amendments](#amendments).
+**Amended:** 2027-01-01 — 2 amendments, see [Amendments](#amendments).
 **Feature ID:** 0003
 **Discovery:** complete
 **Builds on:** [PRD-0002](PRD-0002-core-transitions.md)
@@ -354,6 +354,12 @@ By [PRD-0004](PRD-0004-introspection.md), which adds the `Blocked` and `TriggerE
 
 - **B4 and E3:** a blocked trigger, whether fired by `Fire` or by an input, is now notified on `Blocked`. It is still absent from the transition streams and is still not a failure, so an input that sends one stays connected. An internal result is still not reported. The FAQ scenario and the accepted limitation that say a blocked input trigger leaves no trace no longer hold.
 - **C3:** subscribing to `TriggerEvaluations` runs guards, so it throws while another thread is firing or running a query. Subscribing to every other stream, and disposing any subscription, are as C3 says.
+
+### AM-2 — 2027-01-01 — Superseded
+
+By [documentation.md](../standards/documentation.md) rule 6, which keeps Getting started in both readmes to one example and one table.
+
+- **H2:** the getting-started example now comes from the OrderProgress sample, and subscribes to `States` and `Transitioned`. The `Fire` example from OrderLifecycle and the two excerpts from DeviceConnection are no longer in either readme. The table links to both samples. Manual tests A1 and A2 used those excerpts, so they can no longer be repeated as written.
 
 ## Verification Evidence
 

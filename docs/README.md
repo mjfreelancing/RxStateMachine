@@ -6,7 +6,8 @@ Everything written about RxStateMachine, grouped by what you want to do.
 
 | Document                                                        | What it gives you                                                       |
 | --------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| [README.md](../README.md)                                       | What the library is, a getting-started example and how to build it      |
+| [Repository readme](../README.md)                               | What the library is, a getting-started example and how to build it      |
+| [Package readme](../src/RxStateMachine/README.md)               | The page shown on nuget.org: how to install the package, and the same getting-started example |
 | [How transitions work](explanation/transitions.md)              | The concepts, the kinds of transition, the order of operations, failures and threading, with diagrams |
 | [How the observable surface works](explanation/observable-surface.md) | The streams, when subscribers are notified, triggers from observables, sources on several threads and disposal, with diagrams |
 | [How to ask a machine about itself](explanation/introspection.md) | What each trigger would do and why one was refused, keeping buttons up to date, and reading back the configuration, with tables of cases and a diagram |

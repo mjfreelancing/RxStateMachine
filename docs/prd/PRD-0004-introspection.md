@@ -2,7 +2,7 @@
 
 **Status:** Complete
 **Last Updated:** 2027-01-01
-<!-- **Amended:** <yyyy-mm-dd> — <count> amendments, see [Amendments](#amendments). Uncomment only once the document is Complete and a later change has overtaken it. -->
+**Amended:** 2027-01-01 — 1 amendment, see [Amendments](#amendments).
 **Feature ID:** 0004
 **Discovery:** complete
 **Builds on:** [PRD-0002](PRD-0002-core-transitions.md), [PRD-0003](PRD-0003-observable-surface.md)
@@ -400,7 +400,11 @@ Append-only, oldest first. The text above is this document as approved; read it 
 Each entry: `### AM-n — <yyyy-mm-dd> — <Superseded | Obsoleted | Corrected | Clarified>`, then what
 changed, which requirement IDs it affects, and the PRD or ADR that caused it.
 
-None.
+### AM-1 — 2027-01-01 — Superseded
+
+By [documentation.md](../standards/documentation.md) rule 6, which keeps Getting started in both readmes to one example and one table.
+
+- **J5:** neither readme has the excerpt from the WizardButtons sample any more. The table links to that sample and to the introspection page. Manual test A1 used the excerpt, so it can no longer be repeated as written.
 
 ## Verification Evidence
 
