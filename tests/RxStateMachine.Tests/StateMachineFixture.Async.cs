@@ -1,6 +1,8 @@
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
+using RxStateMachine.Configuration;
 using RxStateMachine.Transitions;
+using RxStateMachine.Triggers;
 using Shouldly;
 
 namespace RxStateMachine.Tests;
@@ -711,7 +713,7 @@ public partial class StateMachineFixture
             }
         }
 
-        private static Task Fail(Exception failure, FailurePoint point)
+        internal static Task Fail(Exception failure, FailurePoint point)
         {
             return point switch
             {
@@ -746,6 +748,295 @@ public partial class StateMachineFixture
             machine.Configure(LightState.On).OnEntryFromAsync(LightTrigger.SwitchOn, _ => Task.CompletedTask);
 
             return machine;
+        }
+    }
+
+    public class AsyncTransitionActions : StateMachineFixture
+    {
+        // Each registers a reaction to Dim in Off. The action passes on what it received.
+        private static readonly Dictionary<string, Registration> Cases = new()
+        {
+            ["PermitAsync"] = (configuration, _, run) =>
+                configuration.PermitAsync(LightTrigger.Dim, LightState.On, cancellationToken => run.Invoke([cancellationToken])),
+            ["PermitAsync receiving the transition"] = (configuration, _, run) =>
+                configuration.PermitAsync(LightTrigger.Dim, LightState.On,
+                    (transition, cancellationToken) => run.Invoke([transition, cancellationToken])),
+            ["PermitAsync receiving the payload"] = (configuration, dim, run) =>
+                configuration.PermitAsync(dim, LightState.On, (level, cancellationToken) => run.Invoke([level, cancellationToken])),
+            ["PermitAsync receiving the payload and transition"] = (configuration, dim, run) =>
+                configuration.PermitAsync(dim, LightState.On,
+                    (level, transition, cancellationToken) => run.Invoke([level, transition, cancellationToken])),
+            ["PermitOtherwiseAsync"] = (configuration, _, run) =>
+                configuration.PermitOtherwiseAsync(LightTrigger.Dim, LightState.On, cancellationToken => run.Invoke([cancellationToken])),
+            ["PermitOtherwiseAsync receiving the transition"] = (configuration, _, run) =>
+                configuration.PermitOtherwiseAsync(LightTrigger.Dim, LightState.On,
+                    (transition, cancellationToken) => run.Invoke([transition, cancellationToken])),
+            ["PermitOtherwiseAsync receiving the payload"] = (configuration, dim, run) =>
+                configuration.PermitOtherwiseAsync(dim, LightState.On,
+                    (level, cancellationToken) => run.Invoke([level, cancellationToken])),
+            ["PermitOtherwiseAsync receiving the payload and transition"] = (configuration, dim, run) =>
+                configuration.PermitOtherwiseAsync(dim, LightState.On,
+                    (level, transition, cancellationToken) => run.Invoke([level, transition, cancellationToken])),
+            ["PermitDynamicAsync"] = (configuration, _, run) =>
+                configuration.PermitDynamicAsync(LightTrigger.Dim, () => LightState.On,
+                    cancellationToken => run.Invoke([cancellationToken])),
+            ["PermitDynamicAsync receiving the transition"] = (configuration, _, run) =>
+                configuration.PermitDynamicAsync(LightTrigger.Dim, () => LightState.On,
+                    (transition, cancellationToken) => run.Invoke([transition, cancellationToken])),
+            ["PermitDynamicAsync receiving the payload"] = (configuration, dim, run) =>
+                configuration.PermitDynamicAsync(dim, _ => LightState.On,
+                    (level, cancellationToken) => run.Invoke([level, cancellationToken])),
+            ["PermitDynamicAsync receiving the payload and transition"] = (configuration, dim, run) =>
+                configuration.PermitDynamicAsync(dim, _ => LightState.On,
+                    (level, transition, cancellationToken) => run.Invoke([level, transition, cancellationToken])),
+            ["InternalTransitionAsync"] = (configuration, _, run) =>
+                configuration.InternalTransitionAsync(LightTrigger.Dim, cancellationToken => run.Invoke([cancellationToken])),
+            ["InternalTransitionAsync receiving the transition"] = (configuration, _, run) =>
+                configuration.InternalTransitionAsync(LightTrigger.Dim,
+                    (transition, cancellationToken) => run.Invoke([transition, cancellationToken])),
+            ["InternalTransitionAsync receiving the payload"] = (configuration, dim, run) =>
+                configuration.InternalTransitionAsync(dim, (level, cancellationToken) => run.Invoke([level, cancellationToken])),
+            ["InternalTransitionAsync receiving the payload and transition"] = (configuration, dim, run) =>
+                configuration.InternalTransitionAsync(dim,
+                    (level, transition, cancellationToken) => run.Invoke([level, transition, cancellationToken])),
+        };
+
+        public static TheoryData<string> MethodsThatMove =>
+            [.. Cases.Keys.Where(method => !method.StartsWith("Internal", StringComparison.Ordinal))];
+
+        public static TheoryData<string> InternalMethods =>
+            [.. Cases.Keys.Where(method => method.StartsWith("Internal", StringComparison.Ordinal))];
+
+        [Theory]
+        [InlineData("PermitAsync")]
+        [InlineData("PermitOtherwiseAsync")]
+        [InlineData("PermitDynamicAsync")]
+        [InlineData("InternalTransitionAsync")]
+        public async Task Should_Receive_The_Token_After_What_Their_Synchronous_Form_Receives(string method)
+        {
+            using var cancellation = new CancellationTokenSource();
+
+            var (_, token) = await FireAndRecord(method, cancellation.Token);
+            var (transition, withTransition) = await FireAndRecord($"{method} receiving the transition", cancellation.Token);
+            var (_, withPayload) = await FireAndRecord($"{method} receiving the payload", cancellation.Token);
+            var (last, withBoth) = await FireAndRecord($"{method} receiving the payload and transition", cancellation.Token);
+
+            token.ShouldBe([cancellation.Token]);
+            withTransition.ShouldBe([transition, cancellation.Token]);
+            withPayload.ShouldBe([40, cancellation.Token]);
+            withBoth.ShouldBe([40, last, cancellation.Token]);
+        }
+
+        [Theory]
+        [MemberData(nameof(MethodsThatMove))]
+        public async Task Should_Finish_Between_The_Exit_Actions_And_The_Commit(string method)
+        {
+            var log = new List<string>();
+            var waiting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var (machine, dim) = CreateLight(method, log, _ => waiting.Task);
+
+            var firing = machine.FireAsync(dim, 40, TestContext.Current.CancellationToken);
+            log.Add($"call returned, state {machine.State}, completed {firing.IsCompleted}");
+            waiting.SetResult();
+            var transition = await firing;
+
+            transition.Kind.ShouldBe(TransitionKind.Transitioned);
+            log.ShouldBe(
+            [
+                "exit",
+                "action starts",
+                "call returned, state Off, completed False",
+                "action ends, state Off",
+                "entry, state On"
+            ]);
+        }
+
+        [Theory]
+        [MemberData(nameof(InternalMethods))]
+        public async Task Should_Finish_Before_The_Task_Completes_When_The_Transition_Is_Internal(string method)
+        {
+            var log = new List<string>();
+            var waiting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var (machine, dim) = CreateLight(method, log, _ => waiting.Task);
+
+            var firing = machine.FireAsync(dim, 40, TestContext.Current.CancellationToken);
+            log.Add($"call returned, state {machine.State}, completed {firing.IsCompleted}");
+            waiting.SetResult();
+            var transition = await firing;
+
+            transition.Kind.ShouldBe(TransitionKind.Internal);
+            log.ShouldBe(["action starts", "call returned, state Off, completed False", "action ends, state Off"]);
+        }
+
+        [Theory]
+        [InlineData("PermitAsync", AsyncActions.FailurePoint.BeforeATaskExists)]
+        [InlineData("PermitAsync", AsyncActions.FailurePoint.BeforeWaiting)]
+        [InlineData("PermitAsync", AsyncActions.FailurePoint.AfterWaiting)]
+        [InlineData("PermitOtherwiseAsync", AsyncActions.FailurePoint.AfterWaiting)]
+        [InlineData("PermitDynamicAsync", AsyncActions.FailurePoint.AfterWaiting)]
+        [InlineData("InternalTransitionAsync", AsyncActions.FailurePoint.BeforeATaskExists)]
+        [InlineData("InternalTransitionAsync", AsyncActions.FailurePoint.BeforeWaiting)]
+        [InlineData("InternalTransitionAsync", AsyncActions.FailurePoint.AfterWaiting)]
+        public async Task Should_Stay_In_The_Source_And_Discard_The_Queue_When_One_Fails(string method, AsyncActions.FailurePoint point)
+        {
+            var failure = new TimeoutException();
+            var entries = new List<LightState>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
+            var configuration = machine.Configure(LightState.Off).Permit(LightTrigger.Break, LightState.Broken);
+            machine.Configure(LightState.On).OnEntry(() => entries.Add(LightState.On));
+            machine.Configure(LightState.Broken).OnEntry(() => entries.Add(LightState.Broken));
+
+            Cases[method].Invoke(configuration, dim, _ =>
+            {
+                machine.Fire(LightTrigger.Break);
+
+                return AsyncActions.Fail(failure, point);
+            });
+
+            var firing = machine.FireAsync(dim, 40, TestContext.Current.CancellationToken);
+
+            (await Should.ThrowAsync<TimeoutException>(() => firing)).ShouldBeSameAs(failure);
+            machine.State.ShouldBe(LightState.Off);
+            entries.ShouldBeEmpty();
+        }
+
+        [Theory]
+        [MemberData(nameof(MethodsThatMove))]
+        public void Should_Stop_Fire_Before_Any_Action(string method)
+        {
+            var log = new List<string>();
+            var (machine, dim) = CreateLight(method, log, _ => Task.CompletedTask);
+
+            var fire = () => machine.Fire(dim, 40);
+
+            fire.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+                "Trigger 'Dim' needs async work in state 'Off', so Fire cannot run it: its transition action is async. " +
+                "No action has run and the state is unchanged. Use FireAsync instead.");
+
+            machine.State.ShouldBe(LightState.Off);
+            log.ShouldBeEmpty();
+        }
+
+        [Theory]
+        [MemberData(nameof(InternalMethods))]
+        public void Should_Stop_Fire_When_The_Internal_Action_Is_Async(string method)
+        {
+            var log = new List<string>();
+            var (machine, dim) = CreateLight(method, log, _ => Task.CompletedTask);
+
+            var fire = () => machine.Fire(dim, 40);
+
+            fire.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+                "Trigger 'Dim' needs async work in state 'Off', so Fire cannot run it: its internal action is async. " +
+                "No action has run and the state is unchanged. Use FireAsync instead.");
+
+            machine.State.ShouldBe(LightState.Off);
+            log.ShouldBeEmpty();
+        }
+
+        [Fact]
+        public void Should_Stop_Fire_After_The_Destination_Is_Selected()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .OnExit(() => log.Add("exit"))
+                .PermitDynamicAsync(LightTrigger.Toggle, () =>
+                {
+                    log.Add("destination selected");
+
+                    return LightState.On;
+                }, _ => Task.CompletedTask);
+
+            Should.Throw<InvalidOperationException>(() => machine.Fire(LightTrigger.Toggle));
+
+            log.ShouldBe(["destination selected"]);
+            machine.State.ShouldBe(LightState.Off);
+        }
+
+        [Fact]
+        public async Task Should_Not_Run_When_The_Destination_Is_Not_A_Possible_One()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off).PermitDynamicAsync(LightTrigger.Toggle, () => LightState.Broken, _ =>
+            {
+                log.Add("action");
+
+                return Task.CompletedTask;
+            }, possibleDestinations: [LightState.On]);
+
+            var firing = machine.FireAsync(LightTrigger.Toggle, TestContext.Current.CancellationToken);
+
+            (await Should.ThrowAsync<InvalidOperationException>(() => firing)).Message.ShouldBe(
+                "Trigger 'Toggle' cannot leave state 'Off': its destination function returned 'Broken', " +
+                "which is not one of its possible destinations. Add 'Broken' to possibleDestinations, or correct the function.");
+
+            log.ShouldBeEmpty();
+        }
+
+        [Fact]
+        public void Should_Stop_Fire_Only_When_Its_Registration_Is_The_One_That_Applies()
+        {
+            var isPermitted = true;
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitIf(LightTrigger.Toggle, LightState.On, () => isPermitted)
+                .PermitOtherwiseAsync(LightTrigger.Toggle, LightState.Broken, _ => Task.CompletedTask);
+
+            machine.Configure(LightState.On).Permit(LightTrigger.SwitchOff, LightState.Off);
+
+            machine.Fire(LightTrigger.Toggle).Destination.ShouldBe(LightState.On);
+            machine.Fire(LightTrigger.SwitchOff);
+            isPermitted = false;
+
+            Should.Throw<InvalidOperationException>(() => machine.Fire(LightTrigger.Toggle));
+            machine.State.ShouldBe(LightState.Off);
+        }
+
+        private delegate void Registration(StateConfiguration<LightState, LightTrigger> configuration,
+            TriggerWithPayload<LightTrigger, int> dim, Func<object[], Task> run);
+
+        private static async Task<(Transition<LightState, LightTrigger> Transition, object[] Received)> FireAndRecord(string method,
+            CancellationToken cancellationToken)
+        {
+            var received = new List<object[]>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
+
+            Cases[method].Invoke(machine.Configure(LightState.Off), dim, arguments =>
+            {
+                received.Add(arguments);
+
+                return Task.CompletedTask;
+            });
+
+            var transition = await machine.FireAsync(dim, 40, cancellationToken);
+
+            return (transition, received.ShouldHaveSingleItem());
+        }
+
+        // Logs every step, with the registration's action around the given wait.
+        private static (StateMachine<LightState, LightTrigger> Machine, TriggerWithPayload<LightTrigger, int> Dim) CreateLight(
+            string method, List<string> log, Func<object[], Task> wait)
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
+
+            Cases[method].Invoke(machine.Configure(LightState.Off).OnExit(() => log.Add("exit")), dim, async arguments =>
+            {
+                log.Add("action starts");
+                await wait.Invoke(arguments);
+                log.Add($"action ends, state {machine.State}");
+            });
+
+            machine.Configure(LightState.On).OnEntry(() => log.Add($"entry, state {machine.State}"));
+
+            return (machine, dim);
         }
     }
 

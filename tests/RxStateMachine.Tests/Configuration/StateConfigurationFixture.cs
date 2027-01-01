@@ -2399,6 +2399,93 @@ public partial class StateConfigurationFixture
                 (configuration, _) => configuration.OnExit(_ => { }),
                 (configuration, _, description) => configuration.OnExit(_ => { },
                     actionDescription: description)),
+            ["PermitAsync"] = new(
+                "_ => Task.CompletedTask", null,
+                (configuration, _) => configuration.PermitAsync(LightTrigger.Toggle, LightState.On, _ => Task.CompletedTask),
+                (configuration, _, description) => configuration.PermitAsync(LightTrigger.Toggle, LightState.On, _ => Task.CompletedTask,
+                    actionDescription: description)),
+            ["PermitAsync receiving the transition"] = new(
+                "(_, _) => Task.CompletedTask", null,
+                (configuration, _) => configuration.PermitAsync(LightTrigger.Toggle, LightState.On, (_, _) => Task.CompletedTask),
+                (configuration, _, description) =>
+                    configuration.PermitAsync(LightTrigger.Toggle, LightState.On, (_, _) => Task.CompletedTask,
+                        actionDescription: description)),
+            ["PermitAsync receiving the payload"] = new(
+                "(_, _) => Task.CompletedTask", null,
+                (configuration, dim) => configuration.PermitAsync(dim, LightState.On, (_, _) => Task.CompletedTask),
+                (configuration, dim, description) => configuration.PermitAsync(dim, LightState.On, (_, _) => Task.CompletedTask,
+                    actionDescription: description)),
+            ["PermitAsync receiving the payload and transition"] = new(
+                "(_, _, _) => Task.CompletedTask", null,
+                (configuration, dim) => configuration.PermitAsync(dim, LightState.On, (_, _, _) => Task.CompletedTask),
+                (configuration, dim, description) => configuration.PermitAsync(dim, LightState.On, (_, _, _) => Task.CompletedTask,
+                    actionDescription: description)),
+            ["PermitOtherwiseAsync"] = new(
+                "_ => Task.CompletedTask", null,
+                (configuration, _) => configuration.PermitOtherwiseAsync(LightTrigger.Toggle, LightState.On, _ => Task.CompletedTask),
+                (configuration, _, description) =>
+                    configuration.PermitOtherwiseAsync(LightTrigger.Toggle, LightState.On, _ => Task.CompletedTask,
+                        actionDescription: description)),
+            ["PermitOtherwiseAsync receiving the transition"] = new(
+                "(_, _) => Task.CompletedTask", null,
+                (configuration, _) => configuration.PermitOtherwiseAsync(LightTrigger.Toggle, LightState.On, (_, _) => Task.CompletedTask),
+                (configuration, _, description) =>
+                    configuration.PermitOtherwiseAsync(LightTrigger.Toggle, LightState.On, (_, _) => Task.CompletedTask,
+                        actionDescription: description)),
+            ["PermitOtherwiseAsync receiving the payload"] = new(
+                "(_, _) => Task.CompletedTask", null,
+                (configuration, dim) => configuration.PermitOtherwiseAsync(dim, LightState.On, (_, _) => Task.CompletedTask),
+                (configuration, dim, description) => configuration.PermitOtherwiseAsync(dim, LightState.On, (_, _) => Task.CompletedTask,
+                    actionDescription: description)),
+            ["PermitOtherwiseAsync receiving the payload and transition"] = new(
+                "(_, _, _) => Task.CompletedTask", null,
+                (configuration, dim) => configuration.PermitOtherwiseAsync(dim, LightState.On, (_, _, _) => Task.CompletedTask),
+                (configuration, dim, description) => configuration.PermitOtherwiseAsync(dim, LightState.On, (_, _, _) => Task.CompletedTask,
+                    actionDescription: description)),
+            ["InternalTransitionAsync"] = new(
+                "_ => Task.CompletedTask", null,
+                (configuration, _) => configuration.InternalTransitionAsync(LightTrigger.Toggle, _ => Task.CompletedTask),
+                (configuration, _, description) => configuration.InternalTransitionAsync(LightTrigger.Toggle, _ => Task.CompletedTask,
+                    actionDescription: description)),
+            ["InternalTransitionAsync receiving the transition"] = new(
+                "(_, _) => Task.CompletedTask", null,
+                (configuration, _) => configuration.InternalTransitionAsync(LightTrigger.Toggle, (_, _) => Task.CompletedTask),
+                (configuration, _, description) => configuration.InternalTransitionAsync(LightTrigger.Toggle, (_, _) => Task.CompletedTask,
+                    actionDescription: description)),
+            ["InternalTransitionAsync receiving the payload"] = new(
+                "(_, _) => Task.CompletedTask", null,
+                (configuration, dim) => configuration.InternalTransitionAsync(dim, (_, _) => Task.CompletedTask),
+                (configuration, dim, description) => configuration.InternalTransitionAsync(dim, (_, _) => Task.CompletedTask,
+                    actionDescription: description)),
+            ["InternalTransitionAsync receiving the payload and transition"] = new(
+                "(_, _, _) => Task.CompletedTask", null,
+                (configuration, dim) => configuration.InternalTransitionAsync(dim, (_, _, _) => Task.CompletedTask),
+                (configuration, dim, description) => configuration.InternalTransitionAsync(dim, (_, _, _) => Task.CompletedTask,
+                    actionDescription: description)),
+            ["PermitDynamicAsync"] = new(
+                "_ => Task.CompletedTask", null,
+                (configuration, _) => configuration.PermitDynamicAsync(LightTrigger.Toggle, () => LightState.On, _ => Task.CompletedTask),
+                (configuration, _, description) =>
+                    configuration.PermitDynamicAsync(LightTrigger.Toggle, () => LightState.On, _ => Task.CompletedTask,
+                        actionDescription: description)),
+            ["PermitDynamicAsync receiving the transition"] = new(
+                "(_, _) => Task.CompletedTask", null,
+                (configuration, _) =>
+                    configuration.PermitDynamicAsync(LightTrigger.Toggle, () => LightState.On, (_, _) => Task.CompletedTask),
+                (configuration, _, description) =>
+                    configuration.PermitDynamicAsync(LightTrigger.Toggle, () => LightState.On, (_, _) => Task.CompletedTask,
+                        actionDescription: description)),
+            ["PermitDynamicAsync receiving the payload"] = new(
+                "(_, _) => Task.CompletedTask", null,
+                (configuration, dim) => configuration.PermitDynamicAsync(dim, _ => LightState.On, (_, _) => Task.CompletedTask),
+                (configuration, dim, description) => configuration.PermitDynamicAsync(dim, _ => LightState.On, (_, _) => Task.CompletedTask,
+                    actionDescription: description)),
+            ["PermitDynamicAsync receiving the payload and transition"] = new(
+                "(_, _, _) => Task.CompletedTask", null,
+                (configuration, dim) => configuration.PermitDynamicAsync(dim, _ => LightState.On, (_, _, _) => Task.CompletedTask),
+                (configuration, dim, description) =>
+                    configuration.PermitDynamicAsync(dim, _ => LightState.On, (_, _, _) => Task.CompletedTask,
+                        actionDescription: description)),
             ["OnEntryAsync"] = new(
                 "_ => Task.CompletedTask", null,
                 (configuration, _) => configuration.OnEntryAsync(_ => Task.CompletedTask),

@@ -123,7 +123,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `RxStateMachine.Configuration` (`StateConfiguration`), `RxStateMachine.Transitions` (`Transition` and `TransitionKind`),
   `RxStateMachine.Triggers` (`TriggerWithPayload`, `TriggerEvaluation` and `TriggerStatus`) and `RxStateMachine.Definitions`
   (the types that describe a machine).
-- `OnEntryAsync`, `OnEntryFromAsync` and `OnExitAsync`, which add actions that the machine waits for. Each async action returns a
+- `OnEntryAsync`, `OnEntryFromAsync` and `OnExitAsync`, which add actions that the machine waits for, and `PermitAsync`,
+  `PermitOtherwiseAsync`, `PermitDynamicAsync` and `InternalTransitionAsync`, which do the same for the action of a transition.
+  The state does not change until the transition action has finished. Each async action returns a
   `Task` and receives what its synchronous form can receive, followed by the `CancellationToken` given to `FireAsync`. Synchronous
   and async actions can be mixed, and each finishes before the next starts. One that returns `null` instead of a task fails the
   firing.

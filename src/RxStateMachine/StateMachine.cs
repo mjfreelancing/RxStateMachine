@@ -1185,6 +1185,11 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
             var internalTransition = new Transition<TState, TTrigger>(source, source, trigger, TransitionKind.Internal, payload,
                 failedGuards);
 
+            if (registration.TransitionAction is { AsyncAction: not null })
+            {
+                throw CreateNeedsAsyncException(internalTransition, "its internal action");
+            }
+
             registration.TransitionAction?.Action?.Invoke(internalTransition);
             NotifyTriggerEvaluations();
 
@@ -1197,10 +1202,11 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
         // Configuration is closed, so what is looked up here still holds after the commit.
         _configurations.TryGetValue(destination, out var destinationConfiguration);
 
-        // Every firing asks this, so only two flags are read when neither state has async actions.
-        if (sourceConfiguration.HasAsyncExitActions || destinationConfiguration is { HasAsyncEntryActions: true })
+        // Every firing asks this, so only three flags are read when nothing is async.
+        if (sourceConfiguration.HasAsyncExitActions || registration.TransitionAction is { AsyncAction: not null } ||
+            destinationConfiguration is { HasAsyncEntryActions: true })
         {
-            ThrowIfAnActionIsAsync(transition, sourceConfiguration, destinationConfiguration);
+            ThrowIfAnActionIsAsync(transition, registration, sourceConfiguration, destinationConfiguration);
         }
 
         sourceConfiguration.RunExitActions(transition);
@@ -1271,11 +1277,17 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
     // Asked before the first action, so that refusing the trigger leaves nothing half done. What the configuration says decides,
     // whether or not the action would have to wait.
     private static void ThrowIfAnActionIsAsync(Transition<TState, TTrigger> transition,
-        StateConfiguration<TState, TTrigger> sourceConfiguration, StateConfiguration<TState, TTrigger>? destinationConfiguration)
+        TriggerRegistration<TState, TTrigger> registration, StateConfiguration<TState, TTrigger> sourceConfiguration,
+        StateConfiguration<TState, TTrigger>? destinationConfiguration)
     {
         if (sourceConfiguration.HasAsyncExitActions)
         {
             throw CreateNeedsAsyncException(transition, $"an exit action of state '{transition.Source}'");
+        }
+
+        if (registration.TransitionAction is { AsyncAction: not null })
+        {
+            throw CreateNeedsAsyncException(transition, "its transition action");
         }
 
         if (destinationConfiguration is not null && destinationConfiguration.RunsAsyncEntryActionsFor(transition.Trigger))

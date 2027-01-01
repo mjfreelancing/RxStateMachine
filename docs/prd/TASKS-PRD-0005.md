@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0005-async-and-cancellation.md`
 - Status: In Progress
 - Started: 2027-01-01
-- Progress: 18/69
+- Progress: 22/69
 
 ## Settled for delivery
 
@@ -166,14 +166,14 @@ unless another fixture is named.
 - Requirements: A1, A4, A6, B1, B3, D1 and D2 for these actions.
 - Touches: `StateConfiguration.Async.cs`, `StateMachine.Async.cs`; both async fixtures.
 - Validation: `dotnet test RxStateMachine.slnx`
-- Progress: 0/4 complete
+- Progress: 4/4 complete
 - Notes: 16 overloads: `PermitAsync`, `PermitOtherwiseAsync`, `InternalTransitionAsync`, and `PermitDynamicAsync` with a
   synchronous destination function.
 
-- [ ] 4.1 **Tests (red)** — configuration, for each overload, as in 2.1; each action awaited at its place in the order, with the state unchanged until the commit; faults; `Fire` refused for each, with a dynamic destination selected first
-- [ ] 4.2 **Green** — the overloads
-- [ ] 4.3 Public API file, XML documentation and `CHANGELOG.md` updated
-- [ ] 4.4 Run the whole suite and format the changed files
+- [x] 4.1 **Tests (red)** — configuration, for each overload, as in 2.1; each action awaited at its place in the order, with the state unchanged until the commit; faults; `Fire` refused for each, with a dynamic destination selected first
+- [x] 4.2 **Green** — the overloads
+- [x] 4.3 Public API file, XML documentation and `CHANGELOG.md` updated
+- [x] 4.4 Run the whole suite and format the changed files
 
 ## Stage 5 — Async guards
 
