@@ -5,7 +5,8 @@ the code that fires the triggers does not know they exist.
 
 ## Why it exists
 
-It is the smallest useful example of observing a machine. Without the streams, every place that fires a trigger
+It is the smallest useful example of observing a machine, and the getting-started example in the repository's readme is taken
+from it. Without the streams, every place that fires a trigger
 would also have to update the display and write the log. It demonstrates:
 
 - `States`, which gives a new subscriber the current state and then each change, so the display is right from the

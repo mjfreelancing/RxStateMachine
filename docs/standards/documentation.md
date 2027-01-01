@@ -50,3 +50,9 @@ a broken relative link, checks that instruction files cite only accepted ADRs, r
 identifiers in code, and checks that every C# example in the root and package readmes is taken from a
 sample. The build script runs it on every build, locally and in CI. Run it on its own from the repository
 root; add `-Update` to regenerate the ADR index.
+
+## 6. Getting started stays short
+
+Getting started, in the root README and in the package readme, is one example and one table. A feature that a
+reader should know about adds a row to the table: what they can do with it, the sample that shows it and the
+page that explains it. It does not add another example.

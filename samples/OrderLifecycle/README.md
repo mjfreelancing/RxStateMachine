@@ -5,8 +5,7 @@ full payment is accepted.
 
 ## Why it exists
 
-It is the place to start: the getting-started example in the repository's readme is taken from it. It
-demonstrates:
+It is the place to start with guards, payloads and actions. It demonstrates:
 
 - states, triggers and the permits that connect them;
 - a guard, and how a refused trigger comes back as a result that says which guard failed;
