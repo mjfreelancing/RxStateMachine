@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0005-async-and-cancellation.md`
 - Status: In Progress
 - Started: 2027-01-01
-- Progress: 38/69
+- Progress: 44/69
 
 ## Settled for delivery
 
@@ -229,18 +229,27 @@ unless another fixture is named.
 
 - Goal: a consumer can ask what a trigger would do when its guards have to wait.
 - Requirements: H1–H6, F1 for queries; M7.
-- Touches: `StateMachine.Async.cs`, `TriggerRegistrations.cs`; `StateMachineFixture.Async.cs`.
+- Touches: both engine files, `TriggerRegistrations.cs`, `StateConfiguration.Async.cs`, `TriggerEvaluationStream.cs`; both files
+  of the fixture.
 - Validation: as Stage 1, on both targets.
-- Progress: 0/6 complete
-- Notes: work that an action started and did not await counts as inside (E4), so its synchronous queries, and its subscribing to
-  `TriggerEvaluations`, can run guards beside the firing's own. Settle what they do here, with H5.
+- Progress: 6/6 complete
+- Notes: decisions taken here that the PRD and this plan left open:
+  - **Work that an action started and did not await.** It counts as inside (E4), so its synchronous queries, and its subscribing
+    to `TriggerEvaluations`, could run guards beside the firing's own. H5 therefore covers them too: one still running when an
+    action or the subscribers return makes the firing wait and then throw, and one that starts while the firing's guards run is
+    refused. The cost is that background work which polls a query can make a firing fail. A stress test checks that no two
+    guards overlap.
+  - **When subscribers are checked.** Together, after the last subscriber to a notification has returned, not after each one.
+  - **Firing before awaiting one's own query.** An action that does this gets its own message, which says to await the query first.
+  - **An async query during `Fire` that involves an async guard (H6).** It throws at the call, not through the task.
+  - **A last guard that ignores a cancelled token (H3).** The query still gives its answer, as no guard is left to check before.
 
-- [ ] 8.1 **Tests (red)** — answers: the same as the synchronous queries on a machine without async guards, by shared theories; with async guards, every status, with and without the payload; cancellation; mistakes in the call
-- [ ] 8.2 **Tests (red)** — holding the machine: a firing, another query and configuring, from outside while a query waits; a query from outside while a firing waits; disposing during a query
-- [ ] 8.3 **Tests (red)** — inside a firing: awaited from an async action; from a guard, throws; two at once, the second throws; one not awaited makes the firing wait for it and then throw, or throw the action's own exception; during `Fire`, answers or throws without waiting
-- [ ] 8.4 **Green** — the three methods, and the count of queries still running
-- [ ] 8.5 Public API file, XML documentation and `CHANGELOG.md` updated
-- [ ] 8.6 Run the targeted tests on both targets and format the changed files
+- [x] 8.1 **Tests (red)** — answers: the same as the synchronous queries on a machine without async guards, by shared theories; with async guards, every status, with and without the payload; cancellation; mistakes in the call
+- [x] 8.2 **Tests (red)** — holding the machine: a firing, another query and configuring, from outside while a query waits; a query from outside while a firing waits; disposing during a query
+- [x] 8.3 **Tests (red)** — inside a firing: awaited from an async action; from a guard, throws; two at once, the second throws; one not awaited makes the firing wait for it and then throw, or throw the action's own exception; during `Fire`, answers or throws without waiting
+- [x] 8.4 **Green** — the three methods, and the count of queries still running
+- [x] 8.5 Public API file, XML documentation and `CHANGELOG.md` updated
+- [x] 8.6 Run the targeted tests on both targets and format the changed files
 
 ## Stage 9 — The async lambda mistake, and the definition
 

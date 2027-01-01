@@ -119,52 +119,65 @@ internal sealed class TriggerRegistrations<TState, TTrigger>
             }
         }
 
-        if (Fallback is not null)
-        {
-            failedGuards = [];
-            dependsOnPayload = false;
-            return Fallback;
-        }
-
-        if (dependsOnPayload)
-        {
-            failedGuards = [];
-            return null;
-        }
-
-        failedGuards = CopyGuardDescriptions();
-        return null;
+        (failedGuards, dependsOnPayload) = ConcludeWithoutAPassingGuard(dependsOnPayload);
+        return Fallback;
     }
 
     /// <summary>
-    /// Finds the registration that applies when a trigger is fired, by the rules of
-    /// <see cref="FindApplicableRegistrationOrDefault" />, where some of the guards are async. Each guard finishes before the next
-    /// one starts.
+    /// Finds the registration that applies, by the rules of <see cref="FindApplicableRegistrationOrDefault" />, where some of the
+    /// guards are async. Each guard finishes before the next one starts.
     /// </summary>
-    /// <param name="trigger">The trigger being fired.</param>
-    /// <param name="source">The state it is fired in.</param>
-    /// <param name="payload">The trigger's payload, given to each guard, or <see langword="null" /> when it has none.</param>
-    /// <param name="cancellationToken">The firing's cancellation token, checked before each guard and given to async ones.</param>
+    /// <param name="trigger">The trigger being fired or evaluated.</param>
+    /// <param name="source">The machine's state.</param>
+    /// <param name="payload">
+    /// The trigger's payload, given to each guard, or <see langword="null" /> when it has none or none was given.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// The cancellation token of the firing or the query, checked before each guard and given to async ones.
+    /// </param>
     /// <returns>
-    /// The registration that applies, or <see langword="null" /> when the trigger is blocked, with the descriptions of the guards
-    /// that did not pass.
+    /// What <see cref="FindApplicableRegistrationOrDefault" /> returns, together with its two <see langword="out" /> values.
     /// </returns>
     /// <exception cref="InvalidOperationException">An async guard returned <see langword="null" />.</exception>
-    public async ValueTask<(TriggerRegistration<TState, TTrigger>? Registration, IReadOnlyList<string> FailedGuards)>
-        FindApplicableRegistrationOrDefaultAsync(TTrigger trigger, TState source, object? payload, CancellationToken cancellationToken)
+    public async ValueTask<(TriggerRegistration<TState, TTrigger>? Registration, IReadOnlyList<string> FailedGuards,
+        bool DependsOnPayload)> FindApplicableRegistrationOrDefaultAsync(TTrigger trigger, TState source, object? payload,
+            CancellationToken cancellationToken)
     {
+        var isGuardSkipped = false;
+
         foreach (var registration in _registrations)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
+            // A payload is never null, so null means that none was given.
+            if (payload is null && registration.Guard is { RequiresPayload: true })
+            {
+                isGuardSkipped = true;
+                continue;
+            }
+
             if (registration.Guard is null ||
                 await PassesAsync(registration.Guard, trigger, source, payload, cancellationToken).ConfigureAwait(false))
             {
-                return (registration, []);
+                return (registration, [], false);
             }
         }
 
-        return Fallback is null ? (null, CopyGuardDescriptions()) : (Fallback, []);
+        var (failedGuards, dependsOnPayload) = ConcludeWithoutAPassingGuard(isGuardSkipped);
+
+        return (Fallback, failedGuards, dependsOnPayload);
+    }
+
+    // The fallback applies if there is one. Without it, a guard that was skipped means that the payload would decide, and
+    // otherwise the trigger is blocked.
+    private (IReadOnlyList<string> FailedGuards, bool DependsOnPayload) ConcludeWithoutAPassingGuard(bool isGuardSkipped)
+    {
+        return (Fallback, isGuardSkipped) switch
+        {
+            (not null, _) => ([], false),
+            (null, true) => ([], true),
+            (null, false) => (CopyGuardDescriptions(), false)
+        };
     }
 
     private static ValueTask<bool> PassesAsync(TransitionGuard guard, TTrigger trigger, TState source, object? payload,

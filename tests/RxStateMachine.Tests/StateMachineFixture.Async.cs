@@ -2899,7 +2899,7 @@ public partial class StateMachineFixture
             machine.Fire(LightTrigger.SwitchOff).Kind.ShouldBe(TransitionKind.Transitioned);
         }
 
-        private static Task CallFrom(CallerThread thread, Action call)
+        internal static Task CallFrom(CallerThread thread, Action call)
         {
             return thread switch
             {
@@ -2957,6 +2957,993 @@ public partial class StateMachineFixture
                 await start;
 
                 return machine.Fire(LightTrigger.Break);
+            }
+        }
+    }
+
+    public class AsyncQueries : StateMachineFixture
+    {
+        // What starts a query without awaiting it.
+        public enum QueryStarter
+        {
+            ExitAction,
+            TransitionAction,
+            TransitionedSubscriber,
+            EntryAction,
+            EntryActionForTheTrigger,
+            CompletedSubscriber,
+            BlockedSubscriber,
+            InternalAction
+        }
+
+        private const string FiringRefusedByQuery =
+            "Trigger 'Break' cannot be fired: an async query on this machine has not finished. Await it before the next call.";
+
+        private const string QueryRefusedByQuery =
+            "Triggers cannot be evaluated: an async query on this machine has not finished. Await it before the next call.";
+
+        private const string QueryRefusedByFiring =
+            "Triggers cannot be evaluated: a call to FireAsync on this machine has not finished. Await it before the next call.";
+
+        private const string QueryRefusedByQueryInFiring =
+            "Triggers cannot be evaluated: another query during this firing has not finished. Await each query before the next one, " +
+            "or call EvaluateTriggersAsync, which asks about every trigger at once.";
+
+        private const string QueryNotAwaited =
+            "An action or a subscriber returned while a query that it, or work it started, had begun was still running. " +
+            "Await the query, or that work, before returning.";
+
+        [Fact]
+        public void Should_Throw_At_The_Call_When_The_Trigger_Is_Null()
+        {
+            var machine = new StateMachine<string, string>("off");
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            Action evaluate = () => _ = machine.EvaluateTriggerAsync(null, TestContext.Current.CancellationToken);
+#pragma warning restore CS8625
+
+            evaluate.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("trigger");
+        }
+
+        [Fact]
+        public void Should_Throw_At_The_Call_When_The_Descriptor_Is_Null()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            Action evaluate = () => _ = machine.EvaluateTriggerAsync<int>(null, 40, TestContext.Current.CancellationToken);
+#pragma warning restore CS8625
+
+            evaluate.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("trigger");
+        }
+
+        [Fact]
+        public void Should_Throw_At_The_Call_When_The_Payload_Is_Null()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            var dim = machine.SetTriggerPayload<string>(LightTrigger.Dim);
+
+            // Passes null deliberately: the argument check is the behaviour under test.
+#pragma warning disable CS8625
+            Action evaluate = () => _ = machine.EvaluateTriggerAsync<string>(dim, null, TestContext.Current.CancellationToken);
+#pragma warning restore CS8625
+
+            evaluate.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("payload");
+        }
+
+        [Fact]
+        public void Should_Throw_At_The_Call_When_The_Payload_Type_Differs_From_The_Declared_One()
+        {
+            var otherMachine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            var dimByName = otherMachine.SetTriggerPayload<string>(LightTrigger.Dim);
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.SetTriggerPayload<int>(LightTrigger.Dim);
+
+            Action evaluate = () => _ = machine.EvaluateTriggerAsync(dimByName, "low", TestContext.Current.CancellationToken);
+
+            evaluate.ShouldThrow<ArgumentException>().Message.ShouldBe(
+                "Trigger 'Dim' was evaluated with a payload of type 'String', but its payload type on this machine is 'Int32'. " +
+                "Evaluate it with the descriptor SetTriggerPayload<Int32>(Dim) returned. (Parameter 'trigger')");
+        }
+
+        [Fact]
+        public void Should_Throw_At_The_Call_After_Disposal()
+        {
+            var machine = CreateSwitchableLight();
+            var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
+            machine.Dispose();
+
+            Action evaluateAll = () => _ = machine.EvaluateTriggersAsync(TestContext.Current.CancellationToken);
+            Action evaluateOne = () => _ = machine.EvaluateTriggerAsync(LightTrigger.SwitchOn, TestContext.Current.CancellationToken);
+            Action evaluateWithPayload = () => _ = machine.EvaluateTriggerAsync(dim, 40, TestContext.Current.CancellationToken);
+
+            evaluateAll.ShouldThrow<ObjectDisposedException>();
+            evaluateOne.ShouldThrow<ObjectDisposedException>();
+            evaluateWithPayload.ShouldThrow<ObjectDisposedException>();
+        }
+
+        [Fact]
+        public async Task Should_Cancel_The_Task_And_Run_No_Guard_When_The_Token_Is_Already_Cancelled()
+        {
+            var guardRuns = 0;
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
+
+            machine.Configure(LightState.Off)
+                .PermitIfAsync(dim, LightState.On, (_, _) => Task.FromResult(++guardRuns > 0));
+
+            var cancelled = new CancellationToken(canceled: true);
+
+            var all = machine.EvaluateTriggersAsync(cancelled);
+            var one = machine.EvaluateTriggerAsync(LightTrigger.Dim, cancelled);
+            var withPayload = machine.EvaluateTriggerAsync(dim, 40, cancelled);
+
+            all.IsCanceled.ShouldBeTrue();
+            one.IsCanceled.ShouldBeTrue();
+            withPayload.IsCanceled.ShouldBeTrue();
+            guardRuns.ShouldBe(0);
+
+            await machine.EvaluateTriggerAsync(dim, 40, TestContext.Current.CancellationToken);
+
+            guardRuns.ShouldBe(1);
+        }
+
+        [Fact]
+        public void Should_Return_A_Completed_Task_When_Nothing_Waits()
+        {
+            var machine = CreateSwitchableLight();
+
+            machine.EvaluateTriggersAsync(TestContext.Current.CancellationToken).IsCompletedSuccessfully.ShouldBeTrue();
+
+            machine.EvaluateTriggerAsync(LightTrigger.SwitchOn, TestContext.Current.CancellationToken).IsCompletedSuccessfully
+                .ShouldBeTrue();
+        }
+
+        [Fact]
+        public async Task Should_Give_Every_Status_When_Guards_Are_Async()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
+
+            machine.Configure(LightState.Off)
+                .PermitIfAsync(LightTrigger.SwitchOn, LightState.On, _ => PassAfterWaiting(true))
+                .PermitIf(LightTrigger.Break, LightState.Broken, () => false, "the bulb must be old")
+                .PermitIfAsync(LightTrigger.Break, LightState.Broken, _ => PassAfterWaiting(false), "the bulb must have failed")
+                .PermitIfAsync(LightTrigger.Toggle, LightState.On, _ => PassAfterWaiting(false))
+                .PermitOtherwise(LightTrigger.Toggle, LightState.Broken)
+                .PermitIfAsync(dim, LightState.On, (_, _) => PassAfterWaiting(true))
+                .Permit(LightTrigger.Reset, LightState.On);
+
+            var evaluations = await machine.EvaluateTriggersAsync(TestContext.Current.CancellationToken);
+
+            var unhandled = await machine.EvaluateTriggerAsync(LightTrigger.Flicker, TestContext.Current.CancellationToken);
+
+            evaluations.ShouldBe(
+            [
+                new TriggerEvaluation<LightTrigger>(LightTrigger.SwitchOn, TriggerStatus.Permitted, []),
+                new TriggerEvaluation<LightTrigger>(LightTrigger.Break, TriggerStatus.Blocked,
+                    ["the bulb must be old", "the bulb must have failed"]),
+                new TriggerEvaluation<LightTrigger>(LightTrigger.Toggle, TriggerStatus.Permitted, []),
+                new TriggerEvaluation<LightTrigger>(LightTrigger.Dim, TriggerStatus.DependsOnPayload, []),
+                new TriggerEvaluation<LightTrigger>(LightTrigger.Reset, TriggerStatus.Permitted, [])
+            ]);
+
+            unhandled.ShouldBe(new TriggerEvaluation<LightTrigger>(LightTrigger.Flicker, TriggerStatus.Unhandled, []));
+        }
+
+        [Fact]
+        public async Task Should_Give_An_Async_Guard_The_Payload_And_The_Token_And_Skip_It_Without_A_Payload()
+        {
+            var received = new List<(int Brightness, CancellationToken Token)>();
+            using var cts = new CancellationTokenSource();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
+
+            machine.Configure(LightState.Off).PermitIfAsync(dim, LightState.On, (brightness, token) =>
+            {
+                received.Add((brightness, token));
+
+                return PassAfterWaiting(brightness > 50);
+            }, "the level must be over 50");
+
+            var without = await machine.EvaluateTriggerAsync(LightTrigger.Dim, cts.Token);
+            var low = await machine.EvaluateTriggerAsync(dim, 40, cts.Token);
+            var high = await machine.EvaluateTriggerAsync(dim, 60, cts.Token);
+
+            without.ShouldBe(new TriggerEvaluation<LightTrigger>(LightTrigger.Dim, TriggerStatus.DependsOnPayload, []));
+
+            low.ShouldBe(
+                new TriggerEvaluation<LightTrigger>(LightTrigger.Dim, TriggerStatus.Blocked, ["the level must be over 50"]));
+
+            high.ShouldBe(new TriggerEvaluation<LightTrigger>(LightTrigger.Dim, TriggerStatus.Permitted, []));
+            received.ShouldBe([(40, cts.Token), (60, cts.Token)]);
+        }
+
+        [Fact]
+        public async Task Should_Be_Permitted_Without_The_Payload_When_A_Later_Async_Guard_That_Needs_None_Passes()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
+
+            machine.Configure(LightState.Off)
+                .PermitIfAsync(dim, LightState.On, (_, _) => PassAfterWaiting(false))
+                .PermitIfAsync(LightTrigger.Dim, LightState.Broken, _ => PassAfterWaiting(true));
+
+            var evaluation = await machine.EvaluateTriggerAsync(LightTrigger.Dim, TestContext.Current.CancellationToken);
+
+            evaluation.ShouldBe(new TriggerEvaluation<LightTrigger>(LightTrigger.Dim, TriggerStatus.Permitted, []));
+        }
+
+        [Fact]
+        public async Task Should_Finish_Each_Guard_Before_The_Next_And_Stop_At_The_First_That_Passes()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitIfAsync(LightTrigger.Toggle, LightState.On, _ => Log("first", false))
+                .PermitIfAsync(LightTrigger.Toggle, LightState.On, _ => Log("second", true))
+                .PermitIfAsync(LightTrigger.Toggle, LightState.On, _ => Log("third", true))
+                .PermitIfAsync(LightTrigger.Break, LightState.Broken, _ => Log("fourth", true));
+
+            await machine.EvaluateTriggersAsync(TestContext.Current.CancellationToken);
+
+            log.ShouldBe(["first starts", "first ends", "second starts", "second ends", "fourth starts", "fourth ends"]);
+
+            async Task<bool> Log(string guard, bool passes)
+            {
+                log.Add($"{guard} starts");
+                await new NewThread();
+                log.Add($"{guard} ends");
+
+                return passes;
+            }
+        }
+
+        [Theory]
+        [InlineData(AsyncActions.FailurePoint.BeforeWaiting)]
+        [InlineData(AsyncActions.FailurePoint.AfterWaiting)]
+        public async Task Should_Give_The_Same_Exception_Through_The_Task_And_Accept_The_Next_Call(AsyncActions.FailurePoint point)
+        {
+            var fault = new TimeoutException("the meter did not answer");
+            var machine = CreateSwitchableLight();
+            machine.Configure(LightState.Off).PermitIfAsync(LightTrigger.Break, LightState.Broken, _ => FailAt(point, fault));
+
+            var all = machine.EvaluateTriggersAsync(TestContext.Current.CancellationToken);
+            (await Should.ThrowAsync<TimeoutException>(() => all)).ShouldBeSameAs(fault);
+
+            var one = machine.EvaluateTriggerAsync(LightTrigger.Break, TestContext.Current.CancellationToken);
+            (await Should.ThrowAsync<TimeoutException>(() => one)).ShouldBeSameAs(fault);
+
+            machine.Configure(LightState.On).Permit(LightTrigger.Break, LightState.Broken);
+
+            machine.Fire(LightTrigger.SwitchOn).Kind.ShouldBe(TransitionKind.Transitioned);
+        }
+
+        [Fact]
+        public async Task Should_Fail_When_A_Guard_Returns_Null_Instead_Of_A_Task()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            // Returns null deliberately: the null check is the behaviour under test.
+            machine.Configure(LightState.Off).PermitIfAsync(LightTrigger.Toggle, LightState.On, _ => null!, "the bulb must be fitted");
+
+            var query = machine.EvaluateTriggersAsync(TestContext.Current.CancellationToken);
+
+            (await Should.ThrowAsync<InvalidOperationException>(() => query)).Message.ShouldBe(
+                "Trigger 'Toggle' failed in state 'Off': the async guard 'the bulb must be fitted' returned null instead of a task. " +
+                "Return the task to wait for, or Task.FromResult when there is none.");
+        }
+
+        [Fact]
+        public async Task Should_Give_The_Same_Cancellation_That_A_Guard_Threw()
+        {
+            Exception? thrown = null;
+            using var cts = new CancellationTokenSource();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off).PermitIfAsync(LightTrigger.Toggle, LightState.On, async token =>
+            {
+                await cts.CancelAsync();
+                thrown = new OperationCanceledException(token);
+
+                throw thrown;
+            });
+
+            var failure = await Record.ExceptionAsync(() => machine.EvaluateTriggersAsync(cts.Token));
+
+            failure.ShouldNotBeNull().ShouldBeSameAs(thrown);
+        }
+
+        [Theory]
+        [InlineData(LightTrigger.Toggle)]
+        [InlineData(LightTrigger.Break)]
+        public async Task Should_Not_Run_The_Next_Guard_When_A_Guard_Ignores_The_Cancellation(LightTrigger next)
+        {
+            var guardRuns = 0;
+            using var cts = new CancellationTokenSource();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitIfAsync(LightTrigger.Toggle, LightState.On, async _ =>
+                {
+                    await cts.CancelAsync();
+
+                    return false;
+                })
+                .PermitIf(next, LightState.On, () => ++guardRuns > 0);
+
+            var failure = await Record.ExceptionAsync(() => machine.EvaluateTriggersAsync(cts.Token));
+
+            failure.ShouldBeOfType<OperationCanceledException>().CancellationToken.ShouldBe(cts.Token);
+            guardRuns.ShouldBe(0);
+
+            await machine.EvaluateTriggerAsync(next, TestContext.Current.CancellationToken);
+
+            guardRuns.ShouldBe(1);
+        }
+
+        [Fact]
+        public async Task Should_Answer_When_The_Last_Guard_Ignores_The_Cancellation()
+        {
+            using var cts = new CancellationTokenSource();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off).PermitIfAsync(LightTrigger.Toggle, LightState.On, async _ =>
+            {
+                await cts.CancelAsync();
+
+                return true;
+            });
+
+            var evaluations = await machine.EvaluateTriggersAsync(cts.Token);
+
+            evaluations.ShouldBe([new TriggerEvaluation<LightTrigger>(LightTrigger.Toggle, TriggerStatus.Permitted, [])]);
+        }
+
+        [Theory]
+        [InlineData(CallerThread.TheOneThatStartedTheFiring)]
+        [InlineData(CallerThread.Another)]
+        public async Task Should_Refuse_Firing_From_Outside_While_One_Waits(CallerThread thread)
+        {
+            await CallWhileAQueryWaits(thread, machine =>
+            {
+                Action fire = () => machine.Fire(LightTrigger.Break);
+                Action fireAsync = () => _ = machine.FireAsync(LightTrigger.Break, TestContext.Current.CancellationToken);
+
+                fire.ShouldThrow<InvalidOperationException>().Message.ShouldBe(FiringRefusedByQuery);
+                fireAsync.ShouldThrow<InvalidOperationException>().Message.ShouldBe(FiringRefusedByQuery);
+            });
+        }
+
+        [Theory]
+        [InlineData(CallerThread.TheOneThatStartedTheFiring)]
+        [InlineData(CallerThread.Another)]
+        public async Task Should_Report_A_Trigger_A_Source_Emits_From_Outside_While_One_Waits(CallerThread thread)
+        {
+            await CallWhileAQueryWaits(thread, machine =>
+            {
+                var failures = new List<StateMachineError<LightState, LightTrigger>>();
+                using var watching = machine.Errors.Subscribe(failures.Add);
+                using var input = machine.FireFrom(Observable.Return(LightTrigger.Break));
+
+                failures.ShouldHaveSingleItem().Exception.Message.ShouldBe(FiringRefusedByQuery);
+            });
+        }
+
+        [Theory]
+        [InlineData(CallerThread.TheOneThatStartedTheFiring)]
+        [InlineData(CallerThread.Another)]
+        public async Task Should_Refuse_Another_Query_From_Outside_While_One_Waits(CallerThread thread)
+        {
+            await CallWhileAQueryWaits(thread, machine => ShouldRefuseEveryQuery(machine, QueryRefusedByQuery));
+        }
+
+        [Theory]
+        [InlineData(CallerThread.TheOneThatStartedTheFiring)]
+        [InlineData(CallerThread.Another)]
+        public async Task Should_Refuse_Configuring_While_One_Waits(CallerThread thread)
+        {
+            await CallWhileAQueryWaits(thread, machine =>
+            {
+                Action configure = () => machine.Configure(LightState.On);
+                Action declare = () => machine.SetTriggerPayload<int>(LightTrigger.Dim);
+
+                configure.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+                    "State 'On' cannot be configured while a query is evaluating triggers. Configure it before the query or after it.");
+
+                declare.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+                    "Trigger 'Dim' cannot have its payload type declared while a query is evaluating triggers. " +
+                    "Declare it before the query or after it.");
+            });
+        }
+
+        [Fact]
+        public async Task Should_Be_Refused_From_Outside_While_A_Firing_Waits()
+        {
+            var waiting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var machine = CreateSwitchableLight();
+            machine.Configure(LightState.On).OnEntryAsync(_ => waiting.Task);
+            var firing = machine.FireAsync(LightTrigger.SwitchOn, TestContext.Current.CancellationToken);
+
+            ShouldRefuseEveryQuery(machine, QueryRefusedByFiring);
+
+            waiting.SetResult();
+            await firing;
+
+            (await machine.EvaluateTriggersAsync(TestContext.Current.CancellationToken)).Single().Trigger.ShouldBe(LightTrigger.SwitchOff);
+        }
+
+        [Fact]
+        public async Task Should_Finish_Before_A_Disposal_Takes_Effect()
+        {
+            var isCompleted = false;
+            var waiting = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).PermitIfAsync(LightTrigger.Toggle, LightState.On, _ => waiting.Task);
+            using var subscription = machine.States.Subscribe(_ => { }, () => isCompleted = true);
+
+            var query = machine.EvaluateTriggersAsync(TestContext.Current.CancellationToken);
+            machine.Dispose();
+
+            isCompleted.ShouldBeFalse();
+
+            waiting.SetResult(true);
+
+            (await query).Single().Status.ShouldBe(TriggerStatus.Permitted);
+            isCompleted.ShouldBeTrue();
+            Should.Throw<ObjectDisposedException>(() => machine.State);
+        }
+
+        [Fact]
+        public async Task Should_Not_Let_Its_Guards_Call_The_Machine_Before_Or_After_Waiting()
+        {
+            var failures = new List<string?>();
+            var machine = CreateSwitchableLight();
+
+            machine.Configure(LightState.Off).PermitIfAsync(LightTrigger.Toggle, LightState.On, async _ =>
+            {
+                CallTheMachine();
+                await new NewThread();
+                CallTheMachine();
+
+                return true;
+            });
+
+            await machine.EvaluateTriggersAsync(TestContext.Current.CancellationToken);
+
+            const string firing = "Trigger 'SwitchOn' cannot be fired from a guard or a destination function: " +
+                "they decide what a trigger does and must not fire one. Fire it from an action, where it is queued.";
+
+            const string configuring = "State 'On' cannot be configured while a query is evaluating triggers. " +
+                "Configure it before the query or after it.";
+
+            string[] refused = [firing, QueryWhileDecidingMessage, QueryWhileDecidingMessage, configuring];
+            failures.ShouldBe([.. refused, .. refused]);
+            machine.State.ShouldBe(LightState.Off);
+
+            void CallTheMachine()
+            {
+                failures.Add(Record.Exception(() => machine.Fire(LightTrigger.SwitchOn))?.Message);
+                failures.Add(Record.Exception(() => machine.EvaluateTriggers())?.Message);
+                failures.Add(Record.Exception(() => StartQuery(machine))?.Message);
+                failures.Add(Record.Exception(() => machine.Configure(LightState.On))?.Message);
+            }
+        }
+
+        [Fact]
+        public async Task Should_Be_Refused_From_A_Guard_Of_A_Firing_Before_And_After_Waiting()
+        {
+            var failures = new List<string?>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off).PermitIfAsync(LightTrigger.Toggle, LightState.On, async _ =>
+            {
+                failures.Add(Record.Exception(() => StartQuery(machine))?.Message);
+                await new NewThread();
+                failures.Add(Record.Exception(() => StartQuery(machine))?.Message);
+
+                return true;
+            });
+
+            await machine.FireAsync(LightTrigger.Toggle, TestContext.Current.CancellationToken);
+
+            failures.ShouldBe([QueryWhileDecidingMessage, QueryWhileDecidingMessage]);
+            machine.State.ShouldBe(LightState.On);
+        }
+
+        [Fact]
+        public async Task Should_Answer_For_The_State_At_That_Moment_When_Async_Actions_Await_Them()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .OnExitAsync(_ => Ask("exit"))
+                .PermitIfAsync(LightTrigger.SwitchOn, LightState.On, _ => PassAfterWaiting(true));
+
+            machine.Configure(LightState.On)
+                .OnEntryAsync(_ => Ask("entry"))
+                .PermitIfAsync(LightTrigger.Break, LightState.Broken, _ => PassAfterWaiting(true));
+
+            await machine.FireAsync(LightTrigger.SwitchOn, TestContext.Current.CancellationToken);
+
+            log.ShouldBe(["exit: SwitchOn", "exit: SwitchOn", "entry: Break", "entry: Break"]);
+            machine.State.ShouldBe(LightState.On);
+
+            async Task Ask(string action)
+            {
+                var first = await machine.EvaluateTriggersAsync(TestContext.Current.CancellationToken);
+                log.Add($"{action}: {first.Single().Trigger}");
+                var second = await machine.EvaluateTriggersAsync(TestContext.Current.CancellationToken);
+                log.Add($"{action}: {second.Single().Trigger}");
+            }
+        }
+
+        [Fact]
+        public async Task Should_Let_An_Action_Fire_A_Trigger_After_Awaiting_One()
+        {
+            var machine = CreateLightWithAsyncGuards(_ => PassAfterWaiting(true));
+
+            machine.Configure(LightState.On).OnEntryAsync(async token =>
+            {
+                await machine.EvaluateTriggersAsync(token);
+                machine.Fire(LightTrigger.Break).Kind.ShouldBe(TransitionKind.Queued);
+            });
+
+            await machine.FireAsync(LightTrigger.SwitchOn, TestContext.Current.CancellationToken);
+
+            machine.State.ShouldBe(LightState.Broken);
+        }
+
+        [Fact]
+        public async Task Should_Refuse_A_Second_One_During_A_Firing_And_Wait_For_The_First()
+        {
+            var waiting = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var machine = CreateLightWithAsyncGuards(_ => waiting.Task);
+
+            machine.Configure(LightState.On).OnEntryAsync(token => Task.WhenAll(
+                machine.EvaluateTriggerAsync(LightTrigger.Break, token),
+                machine.EvaluateTriggerAsync(LightTrigger.Break, token)));
+
+            var firing = machine.FireAsync(LightTrigger.SwitchOn, TestContext.Current.CancellationToken);
+            firing.IsCompleted.ShouldBeFalse();
+
+            waiting.SetResult(true);
+
+            (await Should.ThrowAsync<InvalidOperationException>(() => firing)).Message.ShouldBe(QueryRefusedByQueryInFiring);
+            machine.State.ShouldBe(LightState.On);
+        }
+
+        [Fact]
+        public async Task Should_Refuse_A_Trigger_That_An_Action_Fires_Before_Awaiting_Its_Query()
+        {
+            string? failure = null;
+            var waiting = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var machine = CreateLightWithAsyncGuards(_ => waiting.Task);
+
+            machine.Configure(LightState.On).OnEntryAsync(async token =>
+            {
+                var query = machine.EvaluateTriggersAsync(token);
+                failure = Record.Exception(() => machine.Fire(LightTrigger.Break))?.Message;
+                waiting.SetResult(true);
+                await query;
+            });
+
+            await machine.FireAsync(LightTrigger.SwitchOn, TestContext.Current.CancellationToken);
+
+            failure.ShouldBe("Trigger 'Break' cannot be fired while a query is evaluating triggers. Await the query first.");
+            machine.State.ShouldBe(LightState.On);
+        }
+
+        [Theory]
+        [InlineData(QueryStarter.ExitAction, LightState.Off)]
+        [InlineData(QueryStarter.TransitionAction, LightState.Off)]
+        [InlineData(QueryStarter.TransitionedSubscriber, LightState.On)]
+        [InlineData(QueryStarter.EntryAction, LightState.On)]
+        [InlineData(QueryStarter.EntryActionForTheTrigger, LightState.On)]
+        [InlineData(QueryStarter.CompletedSubscriber, LightState.On)]
+        [InlineData(QueryStarter.BlockedSubscriber, LightState.Off)]
+        [InlineData(QueryStarter.InternalAction, LightState.Off)]
+        public async Task Should_Fail_The_Firing_After_The_Query_Ends_When_It_Was_Not_Awaited(QueryStarter starter, LightState expected)
+        {
+            var waiting = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var queries = new List<Task<TriggerEvaluation<LightTrigger>>>();
+            var (machine, trigger) = CreateLightThatStartsAQuery(starter, waiting.Task, queries);
+
+            var firing = machine.FireAsync(trigger, TestContext.Current.CancellationToken);
+
+            firing.IsCompleted.ShouldBeFalse();
+            machine.State.ShouldBe(expected);
+
+            waiting.SetResult(true);
+
+            (await Should.ThrowAsync<InvalidOperationException>(() => firing)).Message.ShouldBe(QueryNotAwaited);
+            (await queries.ShouldHaveSingleItem()).Status.ShouldBe(TriggerStatus.Permitted);
+            machine.State.ShouldBe(expected);
+
+            // The machine accepts the next call.
+            (await machine.EvaluateTriggerAsync(LightTrigger.Reset, TestContext.Current.CancellationToken)).Status
+                .ShouldBe(TriggerStatus.Permitted);
+        }
+
+        [Fact]
+        public async Task Should_Throw_The_Exception_Of_The_Action_After_The_Query_It_Did_Not_Await_Ends()
+        {
+            var fault = new TimeoutException("the meter did not answer");
+            var waiting = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var machine = CreateLightWithAsyncGuards(_ => waiting.Task);
+
+            machine.Configure(LightState.On).OnEntry(() =>
+            {
+                StartQuery(machine);
+
+                throw fault;
+            });
+
+            var firing = machine.FireAsync(LightTrigger.SwitchOn, TestContext.Current.CancellationToken);
+            firing.IsCompleted.ShouldBeFalse();
+
+            waiting.SetResult(true);
+
+            (await Should.ThrowAsync<TimeoutException>(() => firing)).ShouldBeSameAs(fault);
+        }
+
+        [Fact]
+        public async Task Should_Report_The_Failure_When_A_Trigger_From_A_Source_Did_Not_Await_One()
+        {
+            var failures = new List<string>();
+            var waiting = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var buttons = new Subject<LightTrigger>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .Permit(LightTrigger.SwitchOn, LightState.On)
+                .OnExit(() => buttons.OnNext(LightTrigger.Flicker));
+
+            machine.Configure(LightState.On)
+                .InternalTransition(LightTrigger.Flicker, () => StartQuery(machine))
+                .PermitIfAsync(LightTrigger.Break, LightState.Broken, _ => waiting.Task);
+
+            using var watching = machine.Errors.Subscribe(error => failures.Add(error.Exception.Message));
+            using var input = machine.FireFrom(buttons);
+
+            var firing = machine.FireAsync(LightTrigger.SwitchOn, TestContext.Current.CancellationToken);
+            failures.ShouldBeEmpty();
+
+            waiting.SetResult(true);
+
+            (await firing).Trigger.ShouldBe(LightTrigger.SwitchOn);
+            failures.ShouldBe([QueryNotAwaited]);
+        }
+
+        [Fact]
+        public void Should_Answer_Without_Waiting_During_Fire()
+        {
+            var answers = new List<Task<IReadOnlyList<TriggerEvaluation<LightTrigger>>>>();
+            var machine = CreateSwitchableLight();
+
+            machine.Configure(LightState.On)
+                .OnEntry(() => answers.Add(machine.EvaluateTriggersAsync(TestContext.Current.CancellationToken)))
+                .OnEntry(() => answers.ShouldHaveSingleItem().IsCompletedSuccessfully.ShouldBeTrue());
+
+            machine.Fire(LightTrigger.SwitchOn).Kind.ShouldBe(TransitionKind.Transitioned);
+        }
+
+        [Fact]
+        public void Should_Throw_At_The_Call_During_Fire_When_A_Guard_It_Asks_About_Is_Async()
+        {
+            var guardRuns = 0;
+            var failures = new List<string?>();
+            var cancellationToken = TestContext.Current.CancellationToken;
+
+            var machine = CreateLightWithAsyncGuards(_ => Task.FromResult(++guardRuns > 0));
+
+            machine.Configure(LightState.On)
+                .OnEntry(() => failures.Add(Record.Exception(() => StartQuery(machine))?.Message))
+                .OnEntry(() => failures.Add(
+                    Record.Exception(() => { _ = machine.EvaluateTriggersAsync(cancellationToken); })?.Message))
+                .OnEntry(() => machine.EvaluateTriggerAsync(LightTrigger.SwitchOff, cancellationToken).IsCompletedSuccessfully
+                    .ShouldBeTrue());
+
+            machine.Fire(LightTrigger.SwitchOn);
+
+            const string refused = "Trigger 'Break' cannot be evaluated during Fire in state 'On': one of its guards is async, " +
+                "and Fire does not wait. Fire the trigger that led here with FireAsync instead.";
+
+            failures.ShouldBe([refused, refused]);
+            guardRuns.ShouldBe(0);
+        }
+
+        [Fact]
+        public async Task Should_Give_A_Failure_Of_A_Guard_Through_The_Task_During_Fire()
+        {
+            var fault = new TimeoutException("the meter did not answer");
+            var answers = new List<Task<TriggerEvaluation<LightTrigger>>>();
+            var machine = CreateSwitchableLight();
+
+            machine.Configure(LightState.On)
+                .PermitIf(LightTrigger.Break, LightState.Broken, () => throw fault)
+                .OnEntry(() => answers.Add(
+                    machine.EvaluateTriggerAsync(LightTrigger.Break, TestContext.Current.CancellationToken)));
+
+            machine.Fire(LightTrigger.SwitchOn);
+
+            (await Should.ThrowAsync<TimeoutException>(() => answers.ShouldHaveSingleItem())).ShouldBeSameAs(fault);
+        }
+
+        [Fact]
+        public async Task Should_Let_An_Observer_Ask_While_It_Subscribes_To_Trigger_Evaluations_During_A_Firing()
+        {
+            var triggers = new List<LightTrigger>();
+            var machine = CreateSwitchableLight();
+
+            machine.Configure(LightState.On).OnEntry(() =>
+            {
+                using var subscription = machine.TriggerEvaluations.Subscribe(_ =>
+                    triggers.AddRange(machine.EvaluateTriggers().Select(evaluation => evaluation.Trigger)));
+            });
+
+            await machine.FireAsync(LightTrigger.SwitchOn, TestContext.Current.CancellationToken);
+
+            triggers.ShouldBe([LightTrigger.SwitchOff]);
+        }
+
+        [Fact]
+        public async Task Should_Fail_The_Firing_When_Work_Is_Still_Subscribing_To_Trigger_Evaluations()
+        {
+            using var subscribing = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            var work = Task.CompletedTask;
+            var cancellationToken = TestContext.Current.CancellationToken;
+            var machine = CreateSwitchableLight();
+
+            // Blocks until the observer has its first list, so that the call returns only once the firing waits for the work.
+            machine.Configure(LightState.On).OnEntry(() =>
+            {
+                work = Task.Factory.StartNew(Subscribe, cancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+                subscribing.Wait(cancellationToken);
+            });
+
+            var firing = machine.FireAsync(LightTrigger.SwitchOn, cancellationToken);
+            firing.IsCompleted.ShouldBeFalse();
+
+            release.Set();
+            await work;
+
+            (await Should.ThrowAsync<InvalidOperationException>(() => firing)).Message.ShouldBe(QueryNotAwaited);
+            machine.Fire(LightTrigger.SwitchOff).Kind.ShouldBe(TransitionKind.Transitioned);
+
+            void Subscribe()
+            {
+                machine.TriggerEvaluations.Subscribe(_ =>
+                {
+                    subscribing.Set();
+                    release.Wait(cancellationToken);
+                }).Dispose();
+            }
+        }
+
+        // Real threads, because the guarantee is about them: no two guards run at once, although work that the actions did not
+        // await asks about triggers all the time. The seed is written out so that a failure can be repeated with it.
+        [Theory]
+        [InlineData(QueryKind.Synchronous)]
+        [InlineData(QueryKind.Async)]
+        public async Task Should_Never_Run_Two_Guards_At_Once_When_Work_That_Was_Not_Awaited_Asks(QueryKind guardKind)
+        {
+            const int workerCount = 3;
+            const int firingCount = 2_000;
+
+            var cancellationToken = TestContext.Current.CancellationToken;
+            var seed = Random.Shared.Next();
+            TestContext.Current.TestOutputHelper?.WriteLine($"Seed: {seed}");
+
+            var running = 0;
+            var overlaps = 0;
+            var answers = 0;
+            var refusals = new List<string>();
+            var work = new List<Task>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            var configuration = machine.Configure(LightState.Off).InternalTransition(LightTrigger.SwitchOn, StartWork);
+            AddGuard(configuration, LightTrigger.Toggle);
+            AddGuard(configuration, LightTrigger.Flicker);
+
+            foreach (var _ in Enumerable.Range(0, firingCount))
+            {
+                await CallAndRecordRefusal(() => machine.FireAsync(LightTrigger.SwitchOn, cancellationToken), refusals);
+                await Task.WhenAll(work);
+                work.Clear();
+            }
+
+            TestContext.Current.TestOutputHelper?.WriteLine($"Answers: {answers}; refused firings: {refusals.Count}");
+            overlaps.ShouldBe(0);
+            answers.ShouldBeGreaterThan(0);
+            machine.State.ShouldBe(LightState.Off);
+
+            refusals.Distinct().ShouldBeSubsetOf([QueryNotAwaited, QueryRefusedByQueryInFiring]);
+
+            void StartWork()
+            {
+                machine.Fire(LightTrigger.Toggle);
+                machine.Fire(LightTrigger.Flicker);
+                work.AddRange(Enumerable.Range(0, workerCount).Select(worker => Task.Run(() => AskRepeatedly(worker))));
+            }
+
+            // A refused query is expected here: another worker's query or a guard of the firing is running.
+            async Task AskRepeatedly(int worker)
+            {
+                var random = new Random(seed + worker);
+
+                foreach (var _ in Enumerable.Range(0, 4))
+                {
+                    var failure = await Record.ExceptionAsync(() => machine.EvaluateTriggersAsync(cancellationToken));
+                    Interlocked.Add(ref answers, failure is null ? 1 : 0);
+                    (failure is null or InvalidOperationException).ShouldBeTrue(failure?.ToString());
+                    Thread.SpinWait(random.Next(200));
+                }
+            }
+
+            void AddGuard(StateConfiguration<LightState, LightTrigger> configuration, LightTrigger trigger)
+            {
+                _ = guardKind switch
+                {
+                    QueryKind.Synchronous => configuration.InternalTransitionIf(trigger, Guard),
+                    QueryKind.Async => configuration.InternalTransitionIfAsync(trigger, async _ =>
+                    {
+                        Enter();
+                        await Task.Yield();
+                        Interlocked.Decrement(ref running);
+
+                        return true;
+                    })
+                };
+            }
+
+            bool Guard()
+            {
+                Enter();
+                Thread.SpinWait(50);
+                Interlocked.Decrement(ref running);
+
+                return true;
+            }
+
+            void Enter()
+            {
+                if (Interlocked.Increment(ref running) > 1)
+                {
+                    Interlocked.Increment(ref overlaps);
+                }
+            }
+        }
+
+        private static async Task CallAndRecordRefusal(Func<Task> call, List<string> refusals)
+        {
+            try
+            {
+                await call.Invoke();
+            }
+            catch (InvalidOperationException exception)
+            {
+                refusals.Add(exception.Message);
+            }
+        }
+
+        private static async Task<bool> PassAfterWaiting(bool passes)
+        {
+            await new NewThread();
+
+            return passes;
+        }
+
+        private static async Task<bool> FailAt(AsyncActions.FailurePoint point, Exception fault)
+        {
+            if (point is AsyncActions.FailurePoint.AfterWaiting)
+            {
+                await new NewThread();
+            }
+
+            throw fault;
+        }
+
+        // Starts a query and does not wait for it, so that only what the call itself throws is seen.
+        private static void StartQuery(StateMachine<LightState, LightTrigger> machine)
+        {
+            _ = machine.EvaluateTriggerAsync(LightTrigger.Break, TestContext.Current.CancellationToken);
+        }
+
+        private static void ShouldRefuseEveryQuery(StateMachine<LightState, LightTrigger> machine, string message)
+        {
+            Action all = () => machine.EvaluateTriggers();
+            Action one = () => machine.EvaluateTrigger(LightTrigger.Break);
+            Action allAsync = () => _ = machine.EvaluateTriggersAsync(TestContext.Current.CancellationToken);
+            Action oneAsync = () => StartQuery(machine);
+
+            all.ShouldThrow<InvalidOperationException>().Message.ShouldBe(message);
+            one.ShouldThrow<InvalidOperationException>().Message.ShouldBe(message);
+            allAsync.ShouldThrow<InvalidOperationException>().Message.ShouldBe(message);
+            oneAsync.ShouldThrow<InvalidOperationException>().Message.ShouldBe(message);
+        }
+
+        // Makes a call from outside while a guard that a query runs waits, then lets the query finish.
+        private static async Task CallWhileAQueryWaits(CallerThread thread, Action<StateMachine<LightState, LightTrigger>> call)
+        {
+            var waiting = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitIfAsync(LightTrigger.Toggle, LightState.On, _ => waiting.Task)
+                .Permit(LightTrigger.Break, LightState.Broken);
+
+            var query = machine.EvaluateTriggersAsync(TestContext.Current.CancellationToken);
+
+            try
+            {
+                await WaitingFirings.CallFrom(thread, () => call.Invoke(machine));
+            }
+            finally
+            {
+                waiting.SetResult(true);
+            }
+
+            // The call left the query, and the machine, as they were.
+            (await query).Count.ShouldBe(2);
+            machine.Configure(LightState.On).Permit(LightTrigger.SwitchOff, LightState.Off);
+            machine.Fire(LightTrigger.Break).Kind.ShouldBe(TransitionKind.Transitioned);
+        }
+
+        // SwitchOn moves from Off to On, where the guard of Break is the one given.
+        private static StateMachine<LightState, LightTrigger> CreateLightWithAsyncGuards(Func<CancellationToken, Task<bool>> guard)
+        {
+            var machine = CreateSwitchableLight();
+            machine.Configure(LightState.On).PermitIfAsync(LightTrigger.Break, LightState.Broken, guard);
+
+            return machine;
+        }
+
+        // Firing the trigger starts one query, which waits for a guard of Reset.
+        private static (StateMachine<LightState, LightTrigger> Machine, LightTrigger Trigger) CreateLightThatStartsAQuery(
+            QueryStarter starter, Task<bool> guard, List<Task<TriggerEvaluation<LightTrigger>>> queries)
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .Permit(LightTrigger.SwitchOn, LightState.On, () => StartWhen(QueryStarter.TransitionAction))
+                .OnExit(() => StartWhen(QueryStarter.ExitAction))
+                .PermitIf(LightTrigger.Break, LightState.Broken, () => false)
+                .InternalTransition(LightTrigger.Flicker, () => StartWhen(QueryStarter.InternalAction))
+                .PermitReentryIfAsync(LightTrigger.Reset, _ => guard);
+
+            machine.Configure(LightState.On)
+                .OnEntry(() => StartWhen(QueryStarter.EntryAction))
+                .OnEntryFrom(LightTrigger.SwitchOn, () => StartWhen(QueryStarter.EntryActionForTheTrigger))
+                .PermitReentryIfAsync(LightTrigger.Reset, _ => guard);
+
+            // The subscriptions need no disposal, because the machine they belong to lives no longer than they do.
+            machine.Transitioned.Subscribe(_ => StartWhen(QueryStarter.TransitionedSubscriber));
+            machine.TransitionCompleted.Subscribe(_ => StartWhen(QueryStarter.CompletedSubscriber));
+            machine.Blocked.Subscribe(_ => StartWhen(QueryStarter.BlockedSubscriber));
+
+            var trigger = starter switch
+            {
+                QueryStarter.BlockedSubscriber => LightTrigger.Break,
+                QueryStarter.InternalAction => LightTrigger.Flicker,
+                QueryStarter.ExitAction or QueryStarter.TransitionAction or QueryStarter.TransitionedSubscriber or
+                    QueryStarter.EntryAction or QueryStarter.EntryActionForTheTrigger or QueryStarter.CompletedSubscriber =>
+                    LightTrigger.SwitchOn
+            };
+
+            return (machine, trigger);
+
+            void StartWhen(QueryStarter current)
+            {
+                if (current == starter)
+                {
+                    queries.Add(machine.EvaluateTriggerAsync(LightTrigger.Reset, TestContext.Current.CancellationToken));
+                }
             }
         }
     }

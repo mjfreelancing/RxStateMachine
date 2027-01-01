@@ -5691,6 +5691,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         {
             cancellationToken.ThrowIfCancellationRequested();
             await exitAction.RunAsync(transition, cancellationToken).ConfigureAwait(false);
+            await _machine.ThrowIfAQueryIsUnfinishedAsync().ConfigureAwait(false);
         }
     }
 
@@ -5705,6 +5706,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         foreach (var entryAction in _entryActions)
         {
             await entryAction.RunAsync(transition, cancellationToken).ConfigureAwait(false);
+            await _machine.ThrowIfAQueryIsUnfinishedAsync().ConfigureAwait(false);
         }
 
         if (_entryActionsByTrigger.TryGetValue(transition.Trigger, out var entryActionsForTrigger))
@@ -5712,6 +5714,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
             foreach (var entryAction in entryActionsForTrigger)
             {
                 await entryAction.RunAsync(transition, cancellationToken).ConfigureAwait(false);
+                await _machine.ThrowIfAQueryIsUnfinishedAsync().ConfigureAwait(false);
             }
         }
     }

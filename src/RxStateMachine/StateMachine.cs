@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using RxStateMachine.Collections;
@@ -32,7 +33,8 @@ namespace RxStateMachine;
 /// <see cref="EvaluateTriggers" />, from another thread while a firing or an evaluation is in progress throws
 /// <see cref="InvalidOperationException" />; calls from different threads that do not overlap are allowed. A firing that
 /// <see cref="FireAsync(TTrigger, CancellationToken)" /> started is in progress until its task completes, and until then such
-/// a call from outside it throws on any thread. Finish
+/// a call from outside it throws on any thread. The same holds for a query that <see cref="EvaluateTriggersAsync" /> or
+/// <see cref="EvaluateTriggerAsync(TTrigger, CancellationToken)" /> started. Finish
 /// configuring the machine before other threads use it: a configuration call that overlaps another call is not always
 /// detected.
 /// </para>
@@ -71,6 +73,9 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
     // Takes the place of the active thread's id during an async firing, which can change thread whenever it waits.
     private const int AsyncFiringId = -2;
 
+    // Does the same during an async query made from outside a firing.
+    private const int AsyncQueryId = -3;
+
     private readonly Dictionary<TState, StateConfiguration<TState, TTrigger>> _configurations = [];
     private readonly Dictionary<TTrigger, Type> _payloadTypes = [];
 
@@ -90,6 +95,7 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
     private bool _hasAsyncGuards;
 
     // The thread that is firing a trigger or running a query, or 0. Guards run only on the thread that holds the machine.
+    // An async firing or query has an id of its own instead, because it can change thread.
     private int _activeThreadId;
 
     // Volatile, because work that an async firing started can read it on another thread.
@@ -205,7 +211,7 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
     /// Subscribing throws <see cref="InvalidOperationException" /> where <see cref="EvaluateTriggers" /> does: from a guard or
     /// a destination function, and while another thread is firing or evaluating a trigger. It also throws when any guard of the
     /// machine is async, in whichever state, because the stream runs guards without waiting for them. Configuring an async guard
-    /// throws while the stream has a subscriber.
+    /// throws while the stream has a subscriber. Call <see cref="EvaluateTriggersAsync" /> after each firing instead.
     /// </para>
     /// </remarks>
     public IObservable<IReadOnlyList<TriggerEvaluation<TTrigger>>> TriggerEvaluations => _triggerEvaluations;
@@ -537,19 +543,19 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
     /// runs, the state does not change, no stream is notified and configuration stays open. A trigger with a payload
     /// type is evaluated without its payload, as <see cref="EvaluateTrigger(TTrigger)" /> describes. An exception
     /// thrown by a guard propagates unchanged. An action or a subscriber may call this, and the answer is for the state at
-    /// that moment; a guard or a destination function may not.
+    /// that moment; a guard or a destination function may not. When a guard is async, use <see cref="EvaluateTriggersAsync" />.
     /// </remarks>
     /// <returns>One evaluation for each trigger; empty when the state has no registrations.</returns>
     /// <exception cref="InvalidOperationException">
     /// A guard of any trigger the state has a registration for is async, the call was made from a guard or a destination
-    /// function, or another thread is firing or evaluating a trigger.
+    /// function, another thread is firing or evaluating a trigger, or an async firing or query has not finished.
     /// </exception>
     /// <exception cref="ObjectDisposedException">The machine is disposed.</exception>
     public IReadOnlyList<TriggerEvaluation<TTrigger>> EvaluateTriggers()
     {
         ThrowIfDisposed();
 
-        var isOutermost = TryStartQuery();
+        var isOutermost = TryStartQuery(isAsync: false, out var query);
 
         try
         {
@@ -557,10 +563,7 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
         }
         finally
         {
-            if (isOutermost)
-            {
-                ReleaseMachine();
-            }
+            EndQuery(isOutermost, query);
         }
     }
 
@@ -616,8 +619,8 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
     /// <returns>The evaluation. Its status is <see cref="TriggerStatus.Unhandled" /> when the state does not register the trigger.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="trigger" /> is <see langword="null" />.</exception>
     /// <exception cref="InvalidOperationException">
-    /// One of the trigger's guards in the current state is async, the call was made from a guard or a destination function, or
-    /// another thread is firing or evaluating a trigger.
+    /// One of the trigger's guards in the current state is async, the call was made from a guard or a destination function,
+    /// another thread is firing or evaluating a trigger, or an async firing or query has not finished.
     /// </exception>
     /// <exception cref="ObjectDisposedException">The machine is disposed.</exception>
     public TriggerEvaluation<TTrigger> EvaluateTrigger(TTrigger trigger)
@@ -645,8 +648,8 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
     /// </exception>
     /// <exception cref="ArgumentException">The trigger has a different payload type on this machine, or none.</exception>
     /// <exception cref="InvalidOperationException">
-    /// One of the trigger's guards in the current state is async, the call was made from a guard or a destination function, or
-    /// another thread is firing or evaluating a trigger.
+    /// One of the trigger's guards in the current state is async, the call was made from a guard or a destination function,
+    /// another thread is firing or evaluating a trigger, or an async firing or query has not finished.
     /// </exception>
     /// <exception cref="ObjectDisposedException">The machine is disposed.</exception>
     public TriggerEvaluation<TTrigger> EvaluateTrigger<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger, TPayload payload)
@@ -775,7 +778,9 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
     {
         var activeThreadId = Volatile.Read(ref _activeThreadId);
 
-        return activeThreadId > 0 && (activeThreadId != Environment.CurrentManagedThreadId || _isDeciding);
+        // An async query does nothing but run guards, so any call that meets one is from a guard or from outside it.
+        return activeThreadId == AsyncQueryId ||
+            (activeThreadId > 0 && (activeThreadId != Environment.CurrentManagedThreadId || _isDeciding));
     }
 
     private TriggerInput<TElement> Connect<TElement>(IObservable<TElement> source, Action<TElement> fire)
@@ -874,14 +879,15 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
         var activeThreadId = HoldMachine(holderId);
         var spinner = new SpinWait();
 
-        while (activeThreadId == AsyncFiringId)
+        while (activeThreadId is AsyncFiringId or AsyncQueryId)
         {
             if (TryQueueInAsyncFiring(trigger, payload, isInput, cancellationToken))
             {
                 return false;
             }
 
-            // That firing takes no more triggers and is about to release the machine, so this is an ordinary call.
+            // That firing takes no more triggers and is about to release the machine, so this is an ordinary call. The same
+            // goes for a query that has finished.
             spinner.SpinOnce();
             activeThreadId = HoldMachine(holderId);
         }
@@ -899,25 +905,38 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
     }
 
     // Returns false when the call was made from inside a firing: the query then runs inside that firing.
-    private bool TryStartQuery()
+    //
+    // The query is null unless an async firing has to know of it, or it is an async query that holds the machine. Whatever
+    // this returns, the caller ends the query with EndQuery.
+    private bool TryStartQuery(bool isAsync, out object? query)
     {
         var currentThreadId = Environment.CurrentManagedThreadId;
-        var activeThreadId = HoldMachine(currentThreadId);
+        var holderId = isAsync ? AsyncQueryId : currentThreadId;
+        var activeThreadId = HoldMachine(holderId);
         var spinner = new SpinWait();
 
-        while (activeThreadId == AsyncFiringId && !IsInsideAsyncFiring())
+        while (activeThreadId is AsyncFiringId or AsyncQueryId)
         {
-            // That firing has finished and is about to release the machine.
+            if (TryStartQueryInAsyncFiring(isAsync, out query))
+            {
+                return false;
+            }
+
+            // That firing or query has finished and is about to release the machine.
             spinner.SpinOnce();
-            activeThreadId = HoldMachine(currentThreadId);
+            activeThreadId = HoldMachine(holderId);
         }
 
         if (activeThreadId == 0)
         {
+            query = isAsync ? StartOutermostAsyncQuery() : null;
+
             return true;
         }
 
-        if (activeThreadId != currentThreadId && activeThreadId != AsyncFiringId)
+        query = null;
+
+        if (activeThreadId != currentThreadId)
         {
             throw new InvalidOperationException(
                 "Triggers cannot be evaluated: another thread is firing a trigger or running a query on this machine. " +
@@ -926,16 +945,34 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
 
         if (_isDeciding)
         {
-            throw new InvalidOperationException(
-                "Triggers cannot be evaluated from a guard or a destination function: they decide what a trigger does " +
-                "and must not ask about one. Evaluate triggers from an action or a subscriber.");
+            throw CreateQueryWhileDecidingException();
         }
 
         return false;
     }
 
+    private static InvalidOperationException CreateQueryWhileDecidingException()
+    {
+        return new InvalidOperationException(
+            "Triggers cannot be evaluated from a guard or a destination function: they decide what a trigger does " +
+            "and must not ask about one. Evaluate triggers from an action or a subscriber.");
+    }
+
+    private void EndQuery(bool isOutermost, object? query)
+    {
+        if (query is not null)
+        {
+            EndQueryInAsyncCall(isOutermost, query);
+        }
+
+        if (isOutermost)
+        {
+            ReleaseMachine();
+        }
+    }
+
     // Returns 0 when the caller now holds the machine and must release it, or else the id of the thread that does, or
-    // AsyncFiringId when an async firing does. The caller passes the id to hold it by.
+    // AsyncFiringId when an async firing does, or AsyncQueryId when an async query does. The caller passes the id to hold it by.
     private int HoldMachine(int holderId)
     {
         var activeThreadId = Interlocked.CompareExchange(ref _activeThreadId, holderId, 0);
@@ -1074,14 +1111,21 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
 
     private void EnqueueUnlessDeciding(TTrigger trigger, object? payload, bool isInput, CancellationToken cancellationToken)
     {
+        ThrowIfAQueryIsEvaluating(trigger);
+
         if (_isDeciding)
         {
-            throw new InvalidOperationException(
-                $"Trigger '{trigger}' cannot be fired from a guard or a destination function: they decide what a trigger does " +
-                "and must not fire one. Fire it from an action, where it is queued.");
+            throw CreateFireWhileDecidingException(trigger);
         }
 
         _queuedTriggers.Enqueue((trigger, payload, isInput, cancellationToken));
+    }
+
+    private static InvalidOperationException CreateFireWhileDecidingException(TTrigger trigger)
+    {
+        return new InvalidOperationException(
+            $"Trigger '{trigger}' cannot be fired from a guard or a destination function: they decide what a trigger does " +
+            "and must not fire one. Fire it from an action, where it is queued.");
     }
 
     private Subscription<IReadOnlyList<TriggerEvaluation<TTrigger>>> SubscribeToTriggerEvaluations(
@@ -1096,11 +1140,15 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
                 "and the stream runs guards without waiting for them. Call EvaluateTriggersAsync after FireAsync instead.");
         }
 
-        var isOutermost = TryStartQuery();
+        var isOutermost = TryStartQuery(isAsync: false, out var query);
 
         try
         {
             var evaluations = EvaluateAll();
+
+            // The guards have finished, so the observer may ask about a trigger or fire one.
+            StopEvaluating(query);
+
             var subscription = _triggerEvaluations.Add(observer);
 
             try
@@ -1125,10 +1173,7 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
         }
         finally
         {
-            if (isOutermost)
-            {
-                ReleaseMachine();
-            }
+            EndQuery(isOutermost, query);
         }
     }
 
@@ -1152,11 +1197,11 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
     }
 
     // The caller holds the machine.
-    private IReadOnlyList<TriggerEvaluation<TTrigger>> EvaluateAll()
+    private ReadOnlyCollection<TriggerEvaluation<TTrigger>> EvaluateAll()
     {
-        if (!_configurations.TryGetValue(State, out var configuration))
+        if (FindCurrentConfigurationOrDefault() is not { } configuration)
         {
-            return [];
+            return ReadOnlyCollection<TriggerEvaluation<TTrigger>>.Empty;
         }
 
         if (_hasAsyncGuards)
@@ -1164,7 +1209,21 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
             ThrowIfAGuardIsAsync(configuration);
         }
 
-        return [.. configuration.RegisteredTriggers.Select(trigger => Evaluate(trigger, null))];
+        var evaluations = new List<TriggerEvaluation<TTrigger>>();
+
+        foreach (var trigger in configuration.RegisteredTriggers)
+        {
+            evaluations.Add(Evaluate(configuration, trigger, null));
+        }
+
+        return evaluations.AsReadOnly();
+    }
+
+    // Read once for each query and from the stream, because work that an async firing started can ask while the firing commits a
+    // state.
+    private StateConfiguration<TState, TTrigger>? FindCurrentConfigurationOrDefault()
+    {
+        return _configurations.GetValueOrDefault(_states.Current);
     }
 
     // Asked before the first guard, so that a refused query has run none.
@@ -1188,26 +1247,23 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
 
     private TriggerEvaluation<TTrigger> RunQuery(TTrigger trigger, object? payload)
     {
-        var isOutermost = TryStartQuery();
+        var isOutermost = TryStartQuery(isAsync: false, out var query);
 
         try
         {
-            return Evaluate(trigger, payload);
+            return Evaluate(FindCurrentConfigurationOrDefault(), trigger, payload);
         }
         finally
         {
-            if (isOutermost)
-            {
-                ReleaseMachine();
-            }
+            EndQuery(isOutermost, query);
         }
     }
 
     // A null payload means that none was given, which is allowed here although the trigger could not be fired without it.
-    private TriggerEvaluation<TTrigger> Evaluate(TTrigger trigger, object? payload)
+    private TriggerEvaluation<TTrigger> Evaluate(StateConfiguration<TState, TTrigger>? configuration, TTrigger trigger,
+        object? payload)
     {
-        if (!_configurations.TryGetValue(State, out var configuration) ||
-            configuration.FindRegistrationsOrDefault(trigger) is not { } registrations)
+        if (configuration?.FindRegistrationsOrDefault(trigger) is not { } registrations)
         {
             return new TriggerEvaluation<TTrigger>(trigger, TriggerStatus.Unhandled, []);
         }
@@ -1220,6 +1276,12 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
         var registration = FindApplicableRegistration(registrations, payload, CancellationToken.None, out var failedGuards,
             out var dependsOnPayload);
 
+        return CreateEvaluation(trigger, registration, failedGuards, dependsOnPayload);
+    }
+
+    private static TriggerEvaluation<TTrigger> CreateEvaluation(TTrigger trigger, TriggerRegistration<TState, TTrigger>? registration,
+        IReadOnlyList<string> failedGuards, bool dependsOnPayload)
+    {
         var status = (registration, dependsOnPayload) switch
         {
             (not null, _) => TriggerStatus.Permitted,

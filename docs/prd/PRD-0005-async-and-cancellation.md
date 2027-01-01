@@ -1,7 +1,7 @@
 # Async and Cancellation PRD
 
 **Status:** In Progress
-**Last Updated:** 2027-01-01
+**Last Updated:** 2027-01-02
 **Feature ID:** 0005
 **Discovery:** complete
 **Builds on:** [PRD-0002](PRD-0002-core-transitions.md), [PRD-0003](PRD-0003-observable-surface.md), [PRD-0004](PRD-0004-introspection.md)
@@ -152,7 +152,7 @@ recorded in the public API files and XML documentation.
 - **H2.** A query from outside holds the machine until its task completes, so a firing or a query that overlaps it fails as in F1. Mistakes in the call throw at the call, as in C2.
 - **H3.** The token is checked before each guard, and passed to async ones. A token already cancelled runs nothing.
 - **H4.** An async query is allowed from an async action during `FireAsync`, and must be awaited there. One query runs at a time, so `Task.WhenAll` over two throws; `EvaluateTriggersAsync` asks about every trigger at once.
-- **H5.** When an action or a subscriber returns while a query it started is still running, the firing waits for that query to end and then throws `InvalidOperationException`, saying to await the query.
+- **H5.** When an action or a subscriber returns while a query it started is still running, the firing waits for that query to end and then throws `InvalidOperationException`, saying to await the query. This covers queries of both kinds, and subscribing to `TriggerEvaluations`, also from work that was not awaited. One that starts while the firing's own guards run throws.
 - **H6.** During a synchronous `Fire`, an async query follows D5: it answers without waiting when no async guard is involved, and otherwise throws.
 
 ### I. The definition

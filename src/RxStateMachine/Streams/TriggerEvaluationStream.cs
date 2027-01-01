@@ -58,6 +58,11 @@ internal sealed class TriggerEvaluationStream<TTrigger> : IObservable<IReadOnlyL
     internal bool HasSubscribers => _subscriptions.Current.Length > 0;
 
     /// <summary>
+    /// Gets the subscriptions held at this moment.
+    /// </summary>
+    internal Subscription<IReadOnlyList<TriggerEvaluation<TTrigger>>>[] CurrentSubscriptions => _subscriptions.Current;
+
+    /// <summary>
     /// Creates the stream.
     /// </summary>
     /// <param name="subscribe">

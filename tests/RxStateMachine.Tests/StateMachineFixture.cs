@@ -4252,30 +4252,36 @@ public partial class StateMachineFixture
 
     public class EvaluateTriggers : StateMachineFixture
     {
-        [Fact]
-        public void Should_Return_An_Empty_List_When_The_State_Is_Not_Configured()
+        [Theory]
+        [InlineData(QueryKind.Synchronous)]
+        [InlineData(QueryKind.Async)]
+        public async Task Should_Return_An_Empty_List_When_The_State_Is_Not_Configured(QueryKind kind)
         {
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
             machine.Configure(LightState.On).Permit(LightTrigger.SwitchOff, LightState.Off);
 
-            var evaluations = machine.EvaluateTriggers();
+            var evaluations = await EvaluateThrough(kind, machine);
 
             evaluations.ShouldBeEmpty();
         }
 
-        [Fact]
-        public void Should_Return_An_Empty_List_When_The_State_Has_Only_Actions()
+        [Theory]
+        [InlineData(QueryKind.Synchronous)]
+        [InlineData(QueryKind.Async)]
+        public async Task Should_Return_An_Empty_List_When_The_State_Has_Only_Actions(QueryKind kind)
         {
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
             machine.Configure(LightState.Off).OnEntryFrom(LightTrigger.SwitchOff, () => { });
 
-            var evaluations = machine.EvaluateTriggers();
+            var evaluations = await EvaluateThrough(kind, machine);
 
             evaluations.ShouldBeEmpty();
         }
 
-        [Fact]
-        public void Should_Return_Each_Trigger_Once_In_The_Order_First_Registered()
+        [Theory]
+        [InlineData(QueryKind.Synchronous)]
+        [InlineData(QueryKind.Async)]
+        public async Task Should_Return_Each_Trigger_Once_In_The_Order_First_Registered(QueryKind kind)
         {
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
 
@@ -4285,14 +4291,16 @@ public partial class StateMachineFixture
                 .PermitIf(LightTrigger.Toggle, LightState.Broken, () => true)
                 .Permit(LightTrigger.SwitchOn, LightState.On);
 
-            var evaluations = machine.EvaluateTriggers();
+            var evaluations = await EvaluateThrough(kind, machine);
 
             evaluations.Select(evaluation => evaluation.Trigger)
                 .ShouldBe([LightTrigger.Toggle, LightTrigger.Break, LightTrigger.SwitchOn]);
         }
 
-        [Fact]
-        public void Should_Give_The_Status_And_Failed_Guards_Of_Each_Trigger()
+        [Theory]
+        [InlineData(QueryKind.Synchronous)]
+        [InlineData(QueryKind.Async)]
+        public async Task Should_Give_The_Status_And_Failed_Guards_Of_Each_Trigger(QueryKind kind)
         {
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
             var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
@@ -4302,7 +4310,7 @@ public partial class StateMachineFixture
                 .PermitIf(LightTrigger.SwitchOn, LightState.On, () => false, "the light must have power")
                 .PermitIf(dim, LightState.On, brightness => brightness > 50);
 
-            var evaluations = machine.EvaluateTriggers();
+            var evaluations = await EvaluateThrough(kind, machine);
 
             evaluations.ShouldBe(
             [
@@ -4312,8 +4320,10 @@ public partial class StateMachineFixture
             ]);
         }
 
-        [Fact]
-        public void Should_Evaluate_Every_Kind_Of_Registration()
+        [Theory]
+        [InlineData(QueryKind.Synchronous)]
+        [InlineData(QueryKind.Async)]
+        public async Task Should_Evaluate_Every_Kind_Of_Registration(QueryKind kind)
         {
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
 
@@ -4325,7 +4335,7 @@ public partial class StateMachineFixture
                 .PermitReentryIf(LightTrigger.Break, () => false, "the bulb must be old")
                 .PermitDynamicIf(LightTrigger.SwitchOn, () => LightState.On, () => false, "the light must have power");
 
-            var evaluations = machine.EvaluateTriggers();
+            var evaluations = await EvaluateThrough(kind, machine);
 
             evaluations.ShouldBe(
             [
@@ -4338,13 +4348,15 @@ public partial class StateMachineFixture
             ]);
         }
 
-        [Fact]
-        public void Should_Evaluate_The_State_The_Machine_Is_In()
+        [Theory]
+        [InlineData(QueryKind.Synchronous)]
+        [InlineData(QueryKind.Async)]
+        public async Task Should_Evaluate_The_State_The_Machine_Is_In(QueryKind kind)
         {
             var machine = CreateSwitchableLight();
             machine.Fire(LightTrigger.SwitchOn);
 
-            var evaluations = machine.EvaluateTriggers();
+            var evaluations = await EvaluateThrough(kind, machine);
 
             evaluations.ShouldBe([new TriggerEvaluation<LightTrigger>(LightTrigger.SwitchOff, TriggerStatus.Permitted, [])]);
         }
@@ -4421,49 +4433,59 @@ public partial class StateMachineFixture
                 "Declare it with SetTriggerPayload<Int32>(Dim). (Parameter 'trigger')");
         }
 
-        [Fact]
-        public void Should_Be_Unhandled_When_The_State_Is_Not_Configured()
+        [Theory]
+        [InlineData(QueryKind.Synchronous)]
+        [InlineData(QueryKind.Async)]
+        public async Task Should_Be_Unhandled_When_The_State_Is_Not_Configured(QueryKind kind)
         {
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
 
-            var evaluation = machine.EvaluateTrigger(LightTrigger.SwitchOn);
+            var evaluation = await EvaluateThrough(kind, machine, LightTrigger.SwitchOn);
 
             evaluation.ShouldBe(new TriggerEvaluation<LightTrigger>(LightTrigger.SwitchOn, TriggerStatus.Unhandled, []));
         }
 
-        [Fact]
-        public void Should_Be_Unhandled_When_The_State_Does_Not_Register_The_Trigger()
+        [Theory]
+        [InlineData(QueryKind.Synchronous)]
+        [InlineData(QueryKind.Async)]
+        public async Task Should_Be_Unhandled_When_The_State_Does_Not_Register_The_Trigger(QueryKind kind)
         {
             var machine = CreateSwitchableLight();
 
-            var evaluation = machine.EvaluateTrigger(LightTrigger.SwitchOff);
+            var evaluation = await EvaluateThrough(kind, machine, LightTrigger.SwitchOff);
 
             evaluation.ShouldBe(new TriggerEvaluation<LightTrigger>(LightTrigger.SwitchOff, TriggerStatus.Unhandled, []));
         }
 
-        [Fact]
-        public void Should_Be_Unhandled_When_A_Payload_Is_Given_And_The_State_Does_Not_Register_The_Trigger()
+        [Theory]
+        [InlineData(QueryKind.Synchronous)]
+        [InlineData(QueryKind.Async)]
+        public async Task Should_Be_Unhandled_When_A_Payload_Is_Given_And_The_State_Does_Not_Register_The_Trigger(QueryKind kind)
         {
             var machine = CreateSwitchableLight();
             var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
 
-            var evaluation = machine.EvaluateTrigger(dim, 40);
+            var evaluation = await EvaluateThrough(kind, machine, dim, 40);
 
             evaluation.ShouldBe(new TriggerEvaluation<LightTrigger>(LightTrigger.Dim, TriggerStatus.Unhandled, []));
         }
 
-        [Fact]
-        public void Should_Be_Permitted_When_The_Registration_Has_No_Guard()
+        [Theory]
+        [InlineData(QueryKind.Synchronous)]
+        [InlineData(QueryKind.Async)]
+        public async Task Should_Be_Permitted_When_The_Registration_Has_No_Guard(QueryKind kind)
         {
             var machine = CreateSwitchableLight();
 
-            var evaluation = machine.EvaluateTrigger(LightTrigger.SwitchOn);
+            var evaluation = await EvaluateThrough(kind, machine, LightTrigger.SwitchOn);
 
             evaluation.ShouldBe(new TriggerEvaluation<LightTrigger>(LightTrigger.SwitchOn, TriggerStatus.Permitted, []));
         }
 
-        [Fact]
-        public void Should_Stop_At_The_First_Guard_That_Passes_And_Not_List_Those_That_Failed()
+        [Theory]
+        [InlineData(QueryKind.Synchronous)]
+        [InlineData(QueryKind.Async)]
+        public async Task Should_Stop_At_The_First_Guard_That_Passes_And_Not_List_Those_That_Failed(QueryKind kind)
         {
             var log = new List<string>();
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
@@ -4473,7 +4495,7 @@ public partial class StateMachineFixture
                 .PermitIf(LightTrigger.SwitchOn, LightState.Broken, () => Record("second", true))
                 .PermitIf(LightTrigger.SwitchOn, LightState.On, () => Record("third", true));
 
-            var evaluation = machine.EvaluateTrigger(LightTrigger.SwitchOn);
+            var evaluation = await EvaluateThrough(kind, machine, LightTrigger.SwitchOn);
 
             evaluation.ShouldBe(new TriggerEvaluation<LightTrigger>(LightTrigger.SwitchOn, TriggerStatus.Permitted, []));
             log.ShouldBe(["first", "second"]);
@@ -4485,8 +4507,10 @@ public partial class StateMachineFixture
             }
         }
 
-        [Fact]
-        public void Should_Be_Blocked_With_Every_Failed_Guard_In_Evaluation_Order()
+        [Theory]
+        [InlineData(QueryKind.Synchronous)]
+        [InlineData(QueryKind.Async)]
+        public async Task Should_Be_Blocked_With_Every_Failed_Guard_In_Evaluation_Order(QueryKind kind)
         {
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
 
@@ -4494,14 +4518,16 @@ public partial class StateMachineFixture
                 .PermitIf(LightTrigger.SwitchOn, LightState.On, () => false, "the light must have power")
                 .PermitIf(LightTrigger.SwitchOn, LightState.Broken, () => false, "the bulb must have failed");
 
-            var evaluation = machine.EvaluateTrigger(LightTrigger.SwitchOn);
+            var evaluation = await EvaluateThrough(kind, machine, LightTrigger.SwitchOn);
 
             evaluation.Status.ShouldBe(TriggerStatus.Blocked);
             evaluation.FailedGuards.ShouldBe(["the light must have power", "the bulb must have failed"]);
         }
 
-        [Fact]
-        public void Should_Be_Permitted_When_Only_The_Fallback_Applies()
+        [Theory]
+        [InlineData(QueryKind.Synchronous)]
+        [InlineData(QueryKind.Async)]
+        public async Task Should_Be_Permitted_When_Only_The_Fallback_Applies(QueryKind kind)
         {
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
 
@@ -4509,21 +4535,23 @@ public partial class StateMachineFixture
                 .PermitIf(LightTrigger.SwitchOn, LightState.On, () => false)
                 .PermitOtherwise(LightTrigger.SwitchOn, LightState.Broken);
 
-            var evaluation = machine.EvaluateTrigger(LightTrigger.SwitchOn);
+            var evaluation = await EvaluateThrough(kind, machine, LightTrigger.SwitchOn);
 
             evaluation.ShouldBe(new TriggerEvaluation<LightTrigger>(LightTrigger.SwitchOn, TriggerStatus.Permitted, []));
         }
 
         [Theory]
-        [InlineData(40, TriggerStatus.Blocked)]
-        [InlineData(60, TriggerStatus.Permitted)]
-        public void Should_Decide_With_The_Payload_As_Firing_Does(int brightness, TriggerStatus expected)
+        [InlineData(QueryKind.Synchronous, 40, TriggerStatus.Blocked)]
+        [InlineData(QueryKind.Synchronous, 60, TriggerStatus.Permitted)]
+        [InlineData(QueryKind.Async, 40, TriggerStatus.Blocked)]
+        [InlineData(QueryKind.Async, 60, TriggerStatus.Permitted)]
+        public async Task Should_Decide_With_The_Payload_As_Firing_Does(QueryKind kind, int brightness, TriggerStatus expected)
         {
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
             var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
             machine.Configure(LightState.Off).PermitIf(dim, LightState.On, level => level > 50, "the level must be over 50");
 
-            var evaluation = machine.EvaluateTrigger(dim, brightness);
+            var evaluation = await EvaluateThrough(kind, machine, dim, brightness);
             var transition = machine.Fire(dim, brightness);
 
             evaluation.Status.ShouldBe(expected);
@@ -4531,8 +4559,10 @@ public partial class StateMachineFixture
             (transition.Kind is TransitionKind.Blocked).ShouldBe(expected is TriggerStatus.Blocked);
         }
 
-        [Fact]
-        public void Should_Depend_On_The_Payload_And_Not_Run_The_Guard_When_The_Only_Guard_Needs_It()
+        [Theory]
+        [InlineData(QueryKind.Synchronous)]
+        [InlineData(QueryKind.Async)]
+        public async Task Should_Depend_On_The_Payload_And_Not_Run_The_Guard_When_The_Only_Guard_Needs_It(QueryKind kind)
         {
             var received = new List<int>();
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
@@ -4544,16 +4574,18 @@ public partial class StateMachineFixture
                 return true;
             });
 
-            var withoutPayload = machine.EvaluateTrigger(LightTrigger.Dim);
-            var withPayload = machine.EvaluateTrigger(dim, 40);
+            var withoutPayload = await EvaluateThrough(kind, machine, LightTrigger.Dim);
+            var withPayload = await EvaluateThrough(kind, machine, dim, 40);
 
             withoutPayload.ShouldBe(new TriggerEvaluation<LightTrigger>(LightTrigger.Dim, TriggerStatus.DependsOnPayload, []));
             withPayload.Status.ShouldBe(TriggerStatus.Permitted);
             received.ShouldBe([40]);
         }
 
-        [Fact]
-        public void Should_Be_Permitted_Without_The_Payload_When_A_Later_Guard_That_Needs_None_Passes()
+        [Theory]
+        [InlineData(QueryKind.Synchronous)]
+        [InlineData(QueryKind.Async)]
+        public async Task Should_Be_Permitted_Without_The_Payload_When_A_Later_Guard_That_Needs_None_Passes(QueryKind kind)
         {
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
             var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
@@ -4562,13 +4594,15 @@ public partial class StateMachineFixture
                 .PermitIf(dim, LightState.On, brightness => brightness > 50)
                 .PermitIf(LightTrigger.Dim, LightState.Broken, () => true);
 
-            var evaluation = machine.EvaluateTrigger(LightTrigger.Dim);
+            var evaluation = await EvaluateThrough(kind, machine, LightTrigger.Dim);
 
             evaluation.ShouldBe(new TriggerEvaluation<LightTrigger>(LightTrigger.Dim, TriggerStatus.Permitted, []));
         }
 
-        [Fact]
-        public void Should_Be_Permitted_Without_The_Payload_When_There_Is_A_Fallback()
+        [Theory]
+        [InlineData(QueryKind.Synchronous)]
+        [InlineData(QueryKind.Async)]
+        public async Task Should_Be_Permitted_Without_The_Payload_When_There_Is_A_Fallback(QueryKind kind)
         {
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
             var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
@@ -4577,40 +4611,46 @@ public partial class StateMachineFixture
                 .PermitIf(dim, LightState.On, brightness => brightness > 50)
                 .PermitOtherwise(LightTrigger.Dim, LightState.Broken);
 
-            var evaluation = machine.EvaluateTrigger(LightTrigger.Dim);
+            var evaluation = await EvaluateThrough(kind, machine, LightTrigger.Dim);
 
             evaluation.ShouldBe(new TriggerEvaluation<LightTrigger>(LightTrigger.Dim, TriggerStatus.Permitted, []));
         }
 
-        [Fact]
-        public void Should_Be_Permitted_Without_The_Payload_When_The_Registration_Has_No_Guard()
+        [Theory]
+        [InlineData(QueryKind.Synchronous)]
+        [InlineData(QueryKind.Async)]
+        public async Task Should_Be_Permitted_Without_The_Payload_When_The_Registration_Has_No_Guard(QueryKind kind)
         {
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
             machine.SetTriggerPayload<int>(LightTrigger.Dim);
             machine.Configure(LightState.Off).Permit(LightTrigger.Dim, LightState.On);
 
-            var evaluation = machine.EvaluateTrigger(LightTrigger.Dim);
+            var evaluation = await EvaluateThrough(kind, machine, LightTrigger.Dim);
             var fire = () => machine.Fire(LightTrigger.Dim);
 
             evaluation.ShouldBe(new TriggerEvaluation<LightTrigger>(LightTrigger.Dim, TriggerStatus.Permitted, []));
             fire.ShouldThrow<ArgumentException>();
         }
 
-        [Fact]
-        public void Should_Be_Blocked_Without_The_Payload_When_No_Guard_Needs_It_And_All_Fail()
+        [Theory]
+        [InlineData(QueryKind.Synchronous)]
+        [InlineData(QueryKind.Async)]
+        public async Task Should_Be_Blocked_Without_The_Payload_When_No_Guard_Needs_It_And_All_Fail(QueryKind kind)
         {
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
             machine.SetTriggerPayload<int>(LightTrigger.Dim);
             machine.Configure(LightState.Off).PermitIf(LightTrigger.Dim, LightState.On, () => false, "the light must have power");
 
-            var evaluation = machine.EvaluateTrigger(LightTrigger.Dim);
+            var evaluation = await EvaluateThrough(kind, machine, LightTrigger.Dim);
 
             evaluation.ShouldBe(
                 new TriggerEvaluation<LightTrigger>(LightTrigger.Dim, TriggerStatus.Blocked, ["the light must have power"]));
         }
 
-        [Fact]
-        public void Should_Depend_On_The_Payload_And_Not_List_A_Guard_That_Failed_Without_It()
+        [Theory]
+        [InlineData(QueryKind.Synchronous)]
+        [InlineData(QueryKind.Async)]
+        public async Task Should_Depend_On_The_Payload_And_Not_List_A_Guard_That_Failed_Without_It(QueryKind kind)
         {
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
             var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
@@ -4619,7 +4659,7 @@ public partial class StateMachineFixture
                 .PermitIf(LightTrigger.Dim, LightState.Broken, () => false, "the bulb must have failed")
                 .PermitIf(dim, LightState.On, brightness => brightness > 50);
 
-            var evaluation = machine.EvaluateTrigger(LightTrigger.Dim);
+            var evaluation = await EvaluateThrough(kind, machine, LightTrigger.Dim);
 
             evaluation.ShouldBe(new TriggerEvaluation<LightTrigger>(LightTrigger.Dim, TriggerStatus.DependsOnPayload, []));
         }
@@ -4627,8 +4667,10 @@ public partial class StateMachineFixture
 
     public class Queries : StateMachineFixture
     {
-        [Fact]
-        public void Should_Run_No_Action_Or_Destination_Function()
+        [Theory]
+        [InlineData(QueryKind.Synchronous)]
+        [InlineData(QueryKind.Async)]
+        public async Task Should_Run_No_Action_Or_Destination_Function(QueryKind kind)
         {
             var log = new List<string>();
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
@@ -4640,8 +4682,8 @@ public partial class StateMachineFixture
 
             machine.Configure(LightState.On).OnEntry(() => log.Add("entry"));
 
-            machine.EvaluateTriggers();
-            machine.EvaluateTrigger(LightTrigger.Toggle);
+            await EvaluateThrough(kind, machine);
+            await EvaluateThrough(kind, machine, LightTrigger.Toggle);
 
             log.ShouldBeEmpty();
 
@@ -4657,8 +4699,10 @@ public partial class StateMachineFixture
             }
         }
 
-        [Fact]
-        public void Should_Leave_The_State_Unchanged_And_Notify_No_Stream()
+        [Theory]
+        [InlineData(QueryKind.Synchronous)]
+        [InlineData(QueryKind.Async)]
+        public async Task Should_Leave_The_State_Unchanged_And_Notify_No_Stream(QueryKind kind)
         {
             var states = new List<LightState>();
             var transitions = new List<Transition<LightState, LightTrigger>>();
@@ -4667,8 +4711,8 @@ public partial class StateMachineFixture
             using var transitionedSubscription = machine.Transitioned.Subscribe(transitions.Add);
             using var completedSubscription = machine.TransitionCompleted.Subscribe(transitions.Add);
 
-            machine.EvaluateTriggers();
-            machine.EvaluateTrigger(LightTrigger.SwitchOn);
+            await EvaluateThrough(kind, machine);
+            await EvaluateThrough(kind, machine, LightTrigger.SwitchOn);
 
             machine.State.ShouldBe(LightState.Off);
             states.ShouldBe([LightState.Off]);
@@ -4680,28 +4724,32 @@ public partial class StateMachineFixture
             transitions.Count.ShouldBe(2);
         }
 
-        [Fact]
-        public void Should_Leave_Configuration_Open()
+        [Theory]
+        [InlineData(QueryKind.Synchronous)]
+        [InlineData(QueryKind.Async)]
+        public async Task Should_Leave_Configuration_Open(QueryKind kind)
         {
             var machine = CreateSwitchableLight();
 
-            machine.EvaluateTriggers();
-            machine.EvaluateTrigger(LightTrigger.SwitchOn);
+            await EvaluateThrough(kind, machine);
+            await EvaluateThrough(kind, machine, LightTrigger.SwitchOn);
             machine.Configure(LightState.Off).Permit(LightTrigger.Break, LightState.Broken);
 
-            machine.EvaluateTrigger(LightTrigger.Break).Status.ShouldBe(TriggerStatus.Permitted);
+            (await EvaluateThrough(kind, machine, LightTrigger.Break)).Status.ShouldBe(TriggerStatus.Permitted);
         }
 
-        [Fact]
-        public void Should_Run_The_Guards_Afresh_Each_Time()
+        [Theory]
+        [InlineData(QueryKind.Synchronous)]
+        [InlineData(QueryKind.Async)]
+        public async Task Should_Run_The_Guards_Afresh_Each_Time(QueryKind kind)
         {
             var hasPower = false;
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
             machine.Configure(LightState.Off).PermitIf(LightTrigger.SwitchOn, LightState.On, () => hasPower);
 
-            var before = machine.EvaluateTriggers();
+            var before = await EvaluateThrough(kind, machine);
             hasPower = true;
-            var after = machine.EvaluateTriggers();
+            var after = await EvaluateThrough(kind, machine);
 
             before.Single().Status.ShouldBe(TriggerStatus.Blocked);
             after.Single().Status.ShouldBe(TriggerStatus.Permitted);
@@ -6744,6 +6792,37 @@ public partial class StateMachineFixture
         {
             FiringMember.Fire => machine.Fire(trigger),
             FiringMember.FireAsync => await machine.FireAsync(trigger, TestContext.Current.CancellationToken)
+        };
+    }
+
+    // Asks through either form, so that a rule both follow is stated once.
+    private static async Task<IReadOnlyList<TriggerEvaluation<LightTrigger>>> EvaluateThrough(QueryKind kind,
+        StateMachine<LightState, LightTrigger> machine)
+    {
+        return kind switch
+        {
+            QueryKind.Synchronous => machine.EvaluateTriggers(),
+            QueryKind.Async => await machine.EvaluateTriggersAsync(TestContext.Current.CancellationToken)
+        };
+    }
+
+    private static async Task<TriggerEvaluation<LightTrigger>> EvaluateThrough(QueryKind kind,
+        StateMachine<LightState, LightTrigger> machine, LightTrigger trigger)
+    {
+        return kind switch
+        {
+            QueryKind.Synchronous => machine.EvaluateTrigger(trigger),
+            QueryKind.Async => await machine.EvaluateTriggerAsync(trigger, TestContext.Current.CancellationToken)
+        };
+    }
+
+    private static async Task<TriggerEvaluation<LightTrigger>> EvaluateThrough(QueryKind kind,
+        StateMachine<LightState, LightTrigger> machine, TriggerWithPayload<LightTrigger, int> trigger, int payload)
+    {
+        return kind switch
+        {
+            QueryKind.Synchronous => machine.EvaluateTrigger(trigger, payload),
+            QueryKind.Async => await machine.EvaluateTriggerAsync(trigger, payload, TestContext.Current.CancellationToken)
         };
     }
 

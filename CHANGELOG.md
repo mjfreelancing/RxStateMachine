@@ -153,5 +153,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   need async work. A call from outside to fire or evaluate a trigger throws `InvalidOperationException` until the task completes,
   even on the thread that started the firing; a trigger from a connected source is reported to `Errors` instead. Work that an
   action started and did not await counts as inside until then, and as outside afterwards.
+- `StateMachine<TState, TTrigger>.EvaluateTriggersAsync` and `EvaluateTriggerAsync`, which give the answers of `EvaluateTriggers` and
+  `EvaluateTrigger` and wait for async guards. They work on any machine and take a `CancellationToken`, which is checked before each
+  guard. A mistake in the call itself is thrown by the call; everything else arrives when the task is awaited.
+- Until the task of an async query completes, a call from outside to fire or evaluate a trigger, or to configure the machine, throws
+  `InvalidOperationException`; a trigger from a connected source is reported to `Errors` instead.
+- An async action can await an async query during `FireAsync`. One query runs at a time; a second one throws. When an action or a
+  subscriber returns while a query it started is still running, the firing waits for the query to end and then throws
+  `InvalidOperationException`. That includes a query, synchronous or async, made by work that was not awaited, so no two guards
+  run at once. During `Fire` an async query answers without waiting, and throws when a guard it asks about is async.
 
 [Unreleased]: https://github.com/mjfreelancing/RxStateMachine/commits/main/
