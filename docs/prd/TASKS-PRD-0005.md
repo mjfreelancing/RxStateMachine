@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0005-async-and-cancellation.md`
 - Status: In Progress
 - Started: 2027-01-01
-- Progress: 6/69
+- Progress: 12/69
 
 ## Settled for delivery
 
@@ -133,15 +133,16 @@ unless another fixture is named.
 - Touches: `StateMachine.cs`, `StateMachine.Async.cs`, `StateConfiguration.cs`, new `StateConfiguration.Async.cs`,
   `ConfiguredAction.cs`; both fixtures, new `StateConfigurationFixture.Async.cs`.
 - Validation: `dotnet test RxStateMachine.slnx`
-- Progress: 0/6 complete
-- Notes: 8 overloads.
+- Progress: 6/6 complete
+- Notes: 8 overloads. The check in `Fire` adds 1 to 3 ns to a transition of about 37 ns, and allocates nothing, measured against
+  the commit before this stage on both targets. It reads two flags; looking the trigger up every time cost 6 ns.
 
-- [ ] 2.1 **Tests (red)** — `StateConfigurationFixture`, for each method: `null` arguments, a blank description, the source text by default, and the closing rule
-- [ ] 2.2 **Tests (red)** — running: what each delegate receives; synchronous and async actions mixed, in registration order, each finished before the next starts; an exception before and after an `await`; `null` instead of a task; an `OperationCanceledException` the caller did not cause
-- [ ] 2.3 **Tests (red)** — `Fire`: refused before any action for an async exit or entry action, one that never waits included, with the state unchanged and the whole message asserted; not refused for an entry action limited to another trigger, or async work elsewhere; configuration has closed. Notifications keep their order after a wait, and a synchronization context is not captured
-- [ ] 2.4 **Green** — the methods, the stored delegate and the check before the first action
-- [ ] 2.5 Public API file, XML documentation and `CHANGELOG.md` updated
-- [ ] 2.6 Run the whole suite and format the changed files
+- [x] 2.1 **Tests (red)** — `StateConfigurationFixture`, for each method: `null` arguments, a blank description, the source text by default, and the closing rule
+- [x] 2.2 **Tests (red)** — running: what each delegate receives; synchronous and async actions mixed, in registration order, each finished before the next starts; an exception before and after an `await`; `null` instead of a task; an `OperationCanceledException` the caller did not cause
+- [x] 2.3 **Tests (red)** — `Fire`: refused before any action for an async exit or entry action, one that never waits included, with the state unchanged and the whole message asserted; not refused for an entry action limited to another trigger, or async work elsewhere; configuration has closed. Notifications keep their order after a wait, and a synchronization context is not captured
+- [x] 2.4 **Green** — the methods, the stored delegate and the check before the first action
+- [x] 2.5 Public API file, XML documentation and `CHANGELOG.md` updated
+- [x] 2.6 Run the whole suite and format the changed files
 
 ## Stage 3 — Inside and outside a firing that waits
 

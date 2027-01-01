@@ -25,6 +25,11 @@ namespace RxStateMachine.Configuration;
 /// progress.
 /// </para>
 /// <para>
+/// A method whose name ends in <c>Async</c> adds async work, which the machine waits for before its next step. Synchronous and
+/// async actions can be mixed. A trigger that needs async work is fired with
+/// <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />.
+/// </para>
+/// <para>
 /// Configuration closes at the machine's first call to fire a trigger that passes its argument checks; every
 /// configuration method throws <see cref="InvalidOperationException" /> after that, and while the machine's triggers are
 /// being evaluated.
@@ -2154,11 +2159,12 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     /// Runs this state's exit actions in registration order. An exception propagates and skips the rest.
     /// </summary>
     /// <param name="transition">The transition in progress.</param>
+    /// <remarks>An async action has no synchronous form to run: the caller refuses the trigger before it gets here.</remarks>
     internal void RunExitActions(Transition<TState, TTrigger> transition)
     {
         foreach (var exitAction in _exitActions)
         {
-            exitAction.Action.Invoke(transition);
+            exitAction.Action?.Invoke(transition);
         }
     }
 
@@ -2167,18 +2173,19 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     /// order. An exception propagates and skips the rest.
     /// </summary>
     /// <param name="transition">The transition in progress.</param>
+    /// <remarks>An async action has no synchronous form to run: the caller refuses the trigger before it gets here.</remarks>
     internal void RunEntryActions(Transition<TState, TTrigger> transition)
     {
         foreach (var entryAction in _entryActions)
         {
-            entryAction.Action.Invoke(transition);
+            entryAction.Action?.Invoke(transition);
         }
 
         if (_entryActionsByTrigger.TryGetValue(transition.Trigger, out var entryActionsForTrigger))
         {
             foreach (var entryAction in entryActionsForTrigger)
             {
-                entryAction.Action.Invoke(transition);
+                entryAction.Action?.Invoke(transition);
             }
         }
     }
@@ -2293,6 +2300,12 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         _machine.ThrowIfCannotConfigure(State);
 
         _entryActions.Add(entryAction);
+
+        if (entryAction.AsyncAction is not null)
+        {
+            HasAsyncEntryActions = true;
+            _hasAsyncEntryActionForEveryTrigger = true;
+        }
         _entryActionDefinitions.Add(new ActionDefinition<TTrigger>(entryAction.Description, []));
 
         return this;
@@ -2313,6 +2326,12 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         _entryActionDefinitions.Add(new ActionDefinition<TTrigger>(entryAction.Description, [trigger]));
         _machine.RecordNames(trigger, []);
 
+        if (entryAction.AsyncAction is not null)
+        {
+            HasAsyncEntryActions = true;
+            _triggersWithAsyncEntryActions.Add(trigger);
+        }
+
         return this;
     }
 
@@ -2321,6 +2340,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         _machine.ThrowIfCannotConfigure(State);
 
         _exitActions.Add(exitAction);
+        HasAsyncExitActions |= exitAction.AsyncAction is not null;
 
         return this;
     }

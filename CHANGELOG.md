@@ -123,5 +123,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `RxStateMachine.Configuration` (`StateConfiguration`), `RxStateMachine.Transitions` (`Transition` and `TransitionKind`),
   `RxStateMachine.Triggers` (`TriggerWithPayload`, `TriggerEvaluation` and `TriggerStatus`) and `RxStateMachine.Definitions`
   (the types that describe a machine).
+- `OnEntryAsync`, `OnEntryFromAsync` and `OnExitAsync`, which add actions that the machine waits for. Each async action returns a
+  `Task` and receives what its synchronous form can receive, followed by the `CancellationToken` given to `FireAsync`. Synchronous
+  and async actions can be mixed, and each finishes before the next starts. One that returns `null` instead of a task fails the
+  firing.
+- `Fire` throws `InvalidOperationException` when the trigger would run an async action, before any action has run. Triggers that
+  need none can still be fired with it on the same machine.
 
 [Unreleased]: https://github.com/mjfreelancing/RxStateMachine/commits/main/

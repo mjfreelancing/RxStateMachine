@@ -382,7 +382,7 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
     /// unchanged.
     /// </exception>
     /// <exception cref="InvalidOperationException">
-    /// The current state has no registration for the trigger, a destination function returned
+    /// The current state has no registration for the trigger, an action that would run is async, a destination function returned
     /// <see langword="null" /> or a state missing from its possible destinations, the call was made from a guard or a
     /// destination function, or another thread is firing or evaluating a trigger on this machine. The trigger that
     /// failed leaves the state unchanged; when it was queued from an action, what the triggers before it did stays.
@@ -420,7 +420,7 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
     /// unchanged.
     /// </exception>
     /// <exception cref="InvalidOperationException">
-    /// The current state has no registration for the trigger, a destination function returned
+    /// The current state has no registration for the trigger, an action that would run is async, a destination function returned
     /// <see langword="null" /> or a state missing from its possible destinations, the call was made from a guard or a
     /// destination function, or another thread is firing or evaluating a trigger on this machine. The trigger that
     /// failed leaves the state unchanged; when it was queued from an action, what the triggers before it did stays.
@@ -1142,7 +1142,7 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
             var internalTransition = new Transition<TState, TTrigger>(source, source, trigger, TransitionKind.Internal, payload,
                 failedGuards);
 
-            registration.TransitionAction?.Action.Invoke(internalTransition);
+            registration.TransitionAction?.Action?.Invoke(internalTransition);
             NotifyTriggerEvaluations();
 
             return internalTransition;
@@ -1151,15 +1151,21 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
         var destination = SelectDestination(registration, source, payload);
         var transition = CreateTransition(registration, trigger, source, destination, payload, failedGuards);
 
+        // Configuration is closed, so what is looked up here still holds after the commit.
+        _configurations.TryGetValue(destination, out var destinationConfiguration);
+
+        // Every firing asks this, so only two flags are read when neither state has async actions.
+        if (sourceConfiguration.HasAsyncExitActions || destinationConfiguration is { HasAsyncEntryActions: true })
+        {
+            ThrowIfAnActionIsAsync(transition, sourceConfiguration, destinationConfiguration);
+        }
+
         sourceConfiguration.RunExitActions(transition);
-        registration.TransitionAction?.Action.Invoke(transition);
+        registration.TransitionAction?.Action?.Invoke(transition);
 
         Commit(transition);
 
-        if (_configurations.TryGetValue(destination, out var destinationConfiguration))
-        {
-            destinationConfiguration.RunEntryActions(transition);
-        }
+        destinationConfiguration?.RunEntryActions(transition);
 
         _transitionCompleted.Notify(transition);
         NotifyTriggerEvaluations();
@@ -1217,6 +1223,30 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
         var kind = EqualityComparer<TState>.Default.Equals(destination, source) ? TransitionKind.Reentered : TransitionKind.Transitioned;
 
         return new Transition<TState, TTrigger>(source, destination, trigger, kind, payload, failedGuards);
+    }
+
+    // Asked before the first action, so that refusing the trigger leaves nothing half done. What the configuration says decides,
+    // whether or not the action would have to wait.
+    private static void ThrowIfAnActionIsAsync(Transition<TState, TTrigger> transition,
+        StateConfiguration<TState, TTrigger> sourceConfiguration, StateConfiguration<TState, TTrigger>? destinationConfiguration)
+    {
+        if (sourceConfiguration.HasAsyncExitActions)
+        {
+            throw CreateNeedsAsyncException(transition, $"an exit action of state '{transition.Source}'");
+        }
+
+        if (destinationConfiguration is not null && destinationConfiguration.RunsAsyncEntryActionsFor(transition.Trigger))
+        {
+            throw CreateNeedsAsyncException(transition, $"an entry action of state '{transition.Destination}'");
+        }
+    }
+
+    private static InvalidOperationException CreateNeedsAsyncException(Transition<TState, TTrigger> transition, string asyncWork)
+    {
+        return new InvalidOperationException(
+            $"Trigger '{transition.Trigger}' needs async work in state '{transition.Source}', so Fire cannot run it: " +
+            $"{asyncWork} is async. " +
+            "No action has run and the state is unchanged. Use FireAsync instead.");
     }
 
     // Moves the machine to the destination, and notifies the streams that report the move.

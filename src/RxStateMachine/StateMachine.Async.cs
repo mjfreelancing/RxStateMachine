@@ -32,8 +32,8 @@ public sealed partial class StateMachine<TState, TTrigger>
     /// </remarks>
     /// <param name="trigger">The trigger to fire.</param>
     /// <param name="cancellationToken">
-    /// A token for this call only. When it is already cancelled the task is cancelled, nothing runs, no trigger is queued and
-    /// configuration stays open.
+    /// A token for this call only, which every async action receives. When it is already cancelled the task is cancelled, nothing
+    /// runs, no trigger is queued and configuration stays open.
     /// </param>
     /// <returns>
     /// A task that gives the transition the trigger caused, the blocked result, or a result of kind
@@ -67,8 +67,8 @@ public sealed partial class StateMachine<TState, TTrigger>
     /// <param name="trigger">The trigger, as the descriptor <see cref="SetTriggerPayload{TPayload}(TTrigger)" /> returned.</param>
     /// <param name="payload">The payload.</param>
     /// <param name="cancellationToken">
-    /// A token for this call only. When it is already cancelled the task is cancelled, nothing runs, no trigger is queued and
-    /// configuration stays open.
+    /// A token for this call only, which every async action receives. When it is already cancelled the task is cancelled, nothing
+    /// runs, no trigger is queued and configuration stays open.
     /// </param>
     /// <returns>
     /// A task that gives the transition the trigger caused, the blocked result, or a result of kind
@@ -116,16 +116,17 @@ public sealed partial class StateMachine<TState, TTrigger>
             return Task.FromResult(queuedTransition);
         }
 
-        return RunFiringAsync(trigger, payload);
+        return RunFiringAsync(trigger, payload, cancellationToken);
     }
 
     // The caller has started the firing, and this ends it.
-    private async Task<Transition<TState, TTrigger>> RunFiringAsync(TTrigger trigger, object? payload)
+    private async Task<Transition<TState, TTrigger>> RunFiringAsync(TTrigger trigger, object? payload,
+        CancellationToken cancellationToken)
     {
         try
         {
-            var transition = await RunTriggerAsync(trigger, payload).ConfigureAwait(false);
-            await RunQueuedTriggersAsync().ConfigureAwait(false);
+            var transition = await RunTriggerAsync(trigger, payload, cancellationToken).ConfigureAwait(false);
+            await RunQueuedTriggersAsync(cancellationToken).ConfigureAwait(false);
 
             return transition;
         }
@@ -135,27 +136,27 @@ public sealed partial class StateMachine<TState, TTrigger>
         }
     }
 
-    private async ValueTask RunQueuedTriggersAsync()
+    private async ValueTask RunQueuedTriggersAsync(CancellationToken cancellationToken)
     {
         // A loop, not recursion, for the reason RunQueuedTriggers gives.
         while (!_isDisposeRequested && _queuedTriggers.TryDequeue(out var queued))
         {
             if (queued.IsInput)
             {
-                await RunInputTriggerAsync(queued.Trigger, queued.Payload).ConfigureAwait(false);
+                await RunInputTriggerAsync(queued.Trigger, queued.Payload, cancellationToken).ConfigureAwait(false);
             }
             else
             {
-                await RunTriggerAsync(queued.Trigger, queued.Payload).ConfigureAwait(false);
+                await RunTriggerAsync(queued.Trigger, queued.Payload, cancellationToken).ConfigureAwait(false);
             }
         }
     }
 
-    private async ValueTask RunInputTriggerAsync(TTrigger trigger, object? payload)
+    private async ValueTask RunInputTriggerAsync(TTrigger trigger, object? payload, CancellationToken cancellationToken)
     {
         try
         {
-            await RunTriggerAsync(trigger, payload).ConfigureAwait(false);
+            await RunTriggerAsync(trigger, payload, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception)
         {
@@ -169,7 +170,8 @@ public sealed partial class StateMachine<TState, TTrigger>
         }
     }
 
-    private async ValueTask<Transition<TState, TTrigger>> RunTriggerAsync(TTrigger trigger, object? payload)
+    private async ValueTask<Transition<TState, TTrigger>> RunTriggerAsync(TTrigger trigger, object? payload,
+        CancellationToken cancellationToken)
     {
         var source = State;
         var registrations = GetRegistrations(trigger, source, out var sourceConfiguration);
@@ -185,7 +187,7 @@ public sealed partial class StateMachine<TState, TTrigger>
             var internalTransition = new Transition<TState, TTrigger>(source, source, trigger, TransitionKind.Internal, payload,
                 failedGuards);
 
-            await RunTransitionActionAsync(registration, internalTransition).ConfigureAwait(false);
+            await RunTransitionActionAsync(registration, internalTransition, cancellationToken).ConfigureAwait(false);
             NotifyTriggerEvaluations();
 
             return internalTransition;
@@ -194,14 +196,14 @@ public sealed partial class StateMachine<TState, TTrigger>
         var destination = SelectDestination(registration, source, payload);
         var transition = CreateTransition(registration, trigger, source, destination, payload, failedGuards);
 
-        await sourceConfiguration.RunExitActionsAsync(transition).ConfigureAwait(false);
-        await RunTransitionActionAsync(registration, transition).ConfigureAwait(false);
+        await sourceConfiguration.RunExitActionsAsync(transition, cancellationToken).ConfigureAwait(false);
+        await RunTransitionActionAsync(registration, transition, cancellationToken).ConfigureAwait(false);
 
         Commit(transition);
 
         if (_configurations.TryGetValue(destination, out var destinationConfiguration))
         {
-            await destinationConfiguration.RunEntryActionsAsync(transition).ConfigureAwait(false);
+            await destinationConfiguration.RunEntryActionsAsync(transition, cancellationToken).ConfigureAwait(false);
         }
 
         _transitionCompleted.Notify(transition);
@@ -211,8 +213,10 @@ public sealed partial class StateMachine<TState, TTrigger>
     }
 
     private static ValueTask RunTransitionActionAsync(TriggerRegistration<TState, TTrigger> registration,
-        Transition<TState, TTrigger> transition)
+        Transition<TState, TTrigger> transition, CancellationToken cancellationToken)
     {
-        return registration.TransitionAction is null ? ValueTask.CompletedTask : registration.TransitionAction.RunAsync(transition);
+        return registration.TransitionAction is null
+            ? ValueTask.CompletedTask
+            : registration.TransitionAction.RunAsync(transition, cancellationToken);
     }
 }

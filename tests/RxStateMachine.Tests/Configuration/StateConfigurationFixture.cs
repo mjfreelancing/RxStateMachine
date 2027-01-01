@@ -6,7 +6,7 @@ using Shouldly;
 
 namespace RxStateMachine.Tests.Configuration;
 
-public class StateConfigurationFixture
+public partial class StateConfigurationFixture
 {
     public class Permit : StateConfigurationFixture
     {
@@ -2398,6 +2398,46 @@ public class StateConfigurationFixture
                 "_ => { }", null,
                 (configuration, _) => configuration.OnExit(_ => { }),
                 (configuration, _, description) => configuration.OnExit(_ => { },
+                    actionDescription: description)),
+            ["OnEntryAsync"] = new(
+                "_ => Task.CompletedTask", null,
+                (configuration, _) => configuration.OnEntryAsync(_ => Task.CompletedTask),
+                (configuration, _, description) => configuration.OnEntryAsync(_ => Task.CompletedTask,
+                    actionDescription: description)),
+            ["OnEntryAsync receiving the transition"] = new(
+                "(_, _) => Task.CompletedTask", null,
+                (configuration, _) => configuration.OnEntryAsync((_, _) => Task.CompletedTask),
+                (configuration, _, description) => configuration.OnEntryAsync((_, _) => Task.CompletedTask,
+                    actionDescription: description)),
+            ["OnEntryFromAsync"] = new(
+                "_ => Task.CompletedTask", null,
+                (configuration, _) => configuration.OnEntryFromAsync(LightTrigger.Toggle, _ => Task.CompletedTask),
+                (configuration, _, description) => configuration.OnEntryFromAsync(LightTrigger.Toggle, _ => Task.CompletedTask,
+                    actionDescription: description)),
+            ["OnEntryFromAsync receiving the transition"] = new(
+                "(_, _) => Task.CompletedTask", null,
+                (configuration, _) => configuration.OnEntryFromAsync(LightTrigger.Toggle, (_, _) => Task.CompletedTask),
+                (configuration, _, description) => configuration.OnEntryFromAsync(LightTrigger.Toggle, (_, _) => Task.CompletedTask,
+                    actionDescription: description)),
+            ["OnEntryFromAsync receiving the payload"] = new(
+                "(_, _) => Task.CompletedTask", null,
+                (configuration, dim) => configuration.OnEntryFromAsync(dim, (_, _) => Task.CompletedTask),
+                (configuration, dim, description) => configuration.OnEntryFromAsync(dim, (_, _) => Task.CompletedTask,
+                    actionDescription: description)),
+            ["OnEntryFromAsync receiving the payload and transition"] = new(
+                "(_, _, _) => Task.CompletedTask", null,
+                (configuration, dim) => configuration.OnEntryFromAsync(dim, (_, _, _) => Task.CompletedTask),
+                (configuration, dim, description) => configuration.OnEntryFromAsync(dim, (_, _, _) => Task.CompletedTask,
+                    actionDescription: description)),
+            ["OnExitAsync"] = new(
+                "_ => Task.CompletedTask", null,
+                (configuration, _) => configuration.OnExitAsync(_ => Task.CompletedTask),
+                (configuration, _, description) => configuration.OnExitAsync(_ => Task.CompletedTask,
+                    actionDescription: description)),
+            ["OnExitAsync receiving the transition"] = new(
+                "(_, _) => Task.CompletedTask", null,
+                (configuration, _) => configuration.OnExitAsync((_, _) => Task.CompletedTask),
+                (configuration, _, description) => configuration.OnExitAsync((_, _) => Task.CompletedTask,
                     actionDescription: description)),
         };
 
