@@ -304,9 +304,9 @@ Filled in with test names as delivery proceeds. Until then, each group names how
 
   using var order = new StateMachine<string, string>("Draft");
   order.Configure("Draft").Permit("Submit", "Submitted");
-  order.Configure("Submitted").OnEntryAsync(async cancellationToken =>
+  order.Configure("Submitted").OnEntryAsync(async token =>
   {
-      await Task.Delay(500, cancellationToken);
+      await Task.Delay(500, token);
       Console.WriteLine("Saved.");
   });
 
@@ -317,7 +317,7 @@ Filled in with test names as delivery proceeds. Until then, each group names how
   Expected: it builds with no warnings, and prints `Saved.` after about half a second, then `The order is Submitted.` In the package readme, the table under Getting started has a row for async work, and its links open.
 - **A2 — IntelliSense.** Hover over `FireAsync` and `OnEntryAsync` in that code. Then type `order.Configure("Draft").PermitDynamicIfAsync(` and step through the overloads.
   Expected: `FireAsync` says what cancelling does and which exceptions it throws, and each overload's parameters make clear what is async.
-- **A3 — The mistakes.** In A1's code, change `OnEntryAsync(async cancellationToken =>` to `OnEntry(async () =>`, remove the token from `Task.Delay`, and run it. Undo that, change `await order.FireAsync("Submit")` to `order.Fire("Submit")`, and run it again.
+- **A3 — The mistakes.** In A1's code, change `OnEntryAsync(async token =>` to `OnEntry(async () =>`, remove the token from `Task.Delay`, and run it. Undo that, change `await order.FireAsync("Submit")` to `order.Fire("Submit")`, and run it again.
   Expected: each throws, and the message alone is enough to correct the code.
 
 ### B. Documentation

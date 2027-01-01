@@ -30,11 +30,11 @@ the rule document is not agreed: ask before adopting one.
 - In a wrapped condition, `&&` / `||` end the line.
 - Member order: nested types, constants, static readonly fields, readonly dependency fields, other fields, properties, constructors, then methods public → protected → internal → private.
 - Chain constructor overloads to one main constructor; declare backing fields in parameter order.
-- Spell names out, lambda parameters included (`transition => …`, never `x => …`); accepted short forms are `config`, `info`, `max`/`min`, `id`, `kvp`, and `i` as a single `for` counter.
+- Spell names out, lambda parameters included (`transition => …`, never `x => …`); accepted short forms are `config`, `info`, `max`/`min`, `id`, `kvp`, `cts`, and `i` as a single `for` counter.
 - Acronyms: two letters uppercase (`IO`), three or more PascalCase (`Json`); one-word abbreviations as words (`Id`). Expand it and count the words to tell a two-letter acronym from an abbreviation. Product names keep their own spelling (`Rx`).
 - `GetX` throws when missing, `FindXOrDefault` returns `null`, `TryGetX` returns `bool` plus an annotated `out`. A `Get…` never returns `null`.
 - Return `IReadOnlyList<T>` (or `IReadOnlyCollection<T>`) for materialised results, `IEnumerable<T>` only when laziness is the contract, and an empty collection, never `null`.
-- `Async` suffix on every awaitable-returning method except tests. `CancellationToken` last, optional on the public API, passed to every call that accepts one.
+- `Async` suffix on every awaitable-returning method except tests. `CancellationToken` last, optional on the public API, passed to every call that accepts one. Name it `cancellationToken` in a method and `token` in a lambda, documentation examples included; name a `CancellationTokenSource` `cts`.
 - No `.Result`, `.Wait()` or `.GetAwaiter().GetResult()`; no `async void`; no `Task.Run` around synchronous work; await (never return the task) inside `using`, `try` or a lock.
 - `ConfigureAwait(false)` on every `await` in library code (tests, samples and benchmarks exempt).
 - Every timestamp and timer comes from the injected `IScheduler`; never `DateTime.Now`, `DateTime.UtcNow` or `DateTimeOffset.UtcNow`.

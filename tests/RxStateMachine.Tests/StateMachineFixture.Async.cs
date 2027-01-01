@@ -213,11 +213,11 @@ public partial class StateMachineFixture
         [Fact]
         public async Task Should_Not_Affect_A_Later_Call_When_The_Token_Is_Cancelled_After_The_Firing_Ended()
         {
-            using var cancellation = new CancellationTokenSource();
+            using var cts = new CancellationTokenSource();
             var machine = CreateSwitchableLight();
-            await machine.FireAsync(LightTrigger.SwitchOn, cancellation.Token);
+            await machine.FireAsync(LightTrigger.SwitchOn, cts.Token);
 
-            await cancellation.CancelAsync();
+            await cts.CancelAsync();
             var transition = await machine.FireAsync(LightTrigger.SwitchOff, TestContext.Current.CancellationToken);
 
             transition.Destination.ShouldBe(LightState.Off);
@@ -321,36 +321,36 @@ public partial class StateMachineFixture
         [Fact]
         public async Task Should_Receive_The_Token_After_What_Their_Synchronous_Form_Receives()
         {
-            using var cancellation = new CancellationTokenSource();
+            using var cts = new CancellationTokenSource();
             var received = new List<object[]>();
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
             var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
 
             machine.Configure(LightState.Off)
-                .OnExitAsync(cancellationToken => Record(cancellationToken))
-                .OnExitAsync((transition, cancellationToken) => Record(transition, cancellationToken))
+                .OnExitAsync(token => Record(token))
+                .OnExitAsync((transition, token) => Record(transition, token))
                 .Permit(LightTrigger.Dim, LightState.On);
 
             machine.Configure(LightState.On)
-                .OnEntryAsync(cancellationToken => Record(cancellationToken))
-                .OnEntryAsync((transition, cancellationToken) => Record(transition, cancellationToken))
-                .OnEntryFromAsync(LightTrigger.Dim, cancellationToken => Record(cancellationToken))
-                .OnEntryFromAsync(LightTrigger.Dim, (transition, cancellationToken) => Record(transition, cancellationToken))
-                .OnEntryFromAsync(dim, (level, cancellationToken) => Record(level, cancellationToken))
-                .OnEntryFromAsync(dim, (level, transition, cancellationToken) => Record(level, transition, cancellationToken));
+                .OnEntryAsync(token => Record(token))
+                .OnEntryAsync((transition, token) => Record(transition, token))
+                .OnEntryFromAsync(LightTrigger.Dim, token => Record(token))
+                .OnEntryFromAsync(LightTrigger.Dim, (transition, token) => Record(transition, token))
+                .OnEntryFromAsync(dim, (level, token) => Record(level, token))
+                .OnEntryFromAsync(dim, (level, transition, token) => Record(level, transition, token));
 
-            var result = await machine.FireAsync(dim, 40, cancellation.Token);
+            var result = await machine.FireAsync(dim, 40, cts.Token);
 
             received.ShouldBe(
             [
-                [cancellation.Token],
-                [result, cancellation.Token],
-                [cancellation.Token],
-                [result, cancellation.Token],
-                [cancellation.Token],
-                [result, cancellation.Token],
-                [40, cancellation.Token],
-                [40, result, cancellation.Token]
+                [cts.Token],
+                [result, cts.Token],
+                [cts.Token],
+                [result, cts.Token],
+                [cts.Token],
+                [result, cts.Token],
+                [40, cts.Token],
+                [40, result, cts.Token]
             ]);
 
             Task Record(params object[] arguments)
@@ -757,48 +757,48 @@ public partial class StateMachineFixture
         private static readonly Dictionary<string, Registration> Cases = new()
         {
             ["PermitAsync"] = (configuration, _, run) =>
-                configuration.PermitAsync(LightTrigger.Dim, LightState.On, cancellationToken => run.Invoke([cancellationToken])),
+                configuration.PermitAsync(LightTrigger.Dim, LightState.On, token => run.Invoke([token])),
             ["PermitAsync receiving the transition"] = (configuration, _, run) =>
                 configuration.PermitAsync(LightTrigger.Dim, LightState.On,
-                    (transition, cancellationToken) => run.Invoke([transition, cancellationToken])),
+                    (transition, token) => run.Invoke([transition, token])),
             ["PermitAsync receiving the payload"] = (configuration, dim, run) =>
-                configuration.PermitAsync(dim, LightState.On, (level, cancellationToken) => run.Invoke([level, cancellationToken])),
+                configuration.PermitAsync(dim, LightState.On, (level, token) => run.Invoke([level, token])),
             ["PermitAsync receiving the payload and transition"] = (configuration, dim, run) =>
                 configuration.PermitAsync(dim, LightState.On,
-                    (level, transition, cancellationToken) => run.Invoke([level, transition, cancellationToken])),
+                    (level, transition, token) => run.Invoke([level, transition, token])),
             ["PermitOtherwiseAsync"] = (configuration, _, run) =>
-                configuration.PermitOtherwiseAsync(LightTrigger.Dim, LightState.On, cancellationToken => run.Invoke([cancellationToken])),
+                configuration.PermitOtherwiseAsync(LightTrigger.Dim, LightState.On, token => run.Invoke([token])),
             ["PermitOtherwiseAsync receiving the transition"] = (configuration, _, run) =>
                 configuration.PermitOtherwiseAsync(LightTrigger.Dim, LightState.On,
-                    (transition, cancellationToken) => run.Invoke([transition, cancellationToken])),
+                    (transition, token) => run.Invoke([transition, token])),
             ["PermitOtherwiseAsync receiving the payload"] = (configuration, dim, run) =>
                 configuration.PermitOtherwiseAsync(dim, LightState.On,
-                    (level, cancellationToken) => run.Invoke([level, cancellationToken])),
+                    (level, token) => run.Invoke([level, token])),
             ["PermitOtherwiseAsync receiving the payload and transition"] = (configuration, dim, run) =>
                 configuration.PermitOtherwiseAsync(dim, LightState.On,
-                    (level, transition, cancellationToken) => run.Invoke([level, transition, cancellationToken])),
+                    (level, transition, token) => run.Invoke([level, transition, token])),
             ["PermitDynamicAsync"] = (configuration, _, run) =>
                 configuration.PermitDynamicAsync(LightTrigger.Dim, () => LightState.On,
-                    cancellationToken => run.Invoke([cancellationToken])),
+                    token => run.Invoke([token])),
             ["PermitDynamicAsync receiving the transition"] = (configuration, _, run) =>
                 configuration.PermitDynamicAsync(LightTrigger.Dim, () => LightState.On,
-                    (transition, cancellationToken) => run.Invoke([transition, cancellationToken])),
+                    (transition, token) => run.Invoke([transition, token])),
             ["PermitDynamicAsync receiving the payload"] = (configuration, dim, run) =>
                 configuration.PermitDynamicAsync(dim, _ => LightState.On,
-                    (level, cancellationToken) => run.Invoke([level, cancellationToken])),
+                    (level, token) => run.Invoke([level, token])),
             ["PermitDynamicAsync receiving the payload and transition"] = (configuration, dim, run) =>
                 configuration.PermitDynamicAsync(dim, _ => LightState.On,
-                    (level, transition, cancellationToken) => run.Invoke([level, transition, cancellationToken])),
+                    (level, transition, token) => run.Invoke([level, transition, token])),
             ["InternalTransitionAsync"] = (configuration, _, run) =>
-                configuration.InternalTransitionAsync(LightTrigger.Dim, cancellationToken => run.Invoke([cancellationToken])),
+                configuration.InternalTransitionAsync(LightTrigger.Dim, token => run.Invoke([token])),
             ["InternalTransitionAsync receiving the transition"] = (configuration, _, run) =>
                 configuration.InternalTransitionAsync(LightTrigger.Dim,
-                    (transition, cancellationToken) => run.Invoke([transition, cancellationToken])),
+                    (transition, token) => run.Invoke([transition, token])),
             ["InternalTransitionAsync receiving the payload"] = (configuration, dim, run) =>
-                configuration.InternalTransitionAsync(dim, (level, cancellationToken) => run.Invoke([level, cancellationToken])),
+                configuration.InternalTransitionAsync(dim, (level, token) => run.Invoke([level, token])),
             ["InternalTransitionAsync receiving the payload and transition"] = (configuration, dim, run) =>
                 configuration.InternalTransitionAsync(dim,
-                    (level, transition, cancellationToken) => run.Invoke([level, transition, cancellationToken])),
+                    (level, transition, token) => run.Invoke([level, transition, token])),
         };
 
         public static TheoryData<string> MethodsThatMove =>
@@ -814,17 +814,17 @@ public partial class StateMachineFixture
         [InlineData("InternalTransitionAsync")]
         public async Task Should_Receive_The_Token_After_What_Their_Synchronous_Form_Receives(string method)
         {
-            using var cancellation = new CancellationTokenSource();
+            using var cts = new CancellationTokenSource();
 
-            var (_, token) = await FireAndRecord(method, cancellation.Token);
-            var (transition, withTransition) = await FireAndRecord($"{method} receiving the transition", cancellation.Token);
-            var (_, withPayload) = await FireAndRecord($"{method} receiving the payload", cancellation.Token);
-            var (last, withBoth) = await FireAndRecord($"{method} receiving the payload and transition", cancellation.Token);
+            var (_, withTokenOnly) = await FireAndRecord(method, cts.Token);
+            var (transition, withTransition) = await FireAndRecord($"{method} receiving the transition", cts.Token);
+            var (_, withPayload) = await FireAndRecord($"{method} receiving the payload", cts.Token);
+            var (last, withBoth) = await FireAndRecord($"{method} receiving the payload and transition", cts.Token);
 
-            token.ShouldBe([cancellation.Token]);
-            withTransition.ShouldBe([transition, cancellation.Token]);
-            withPayload.ShouldBe([40, cancellation.Token]);
-            withBoth.ShouldBe([40, last, cancellation.Token]);
+            withTokenOnly.ShouldBe([cts.Token]);
+            withTransition.ShouldBe([transition, cts.Token]);
+            withPayload.ShouldBe([40, cts.Token]);
+            withBoth.ShouldBe([40, last, cts.Token]);
         }
 
         [Theory]
@@ -1253,10 +1253,10 @@ public partial class StateMachineFixture
 
             machine.Configure(LightState.On)
                 .OnEntry(() => machine.Fire(LightTrigger.Break))
-                .OnEntryAsync(async cancellationToken =>
+                .OnEntryAsync(async token =>
                 {
                     await waiting.Task;
-                    log.Add($"cancelled {cancellationToken.IsCancellationRequested}");
+                    log.Add($"cancelled {token.IsCancellationRequested}");
                 })
                 .Permit(LightTrigger.Break, LightState.Broken);
 

@@ -400,9 +400,9 @@ Instance state is `_camelCase`; anything shared at type level reads like a named
 
 Spell words out, lambda parameters included: `transition => transition.Destination`, not
 `x => x.Destination`. Use `item` when an element has no better name. Accepted short forms: `config`,
-`info`, `max` / `min`, `id`, `kvp` (a `KeyValuePair<,>` in LINQ or `foreach`), and `i` as a single `for`
-counter. Anything else is the reviewer's call; when in doubt, use the full word. Name nested loop counters
-for what they index.
+`info`, `max` / `min`, `id`, `kvp` (a `KeyValuePair<,>` in LINQ or `foreach`), `cts` (a
+`CancellationTokenSource`), and `i` as a single `for` counter. Anything else is the reviewer's call;
+when in doubt, use the full word. Name nested loop counters for what they index.
 
 ### 28. Acronyms and abbreviations
 
@@ -465,6 +465,10 @@ A `Get…` method never returns `null`.
 - `CancellationToken` is the last parameter (optional in the public API), unless a language constraint
   requires otherwise, and it is passed through every call that accepts one. Never pass
   `CancellationToken.None` to quiet a warning.
+- A method names the parameter `cancellationToken`. A lambda names it `token`, so that it cannot be
+  confused with the one its method received: `OnEntryAsync(async token => await SaveAsync(token))`. This
+  includes examples in documentation.
+- A `CancellationTokenSource` is named `cts`.
 
 ### 32. No blocking, no `async void`, no `Task.Run` wrapping
 

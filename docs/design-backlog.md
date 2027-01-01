@@ -278,7 +278,7 @@ machine.Configure(PaymentState.Initiated)
     .Permit(PaymentTrigger.Begin, PaymentState.Authorizing);
 
 machine.Configure(PaymentState.Authorizing)
-    .OnEntryAsync(cancellationToken => AuthorizeAsync(cancellationToken))
+    .OnEntryAsync(token => AuthorizeAsync(token))
     .Permit(PaymentTrigger.Authorized, PaymentState.Authorized)
     .Permit(PaymentTrigger.Failed, PaymentState.Failed)
     .TimeoutAfter(TimeSpan.FromSeconds(30), PaymentTrigger.Failed); // cancelled on leaving Authorizing

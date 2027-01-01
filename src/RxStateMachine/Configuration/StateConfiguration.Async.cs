@@ -1103,7 +1103,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
 
     private static ConfiguredAction<TState, TTrigger> CreateAsyncAction(Func<CancellationToken, Task> action, string actionDescription)
     {
-        return new ConfiguredAction<TState, TTrigger>((_, cancellationToken) => action.Invoke(cancellationToken), actionDescription);
+        return new ConfiguredAction<TState, TTrigger>((_, token) => action.Invoke(token), actionDescription);
     }
 
     private static ConfiguredAction<TState, TTrigger> CreateAsyncAction(Func<Transition<TState, TTrigger>, CancellationToken, Task> action,
@@ -1117,7 +1117,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         where TPayload : notnull
     {
         return new ConfiguredAction<TState, TTrigger>(
-            (transition, cancellationToken) => action.Invoke((TPayload)transition.Payload!, cancellationToken), actionDescription);
+            (transition, token) => action.Invoke((TPayload)transition.Payload!, token), actionDescription);
     }
 
     private static ConfiguredAction<TState, TTrigger> CreateAsyncAction<TPayload>(
@@ -1125,7 +1125,6 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         where TPayload : notnull
     {
         return new ConfiguredAction<TState, TTrigger>(
-            (transition, cancellationToken) => action.Invoke((TPayload)transition.Payload!, transition, cancellationToken),
-            actionDescription);
+            (transition, token) => action.Invoke((TPayload)transition.Payload!, transition, token), actionDescription);
     }
 }
