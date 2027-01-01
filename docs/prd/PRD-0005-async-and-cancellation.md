@@ -1,6 +1,6 @@
 # Async and Cancellation PRD
 
-**Status:** Planning
+**Status:** Planned
 **Last Updated:** 2027-01-01
 **Feature ID:** 0005
 **Discovery:** complete
