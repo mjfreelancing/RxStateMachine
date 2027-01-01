@@ -41,6 +41,50 @@ order.Configure(OrderState.Draft)
 var result = order.Fire(OrderTrigger.Submit); // result.Kind is Transitioned, or Blocked when the order is empty
 ```
 
+### Which types can be a state
+
+The machine compares states with their default equality, and looks up what you configured the same way. Two values that are
+equal are the same state, so what matters is how the type decides that two values are equal:
+
+| Type | Two values are the same state when | Suitable |
+| ---- | ---------------------------------- | -------- |
+| An `enum` or a number | They have the same value | Yes; an `enum` is the usual choice |
+| A `string` | They have the same characters, including upper and lower case | Yes, but a typing mistake is a different state |
+| A `record`, a struct or a tuple | Every member is equal | Yes, when every member is suitable and never changes |
+| A class that does not define equality | They are the same instance | Only when you keep one instance for each state |
+| An array or a `List<T>`, or a `record` that has one as a member | The array or list is the same instance | No |
+
+A class looks as if it should work, and does not:
+
+```csharp
+var room = new StateMachine<Floor, string>(new Floor(1));
+room.Configure(new Floor(1)).Permit("Up", new Floor(2));
+
+try
+{
+    room.Fire("Up");
+}
+catch (InvalidOperationException)
+{
+    Console.WriteLine("Up is not handled.");
+}
+
+class Floor(int number)
+{
+    public int Number => number;
+}
+```
+
+```text
+Up is not handled.
+```
+
+The two `new Floor(1)` are different states, so the one that was configured is not the one the machine is in. Declared as
+`record Floor(int Number);`, they would be equal and `Up` would work.
+
+Do not change a state after giving it to a machine: the machine would no longer find what you configured for it. Triggers are
+compared in the same way. To send data with a trigger, use a payload rather than a trigger that holds the data.
+
 ## What a firing can do
 
 Every call to `Fire` returns a `Transition` saying what happened: the source (the state when `Fire` was
@@ -94,6 +138,60 @@ connection.Configure(ConnectionState.Connected)
 
 Firing `Ping` while connected returns a result of kind `Internal` and changes nothing. Without that
 registration, firing it would throw, because the trigger would be unhandled.
+
+## Which registration applies
+
+One trigger can have several registrations in the same state, each with its own guard. These are the combinations you can
+configure:
+
+| Registrations for one trigger in one state | Allowed |
+| ------------------------------------------ | ------- |
+| One without a guard, of any kind | Yes |
+| One without a guard, and any other | No: the second call throws `InvalidOperationException` |
+| Several with guards, of any mix of kinds | Yes |
+| Several with guards, and one fallback (`PermitOtherwise`) | Yes, whichever is written first |
+| Only a fallback | Yes: it always applies, as `Permit` would |
+| Two fallbacks | No: the second call throws `InvalidOperationException` |
+
+Different states never affect each other: each can register the same trigger in its own way.
+
+When the trigger is fired, the guards run in the order they were registered:
+
+| What the guards return | What applies |
+| ---------------------- | ------------ |
+| The first returns `true` | Its registration. The other guards do not run |
+| The first returns `false`, and a later one `true` | The registration of the first guard that returned `true` |
+| All return `false`, and there is a fallback | The fallback |
+| All return `false`, and there is no fallback | Nothing: the trigger is blocked, and `FailedGuards` lists every guard |
+| One throws before any returned `true` | Nothing: `Fire` throws. The later guards do not run, and the fallback is not used |
+
+So the order matters when more than one guard can pass:
+
+```csharp
+foreach (var score in new[] { 720, 550, 300 })
+{
+    var loan = new StateMachine<string, string>("Applied");
+    loan.Configure("Applied")
+        .PermitOtherwise("Assess", "Declined")
+        .PermitIf("Assess", "Approved", () => score >= 700)
+        .PermitIf("Assess", "InReview", () => score >= 500);
+
+    Console.WriteLine($"{score}: {loan.Fire("Assess").Destination}");
+}
+```
+
+```text
+720: Approved
+550: InReview
+300: Declined
+```
+
+- 720 passes both guards. `Approved` wins because its guard was registered first; with the two swapped, 720 would be
+  `InReview`.
+- The fallback is written first and still considered last.
+
+A fallback always moves to a different state. To stay in the state when nothing else applies, register `PermitReentryIf` or
+`InternalTransitionIf` last, with a guard that returns `true`.
 
 ## The order of operations
 
@@ -351,6 +449,34 @@ sequenceDiagram
     Machine-->>Caller: Transition for Connect (Transitioned)
 ```
 
+The transition that `Fire` returns is therefore not always where the machine is when it returns:
+
+```csharp
+var order = new StateMachine<string, string>("Draft");
+order.Configure("Draft").Permit("Submit", "Submitted");
+order.Configure("Submitted")
+    .OnEntry(() =>
+    {
+        var approval = order.Fire("Approve");
+        Console.WriteLine($"Approve is {approval.Kind}, and the order is {order.State}.");
+    })
+    .Permit("Approve", "Approved");
+
+var result = order.Fire("Submit");
+Console.WriteLine($"{result.Trigger} led to {result.Destination}.");
+Console.WriteLine($"The order is {order.State}.");
+```
+
+```text
+Approve is Queued, and the order is Submitted.
+Submit led to Submitted.
+The order is Approved.
+```
+
+- Inside the entry action, `Approve` has not run yet, so its result cannot say where it will lead.
+- `Submit` did lead to `Submitted`. `Approve` then ran, before `Fire("Submit")` returned.
+- Use the result to learn what happened to your trigger, and `State` to learn where the machine is now.
+
 When a queued trigger fails, because it is unhandled or a fault, its exception propagates out of the
 outermost `Fire`, with the state settled as described in [The state after a fault](#the-state-after-a-fault),
 and any triggers still queued behind it are discarded. A trigger that came from an observable may be reported on
@@ -358,6 +484,99 @@ and any triggers still queued behind it are discarded. A trigger that came from 
 
 Two places cannot fire a trigger: a guard and a dynamic-destination function. They decide what a firing
 does, so firing from one throws `InvalidOperationException`.
+
+## Actions that need to wait
+
+There are no asynchronous actions yet; they are planned. Today an action is finished when it returns. The compiler does accept an `async` lambda as an
+action, but **the machine does not wait for it**. The action returns at the first `await` that has to wait, and the machine
+carries on:
+
+```csharp
+var printer = new TaskCompletionSource();
+
+var order = new StateMachine<string, string>("Draft");
+order.Configure("Draft").Permit("Submit", "Submitted");
+order.Configure("Submitted").OnEntry(async () =>
+{
+    Console.WriteLine("Printing.");
+    await printer.Task; // do not do this: the machine does not wait here
+    Console.WriteLine("Printed.");
+});
+
+order.Fire("Submit");
+Console.WriteLine("Fire returned.");
+printer.SetResult();
+```
+
+```text
+Printing.
+Fire returned.
+Printed.
+```
+
+The order of the lines is the smaller problem:
+
+| In an `async` action | What happens |
+| -------------------- | ------------ |
+| Code after an `await` | It runs later, when the machine may have moved on or been disposed |
+| A trigger fired after an `await` | It is not queued behind the current one. It may arrive on another thread, and throws if the machine is busy |
+| An exception, before or after an `await` | It does not leave `Fire` or appear on `Errors`, and a `catch` around `Fire` does not see it. It usually ends the program |
+
+The same is true of an `async` lambda given to `Subscribe`. Guards and destination functions cannot be `async`: the compiler
+rejects them.
+
+Give the waiting a state of its own instead, and fire another trigger when the work is done:
+
+```csharp
+var order = new StateMachine<string, string>("Draft");
+order.Configure("Draft").Permit("Submit", "Submitting");
+order.Configure("Submitting")
+    .Permit("Accepted", "Submitted")
+    .Permit("Failed", "Draft");
+
+using var log = order.Transitioned.Subscribe(transition =>
+    Console.WriteLine($"{transition.Source} to {transition.Destination}"));
+
+order.Fire("Submit");
+
+var outcome = "Accepted";
+
+try
+{
+    await SendAsync();
+}
+catch (TimeoutException)
+{
+    outcome = "Failed";
+}
+
+order.Fire(outcome);
+
+static async Task SendAsync()
+{
+    await Task.Delay(10);
+    throw new TimeoutException("The server did not answer.");
+}
+```
+
+```text
+Draft to Submitting
+Submitting to Draft
+```
+
+- While the order is being sent it is `Submitting`, which a user interface can show. A second `Submit` is
+  unhandled there and throws, so the order cannot be sent twice.
+- The failure is caught where the work is awaited, and becomes an ordinary trigger.
+- The second `Fire` may run on another thread than the first. That is allowed, because the calls do not overlap
+  ([Threading](#threading)).
+
+This is more than a way around a missing feature. Prefer it whenever the wait is part of what you are modelling:
+
+- the wait is long enough that somebody should see it;
+- success and failure lead to different states;
+- other triggers, such as `Cancel`, must work during the wait. The machine is idle while the work runs, so it can process
+  them. The work may still finish after a `Cancel`, so the state you cancel to has to accept `Accepted` and `Failed`, for
+  example by [ignoring them](#ignoring-a-trigger).
 
 ## Threading
 

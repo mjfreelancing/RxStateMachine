@@ -15,8 +15,23 @@ would also have to update the display and write the log. It demonstrates:
 
 ## What to look for
 
-The bar for `Placed` is drawn before any trigger is fired, and has no log line, because nothing has moved yet.
-After that, each log line comes just before the bar it belongs to.
+It prints:
+
+```text
+[#...] Placed
+Pack: Placed -> Packed
+[##..] Packed
+Ship: Packed -> Shipped
+[###.] Shipped
+Deliver: Shipped -> Delivered
+[####] Delivered
+```
+
+- **Line 1** is drawn before any trigger is fired, because `States` gives a new subscriber the current state. It has no log
+  line, because nothing has moved yet.
+- **Lines 2 and 3**, and each pair after them, come from one call to `Fire`. The log line is first, because `Transitioned`
+  is notified before `States`.
+- **No line comes from the code that fires.** It calls `Fire` three times and prints nothing.
 
 ## Run it
 

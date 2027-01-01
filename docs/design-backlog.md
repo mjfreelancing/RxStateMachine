@@ -594,6 +594,7 @@ _Async_
 - **ASY-05** Synchronous `Fire` against a configuration requiring async work is rejected with a clear message rather than blocking.
 - **ASY-06** An awaited firing reports only its own trigger's outcome.
 - **ASY-15** The async permitted-triggers query (INS-02).
+- **ASY-16** The explanation of transitions ("Actions that need to wait") keeps the pattern of a state for the waiting, with the work done outside the action, beside async actions. It says when to prefer each; only its warning that an `async` lambda is not awaited is revised.
 
 _Error policies_
 - **ASY-07** Default `Throw`; `Observe` opt-in via options.

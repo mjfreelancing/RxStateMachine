@@ -27,6 +27,7 @@ flowchart TD
 | [No guard passed](#a-blocked-trigger) | A result of kind `Blocked`; not a failure |
 | [The state does not handle the trigger](#an-unhandled-trigger) | `InvalidOperationException` |
 | [Your guard, action or destination function threw](#your-code-throws) | Your exception, unchanged |
+| [The configuration has a mistake](#a-mistake-in-the-configuration) | `ArgumentException` or `InvalidOperationException`, from the call that made it |
 | [A subscriber threw](#subscribers-that-throw) | Your exception, unchanged |
 | [The call itself was wrong](#a-call-the-machine-rejects) | `ArgumentException` or `InvalidOperationException` |
 | [A trigger from an observable failed](#triggers-from-observables) | `Errors`, or the source |
@@ -98,11 +99,58 @@ next trigger either way.
 
 A trigger fired from an action or a subscriber runs after the current one, so the call that queued it has already
 returned. Its failure leaves the outermost `Fire`, and any triggers queued behind it are discarded. What the
-triggers before it did stays done, so `Fire` can throw although its own trigger succeeded.
+triggers before it did stays done, so `Fire` can throw although its own trigger succeeded:
+
+```csharp
+var order = new StateMachine<string, string>("Draft");
+order.Configure("Draft").Permit("Submit", "Submitted");
+order.Configure("Submitted")
+    .OnEntry(() =>
+    {
+        Console.WriteLine($"Print is {order.Fire("Print").Kind}.");
+        Console.WriteLine($"Pack is {order.Fire("Pack").Kind}.");
+    })
+    .InternalTransition("Print", () => throw new IOException("The printer is offline."))
+    .InternalTransition("Pack", () => Console.WriteLine("Packing."));
+
+try
+{
+    order.Fire("Submit");
+}
+catch (IOException exception)
+{
+    Console.WriteLine($"Fire threw: {exception.Message}");
+}
+
+Console.WriteLine($"The order is {order.State}.");
+```
+
+```text
+Print is Queued.
+Pack is Queued.
+Fire threw: The printer is offline.
+The order is Submitted.
+```
+
+- Neither call inside the entry action throws. A `try` around them would catch nothing, because `Print` has not run yet.
+- "Packing." is never printed: `Pack` was behind `Print` in the queue, so it was discarded.
+- The order is `Submitted`, because `Submit` had already finished. Firing `Submit` again would be a mistake.
+
+The failure of a queued trigger can also reach `Errors` or a source. That depends on what queued it and on what started the
+run of triggers it belongs to:
+
+| What started the run | What queued the trigger that failed | `Errors` has a subscriber | Nobody is subscribed to `Errors` |
+| -------------------- | ----------------------------------- | ------------------------- | -------------------------------- |
+| A call to `Fire` | A call to `Fire` | The outermost `Fire` throws | The outermost `Fire` throws |
+| A call to `Fire` | A source, emitting inside an action or a subscriber | Reported on `Errors` | The outermost `Fire` throws |
+| A source | A call to `Fire`, or a source | Reported on `Errors` | Thrown into the source that started the run |
+
+A trigger fired by a subscriber to `TriggerEvaluations` while it receives its first list has no outermost `Fire` when the
+machine was idle. The call to `Subscribe` takes its place in the table.
 
 ### A call the machine rejects
 
-These are mistakes in the calling code. The rejected call runs nothing, and leaves the state as it was:
+These are mistakes in the code that fires a trigger. The rejected call runs nothing, and leaves the state as it was:
 
 | The call | What it throws |
 | -------- | -------------- |
@@ -110,27 +158,59 @@ These are mistakes in the calling code. The rejected call runs nothing, and leav
 | A payload that is missing, was not declared or has the wrong type | `ArgumentException` |
 | `Fire` from inside a guard or a destination function | `InvalidOperationException` |
 | `Fire` while another thread is firing, or asking what a trigger would do | `InvalidOperationException` |
-| Configuring after the first trigger, or while the machine is answering a question | `InvalidOperationException` |
 
 For the fourth, make the threads
 [take turns](observable-surface.md#sources-that-emit-on-several-threads). Asking has the same rules as firing;
 [Where you can ask from](introspection.md#where-you-can-ask-from) lists them.
 
+## A mistake in the configuration
+
+Configuration is checked as you write it: the call that contains the mistake throws, rather than a later `Fire`. The message
+says what to change. The rejected call adds nothing, and everything configured before it is still there.
+
+| The mistake | What it throws |
+| ----------- | -------------- |
+| A `null` state, trigger, guard, action or destination function | `ArgumentNullException` |
+| A description that is empty or only spaces | `ArgumentException` |
+| `Permit`, or another registration with a fixed destination, that leads to its own state | `ArgumentException`; use `PermitReentry` |
+| A registration for a payload type that the trigger does not have on this machine | `ArgumentException` |
+| A list of possible destinations that is empty or contains `null` | `ArgumentException` |
+| A registration without a guard for a trigger that has another in the same state, whichever comes first | `InvalidOperationException` |
+| A second fallback for the same trigger in the same state | `InvalidOperationException` |
+| A second, different payload type for a trigger | `InvalidOperationException` |
+| Configuring after the first trigger, or while the machine is answering a question | `InvalidOperationException` |
+
+```csharp
+order.Configure("Draft")
+    .Permit("Submit", "Submitted")
+    .Permit("Submit", "Cancelled"); // throws: Submit already has a registration without a guard
+```
+
+Other mistakes only show when a trigger is fired. Examples are a trigger that the state
+[does not handle](#an-unhandled-trigger), and a destination function that [returns the wrong state](#your-code-throws).
+
 ## Subscribers that throw
 
 A subscriber that throws has the same effect as an action that throws: the exception leaves `Fire` unchanged, and
-the rest of the firing is skipped. `State` is already the destination, except for a subscriber to `Blocked`: nothing moved, so
-it is unchanged.
+the rest of the firing is skipped. How much that is depends on the stream:
+
+| Where the subscriber threw | What had already happened | What is skipped | `State` |
+| -------------------------- | ------------------------- | --------------- | ------- |
+| `Transitioned` | The exit and transition actions | `States`, the entry actions, `TransitionCompleted` and `TriggerEvaluations` | The destination |
+| `States` | The above, and `Transitioned` | The entry actions, `TransitionCompleted` and `TriggerEvaluations` | The destination |
+| `TransitionCompleted` | The above, `States` and the entry actions | `TriggerEvaluations` | The destination |
+| `TriggerEvaluations` | Everything else | Nothing else | The destination |
+| `Blocked` | The guards, which all failed | Nothing else | Unchanged |
+
+In every row, the later subscribers to the same stream are not notified either, and any queued triggers are discarded.
+[Subscribers to `Errors`](#with-a-subscriber-to-errors) have a rule of their own.
 
 ```csharp
 using var saving = order.Transitioned.Subscribe(transition => Save(transition)); // if Save throws, Fire throws
 ```
 
-- The subscribers after it are not told about that transition. When it was watching `Transitioned` or `States`, the entry
-  actions do not run either; subscribers to `TransitionCompleted` and `TriggerEvaluations` are notified after them.
-- `Transitioned` is notified before `States`, so when a subscriber to `Transitioned` throws, subscribers to
-  `States` miss that change. They receive the next one; `State`, and a new subscriber to `States`, are correct
-  throughout.
+- Subscribers to `States` that were skipped miss that change, and receive the next one. `State`, and a new subscriber to
+  `States`, are correct throughout.
 - The subscriber that threw stays subscribed. One behind an operator such as `Where` or `Select` does not, because
   Rx ends a chain of operators when its subscriber throws.
 
@@ -171,6 +251,40 @@ using var failures = order.Errors.Subscribe(error =>
 using var input = order.FireFrom(triggers);
 ```
 
+The error's `State` is where the machine was when the failure surfaced, and that is not always the state the trigger was fired
+in. Here two triggers fail, and both errors say `Submitted`:
+
+```csharp
+var order = new StateMachine<string, string>("Draft");
+order.Configure("Draft").Permit("Submit", "Submitted");
+order.Configure("Submitted")
+    .OnEntry(() => throw new IOException("The email was not sent."))
+    .Permit("Ship", "Shipped", () => throw new IOException("The printer is offline."));
+
+using var failures = order.Errors.Subscribe(error =>
+    Console.WriteLine($"{error.Trigger} failed in {error.State}: {error.Exception.Message}"));
+
+using var input = order.FireFrom(new[] { "Submit", "Ship" }.ToObservable());
+```
+
+```text
+Submit failed in Submitted: The email was not sent.
+Ship failed in Submitted: The printer is offline.
+```
+
+- `Submit` moved the order and then failed in an entry action, so `State` is its destination. Firing it again would not
+  send the email: `Submitted` does not handle `Submit`.
+- `Ship` failed in its transition action, before the order moved, so `State` is its source. Firing it again is a sensible
+  way to retry.
+
+| What failed | `error.State` |
+| ----------- | ------------- |
+| The trigger is unhandled, or its call was rejected | The current state |
+| A guard, a destination function, an exit action or a transition action | The source |
+| An entry action, or a subscriber to any stream except `Blocked` | The destination |
+| A subscriber to `Blocked` | The current state |
+| A guard, while the list for `TriggerEvaluations` was being made | The current state, after the transition |
+
 `Errors` reports every failure described under [Calling Fire](#calling-fire), and a subscriber that throws, when
 the trigger came from a source. When an action fires a trigger of its own, that one is reported
 too if a source's trigger started it all. `Errors` does not report:
@@ -189,7 +303,8 @@ using var recovery = order.Errors.Subscribe(_ => order.Fire(OrderTrigger.Cancel)
 There is one case where it cannot: when the failure was that another thread is using the machine, `Fire` throws for the
 same reason.
 
-An exception thrown by a subscriber to `Errors` is thrown into the source, and is not reported again.
+An exception thrown by a subscriber to `Errors` is thrown into the source, and is not reported again. The later subscribers to
+`Errors` are not told about that failure.
 
 ### With nobody subscribed
 

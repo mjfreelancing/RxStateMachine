@@ -81,7 +81,7 @@ The definition of done is in `docs/standards/workflow.md` (rule 3):
 
 - `pwsh ./build.ps1` passes: build, tests on every target, formatting, `docs-check`, samples and pack.
 - Public API files and XML documentation are updated for any public change.
-- `CHANGELOG.md` is updated.
+- `CHANGELOG.md` is updated for any change to code or behaviour.
 - `docs-check` passes.
 - Deferred work is recorded in the PRD, never as a `TODO` in code.
 

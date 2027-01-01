@@ -24,12 +24,13 @@ short-lived token, so no long-lived API key exists anywhere. That needs two thin
 
 No secret is ever stored in a file.
 
-## 3. `CHANGELOG.md` records every change
+## 3. `CHANGELOG.md` records every change to the code
 
 A hand-maintained `CHANGELOG.md` in the repository root, in the [Keep a Changelog](https://keepachangelog.com/)
-format, is updated in each change. Work goes under the `Unreleased` section, in `Added`, `Changed`,
-`Deprecated`, `Removed`, `Fixed` or `Security`; preparing a release renames that section to the version
-and date. The notes for a release are written when the work is done, not reconstructed later.
+format, is updated in each change to the library's code or behaviour. A change only to documentation has no
+entry. Work goes under the `Unreleased` section, in `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed` or
+`Security`; preparing a release renames that section to the version and date. The notes for a release are
+written when the work is done, not reconstructed later.
 
 ## 4. `SECURITY.md` says how to report a vulnerability
 

@@ -330,8 +330,8 @@ silently stop working. A sample is not where behaviour is proven: everything a s
 covered by the test suite.
 
 Each sample has its own `README.md`, a short overview to read before the source: what the sample does, why it
-exists (what it demonstrates), how to run it and where to read more. It does not repeat the code or its
-comments.
+exists (what it demonstrates), its real output with notes on the lines that matter, how to run it and where
+to read more. It does not repeat the code or its comments.
 
 The samples area is created with the first sample, by the PRD that ships it, together with the step
 that runs it. There is no empty placeholder before then. Each PRD says which samples it ships, if any;

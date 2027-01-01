@@ -243,6 +243,23 @@ Another thread was firing a trigger. `Dispose` does not wait for it, and the str
 trigger finishes. The same happens when you dispose the machine from one of its own actions. The
 [AuditLog sample](../../samples/AuditLog/README.md) does that. See [Disposal](observable-surface.md#disposal).
 
+### Why did `Fire` return before my `async` action finished?
+
+An action is not awaited, so an `async` one is on its own once it has to wait, and an exception in it usually ends the
+program. Give the waiting a state of its own, and fire another trigger when the work is done.
+See [Actions that need to wait](transitions.md#actions-that-need-to-wait).
+
+### Why is `State` not the destination that `Fire` returned?
+
+An action or a subscriber fired another trigger, which ran before `Fire` returned. The result is about your trigger only.
+See [Triggers fired from actions](transitions.md#triggers-fired-from-actions).
+
+### Why is my trigger unhandled although I configured the state?
+
+The state you configured may not be equal to the one the machine is in. A string that differs in upper or lower case is another
+state, and so is another instance of a class that does not define equality.
+See [Which types can be a state](transitions.md#which-types-can-be-a-state).
+
 ### Why is `Fire` slow?
 
 Actions and subscribers run inside it. Move a slow subscriber to another thread with `ObserveOn`, as the

@@ -17,8 +17,23 @@ never waits.
 
 ## What to look for
 
-The second `Dropped` arrives while the device is already `Offline`, which does not accept it. The line that
-reports it is followed by the device going `Online` again: the failure did not stop the input.
+It prints:
+
+```text
+The device is Offline.
+The device is Online.
+The device is Offline.
+Dropped could not be processed while Offline.
+The device is Online.
+```
+
+- **Line 1** is printed by subscribing to `States`, before any event arrives.
+- **Line 4:** the second `Dropped` arrives while the device is already `Offline`, which does not accept it. It is reported on
+  `Errors`, and the device does not change, so no "The device is" line goes with it.
+- **Line 5** is the important one: the event after the failure is still processed. Without a subscriber to `Errors`, the
+  input would have ended at line 4.
+- **No call to `Fire`:** the program only connects the events. All four are processed before `FireFrom` returns, because
+  this source emits everything at once.
 
 ## Run it
 

@@ -15,8 +15,24 @@ work only then. It demonstrates:
 
 ## What to look for
 
-"Closing the ticket." is printed after the call to `Dispose`, and the last batch comes after that: disposal waited
-for the transition to finish. The failed save is reported by the handler itself, and `Fire` still returns normally.
+It prints:
+
+```text
+Saved a batch of 2.
+Closing the ticket.
+Could not save a batch of 1: The audit store is not available.
+Close finished normally: Transitioned.
+2 transition(s) saved, 1 kept to save later.
+The ticket can no longer be used.
+```
+
+- **Line 1** is printed during the second `Fire`, which fills the batch of two.
+- **Lines 2 and 3:** the entry action calls `Dispose` and then prints line 2. The last batch comes after that, because disposal
+  waits for the transition to finish. It holds one transition and is delivered only because the stream completed.
+- **Line 3** comes from the handler, which catches its own failure. Without that `catch`, the exception would be ignored
+  and the transition lost without a trace.
+- **Line 4:** `Fire` still returns normally, although the machine was disposed and a batch failed to save inside it.
+- **Line 6:** the disposed machine throws `ObjectDisposedException`, which the program catches.
 
 ## Run it
 

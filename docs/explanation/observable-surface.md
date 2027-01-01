@@ -79,6 +79,65 @@ sequenceDiagram
     Machine-->>Caller: Transition
 ```
 
+This program prints a line at each of those points. Its entry action also fires a second trigger, `Approve`:
+
+```csharp
+var order = new StateMachine<string, string>("Draft");
+order.Configure("Draft")
+    .OnExit(() => Console.WriteLine($"Exit action, in {order.State}"))
+    .Permit("Submit", "Submitted", () => Console.WriteLine($"Transition action, in {order.State}"));
+order.Configure("Submitted")
+    .OnEntry(() =>
+    {
+        Console.WriteLine($"Entry action, in {order.State}");
+        order.Fire("Approve");
+    })
+    .Permit("Approve", "Approved");
+order.Configure("Approved").Permit("Ship", "Shipped");
+
+using var evaluations = order.TriggerEvaluations.Subscribe(list =>
+    Console.WriteLine($"TriggerEvaluations: {string.Join(", ", list.Select(evaluation => evaluation.Trigger))}"));
+    
+using var completed = order.TransitionCompleted.Subscribe(transition =>
+    Console.WriteLine($"TransitionCompleted: {transition.Trigger}"));
+    
+using var states = order.States.Subscribe(state => Console.WriteLine($"States: {state}"));
+
+using var transitioned = order.Transitioned.Subscribe(transition =>
+    Console.WriteLine($"Transitioned: {transition.Trigger}"));
+
+Console.WriteLine("--- Fire(Submit)");
+order.Fire("Submit");
+Console.WriteLine("--- Fire returned");
+```
+
+```text
+TriggerEvaluations: Submit
+States: Draft
+--- Fire(Submit)
+Exit action, in Draft
+Transition action, in Draft
+Transitioned: Submit
+States: Submitted
+Entry action, in Submitted
+TransitionCompleted: Submit
+TriggerEvaluations: Approve
+Transitioned: Approve
+States: Approved
+TransitionCompleted: Approve
+TriggerEvaluations: Ship
+--- Fire returned
+```
+
+- The first two lines come from subscribing. The other two streams start with nothing.
+- The streams were subscribed to in a different order, and that makes no difference: `Transitioned` still comes before
+  `States`, and `TransitionCompleted` before `TriggerEvaluations`.
+- The exit and transition actions still see `Draft`. Everything after them sees `Submitted`.
+- `Approve` was fired inside the entry action, and all its lines come after the last one for `Submit`. It ran before
+  `Fire` returned.
+
+The rules behind that output:
+
 - `State` is already the destination when a subscriber is called.
 - A blocked trigger takes none of these steps. Subscribers to `Blocked` are notified once its guards have failed, and
   the state is unchanged.
@@ -182,7 +241,13 @@ fails itself. The [DeviceConnection sample](../../samples/DeviceConnection/READM
 A machine handles one trigger at a time and does not wait its turn: a trigger that arrives while another thread
 is firing fails. So does one that arrives while another thread is
 [asking what a trigger would do](introspection.md#from-another-thread). Sources that emit on different threads, or a source
-and code that calls `Fire`, have to take turns. There are three ways to arrange that.
+and code that calls `Fire`, have to take turns. There are three ways to arrange that:
+
+| | Use it when | Does a source wait for the machine? | Your own calls to `Fire` |
+| --- | --- | --- | --- |
+| Share one lock | Sources come and go, or your code also calls `Fire` | Yes, and for the other sources | Take the same lock |
+| Merge the sources | They are all known at the start, and nothing else fires | Yes, and for the other sources | Not covered |
+| Use one thread | A source must not be held up | No | Make them on the same scheduler |
 
 **Share one lock.** `Synchronize` holds the lock while a value is processed. Every source needs the same lock, and
 so does any call to `Fire` on another thread:
@@ -243,6 +308,15 @@ order.Dispose();
 You can dispose a machine from an action, from a subscriber or from another thread. When a trigger is being fired,
 `Dispose` returns at once and takes effect when that trigger finishes; triggers still queued are discarded:
 
+| Where `Dispose` is called | When it takes effect |
+| ------------------------- | -------------------- |
+| Your own code, while the machine is idle | Before `Dispose` returns |
+| An action, or a subscriber to any stream | When the current trigger finishes, before `Fire` returns |
+| A guard or a destination function | The same: the trigger goes on and finishes |
+| Another thread, while a trigger is being fired | When that trigger finishes, on the thread that is firing. `Dispose` has already returned |
+| A guard that a query is running, or another thread during a query | When the query has its answer, which it still returns |
+| A second time, or from a subscriber's `OnCompleted` | It does nothing |
+
 ```mermaid
 sequenceDiagram
     autonumber
@@ -260,6 +334,51 @@ sequenceDiagram
     Machine->>Subscribers: OnCompleted, on every stream
     Machine-->>Caller: Transition
 ```
+
+Here an entry action queues a trigger, and then disposes the machine:
+
+```csharp
+var order = new StateMachine<string, string>("Draft");
+order.Configure("Draft").Permit("Submit", "Submitted");
+order.Configure("Submitted")
+    .OnEntry(() =>
+    {
+        order.Fire("Pack");
+        order.Dispose();
+        Console.WriteLine($"Dispose returned, and the order is {order.State}.");
+    })
+    .InternalTransition("Pack", () => Console.WriteLine("Packing."));
+
+using var log = order.TransitionCompleted.Subscribe(
+    transition => Console.WriteLine($"{transition.Trigger} completed."),
+    () => Console.WriteLine("The stream completed."));
+
+order.Fire("Submit");
+Console.WriteLine("Fire returned.");
+
+try
+{
+    order.Fire("Pack");
+}
+catch (ObjectDisposedException)
+{
+    Console.WriteLine("The order can no longer be used.");
+}
+```
+
+```text
+Dispose returned, and the order is Submitted.
+Submit completed.
+The stream completed.
+Fire returned.
+The order can no longer be used.
+```
+
+- `State` still works after `Dispose` returns, because the disposal has not taken effect yet.
+- "Packing." is never printed: `Pack` was still queued, so it was discarded. A trigger fired after `Dispose`, but before the
+  disposal takes effect, is discarded in the same way, although its result says `Queued`.
+- `Submit` finishes and is reported on `TransitionCompleted`. `TriggerEvaluations` is not notified again, because nobody can
+  use the list.
 
 The [AuditLog sample](../../samples/AuditLog/README.md) disposes its machine this way.
 
