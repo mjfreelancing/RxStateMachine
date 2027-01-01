@@ -1,3 +1,4 @@
+using RxStateMachine.Transitions;
 using Shouldly;
 
 namespace RxStateMachine.Tests;

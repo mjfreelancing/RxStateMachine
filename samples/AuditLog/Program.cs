@@ -3,6 +3,7 @@
 using System.Reactive.Linq;
 using AuditLog;
 using RxStateMachine;
+using RxStateMachine.Transitions;
 
 const int BatchSize = 2;
 

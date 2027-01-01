@@ -5,12 +5,13 @@ shows how to ask, and what each answer means. It builds on [How transitions work
 streams also build on [How the observable surface works](observable-surface.md).
 
 Most examples are complete, and show what they print. To run one, paste it into the `Program.cs` of a console project that
-references the package, below these two lines. They use text for states and triggers to stay short; in an application, use
+references the package, below these three lines. They use text for states and triggers to stay short; in an application, use
 enums.
 
 ```csharp
 using System.Reactive.Linq;
 using RxStateMachine;
+using RxStateMachine.Triggers;
 ```
 
 ## Which member to use

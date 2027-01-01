@@ -54,6 +54,8 @@ So that you can show why. A blocked trigger is in the list with the guards that 
 out. For the permitted ones only:
 
 ```csharp
+using RxStateMachine.Triggers;
+
 var permitted = order.EvaluateTriggers()
     .Where(evaluation => evaluation.Status == TriggerStatus.Permitted)
     .Select(evaluation => evaluation.Trigger);

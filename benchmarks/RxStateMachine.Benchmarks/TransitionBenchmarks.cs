@@ -1,3 +1,5 @@
+using RxStateMachine.Transitions;
+using RxStateMachine.Triggers;
 using BenchmarkDotNet.Attributes;
 
 namespace RxStateMachine.Benchmarks;

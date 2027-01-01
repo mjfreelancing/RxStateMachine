@@ -1,4 +1,4 @@
-using RxStateMachine;
+using RxStateMachine.Transitions;
 
 namespace AuditLog;
 

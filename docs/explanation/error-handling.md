@@ -43,6 +43,8 @@ When a trigger's guards all fail and there is no fallback, `Fire` returns a resu
 being refused is something your program should expect:
 
 ```csharp
+using RxStateMachine.Transitions;
+
 var result = order.Fire(OrderTrigger.Submit);
 
 if (result.Kind == TransitionKind.Blocked)

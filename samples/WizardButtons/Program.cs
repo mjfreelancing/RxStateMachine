@@ -1,6 +1,7 @@
 // A wizard with three buttons, each enabled only while pressing it would do something. The machine already knows
 // that, so the buttons ask it instead of repeating its rules. No trigger is fired to find out.
 using RxStateMachine;
+using RxStateMachine.Triggers;
 using WizardButtons;
 
 var form = new DetailsForm("");

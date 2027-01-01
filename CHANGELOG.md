@@ -119,5 +119,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   inside an action or a subscriber it queues the trigger, as `Fire` does.
 - `FireAsync` takes a `CancellationToken`. One that is already cancelled cancels the task: nothing runs, no trigger is queued
   and configuration stays open.
+- `StateMachine` and `StateMachineError` are in the `RxStateMachine` namespace. The other public types are in
+  `RxStateMachine.Configuration` (`StateConfiguration`), `RxStateMachine.Transitions` (`Transition` and `TransitionKind`),
+  `RxStateMachine.Triggers` (`TriggerWithPayload`, `TriggerEvaluation` and `TriggerStatus`) and `RxStateMachine.Definitions`
+  (the types that describe a machine).
 
 [Unreleased]: https://github.com/mjfreelancing/RxStateMachine/commits/main/

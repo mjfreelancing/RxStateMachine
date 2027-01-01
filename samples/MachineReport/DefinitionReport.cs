@@ -1,4 +1,5 @@
-using RxStateMachine;
+using RxStateMachine.Definitions;
+
 
 namespace MachineReport;
 

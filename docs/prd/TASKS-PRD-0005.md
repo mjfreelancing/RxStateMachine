@@ -62,6 +62,8 @@ Internal, from the PRD and a reading of the engine; review can change them.
 - **The pragma for RS0026** in `StateConfiguration.cs` has to cover the new overloads too, for the reason given there.
 - **`StateConfiguration.cs` has 2,457 lines**, mostly XML documentation. The async methods go in a second file of the class,
   `StateConfiguration.Async.cs`, and `StateMachine.Async.cs` holds the async path.
+- **Folders.** After Stage 1 the library was grouped into folders ([csharp.md](../standards/csharp.md) rule 4), and the test
+  folders mirror them. The stages below name files without their folder.
 
 Every stage that changes the library also updates `PublicAPI.Unshipped.txt`, the XML documentation of what it adds
 (short: [csharp.md](../standards/csharp.md) rule 39) and the `[Unreleased]` section of `CHANGELOG.md`. Tests that need a

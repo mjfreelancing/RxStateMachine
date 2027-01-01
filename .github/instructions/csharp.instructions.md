@@ -14,6 +14,7 @@ the rule document is not agreed: ask before adopting one.
 ## Review-only rules
 
 - One type per file, named for the type without generic arity; nested types are exempt.
+- A new type goes in the folder for what it does, not for what its name starts with; only the machine itself is in the library root. Folders are one level deep, each is its own namespace, and a new folder for public types is agreed first ([csharp.md](../../docs/standards/csharp.md) rule 4 lists them).
 - `sealed` unless inheritance is a designed, documented extension point. `internal` unless a consumer genuinely needs it public; never public so a test can reach it (`InternalsVisibleTo` does that).
 - No primary constructors on classes or structs; positional records and the base-call-only form (`class X() : Base(50)`) are allowed.
 - `const` only for values that can never change; otherwise `static readonly`.

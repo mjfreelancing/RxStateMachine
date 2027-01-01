@@ -9,9 +9,9 @@ condensed form for agents. A convention not listed here is not agreed: ask befor
 
 ## Enforcement tags
 
-| Tag         | Meaning                                                                                                 |
-| ----------- | ------------------------------------------------------------------------------------------------------- |
-| `[error]`   | Reported by the build and fails it (`warning` severity, promoted by `TreatWarningsAsErrors`).          |
+| Tag         | Meaning                                                                                                  |
+| ----------- | -------------------------------------------------------------------------------------------------------- |
+| `[error]`   | Reported by the build and fails it (`warning` severity, promoted by `TreatWarningsAsErrors`).            |
 | `[warning]` | The style tier: reported by the build as a warning but never fails it (listed in `WarningsNotAsErrors`). |
 | `[format]`  | Checked by `dotnet format`, never by the build.                                                          |
 | `[review]`  | No tool can decide it; the reviewer applies it.                                                          |
@@ -28,7 +28,7 @@ and `AnalysisLevel` `latest-recommended` from [build.md](build.md) rule 11) are 
 | 1   | [Warnings are errors, except the style tier](#1-warnings-are-errors-except-the-style-tier) | build settings                      |
 | 2   | [Files: spaces, encoding, line endings](#2-files-spaces-encoding-line-endings)            | `[format]`, `.gitattributes`        |
 | 3   | [One type per file](#3-one-type-per-file)                                                  | `[review]`                          |
-| 4   | [File-scoped namespaces that match the folder](#4-file-scoped-namespaces-that-match-the-folder) | `[warning]` IDE0161, IDE0130   |
+| 4   | [Folders by purpose, with matching namespaces](#4-folders-by-purpose-with-matching-namespaces) | `[review]`; `[warning]` IDE0161, IDE0130 |
 | 5   | [`sealed` by default](#5-sealed-by-default)                                                | `[review]`                          |
 | 6   | [`internal` by default](#6-internal-by-default)                                            | `[review]`; `[warning]` IDE0040     |
 | 7   | [No primary constructors on classes and structs](#7-no-primary-constructors-on-classes-and-structs) | `[review]`                 |
@@ -105,13 +105,33 @@ contributor with a different setting otherwise turns the next diff of a file int
 The file is named for the type it contains, without generic arity (`Transition<TState>` →
 `Transition.cs`). Nested types that belong to the enclosing type are exempt.
 
-### 4. File-scoped namespaces that match the folder
+### 4. Folders by purpose, with matching namespaces
 
-`[warning]` · IDE0161, IDE0130
+`[review]` for the choice of folder · `[warning]` · IDE0161, IDE0130
 
 ```csharp
 namespace RxStateMachine.Configuration;
 ```
+
+Namespaces are file-scoped and match the folder. The library's root holds the machine itself: `StateMachine`, and
+`StateMachineError`, which only the machine uses. Every other type goes in a folder:
+
+| Folder           | Holds                                                                                 | Visibility |
+| ---------------- | ------------------------------------------------------------------------------------- | ---------- |
+| `Collections/`   | General-purpose collections, which know nothing about states or triggers              | Internal   |
+| `Configuration/` | Configuring a state, and how its guards, actions and registrations are stored          | Mixed      |
+| `Definitions/`   | What `GetDefinition` returns                                                          | Public     |
+| `Streams/`       | The observables behind the machine's streams, and their subscriptions                 | Internal   |
+| `Transitions/`   | What firing a trigger returns                                                         | Public     |
+| `Triggers/`      | Triggers with a payload, triggers from a connected source, and what a query returns    | Mixed      |
+
+- A type is placed by what it does, not by its name: `TriggerRegistration` stores configuration, so it is in
+  `Configuration/`, and `TriggerEvaluationStream` is in `Streams/`.
+- Folders are one level deep.
+- A new folder for public types is agreed first, because its namespace becomes part of the public API.
+
+**Why.** Most names here start with `State`, `Transition` or `Trigger`, so grouping by name would put unrelated types
+together. A folder that says what its types are for shows a reader where to look.
 
 ## Types
 
