@@ -41,7 +41,14 @@ settled in delivery and recorded in the code; this section records what was agre
 <Group by behaviour area. Letter the groups in order, `A`, `B`, `C`, …, taking the next unused letter
 for each new group, and number within each group — `A1`, `A2`, `B1` — so any requirement can be
 referenced in review and in discussion. State behaviour a consumer can observe. Every requirement traces
-to an answer in discovery.>
+to an answer in discovery.
+
+When a rule depends on a combination of conditions, state it as a table of cases, one row for each, rather
+than in prose.
+
+When the feature needs an explanation page, give the page a requirement of its own that says what it must
+have: a runnable example, its real output, the cases as a table and the rule behind them. The requirement
+also says that somebody who does not know the feature reads the page cold before it is finished.>
 
 ### A. <behaviour area>
 
@@ -72,10 +79,11 @@ requirement. Fill this in as delivery proceeds, and keep it accurate at completi
 
 ## Out of Scope
 
-<Each excluded item, and where it belongs instead — another feature, another document, or future work.
-An exclusion without an owner is how scope quietly returns.>
+<Each item left out, labelled as one of two kinds: **deferred** to a named feature that will deliver it, or
+**excluded** for good, with the reason. An item without a label is how scope quietly returns.>
 
-- <item> — <where it belongs instead>
+- <item> — **deferred** to <the feature that will deliver it>.
+- <item> — **excluded**: <why the library will not do it>.
 
 ## Known Risks and Accepted Limitations
 
@@ -104,12 +112,13 @@ material), which may be deleted.>
 ## Effect on Earlier Documents
 
 <Every Complete PRD, accepted ADR or rule document this feature makes wrong, and the amendment entry that
-will record it. The delivery skill writes the entries at close-out. State "None." explicitly when
-there are none.>
+will record it. An accepted ADR whose decision still stands gets a dated clarification instead; one whose
+decision changes is superseded. The delivery skill writes the entries at close-out. State "None."
+explicitly when there are none.>
 
-| Document                              | What changes               | Amendment              |
-| ------------------------------------- | -------------------------- | ---------------------- |
-| <PRD-NNNN, ADR-NNNN or rule document> | <what it now says wrongly> | <AM-n, or "(rewrite)"> |
+| Document                              | What changes               | Amendment                                       |
+| ------------------------------------- | -------------------------- | ----------------------------------------------- |
+| <PRD-NNNN, ADR-NNNN or rule document> | <what it now says wrongly> | <AM-n, "(dated clarification)", or "(rewrite)"> |
 
 ## Open Questions
 
