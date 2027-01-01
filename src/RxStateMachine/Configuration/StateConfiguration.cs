@@ -2262,6 +2262,11 @@ public sealed partial class StateConfiguration<TState, TTrigger>
                 "Give that registration a guard, or make it the fallback with PermitOtherwise.");
         }
 
+        if (registration.Guard is { AsyncCondition: not null })
+        {
+            _machine.RecordAsyncGuard(trigger, State);
+        }
+
         GetOrAddRegistrations(trigger).Add(registration);
         _machine.RecordNames(trigger, registration.Destinations);
 

@@ -205,6 +205,829 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     }
 
     /// <summary>
+    /// Permits a trigger when an async guard passes, moving the machine to a fixed state. It is
+    /// <see cref="PermitIf(TTrigger, TState, Func{bool}, string)" /> with a guard the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The next guard or action starts when the returned task completes. While a trigger has an async guard in the current state, it
+    /// has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> and
+    /// <c>EvaluateTrigger</c> throw, and run no guard. <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> cannot be used
+    /// when any guard of the machine is async.
+    /// </remarks>
+    /// <param name="trigger">The trigger to permit.</param>
+    /// <param name="destinationState">The state the machine moves to.</param>
+    /// <param name="guard">
+    /// The condition whose task must give <see langword="true" /> for this registration to apply. Its last argument is the
+    /// cancellation token of the firing.
+    /// </param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationState" />, <paramref name="guard" /> or
+    /// <paramref name="guardDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="destinationState" /> is the state being configured, or <paramref name="guardDescription" />
+    /// is empty or white space.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, the machine's configuration is closed, or
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> has a subscriber.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitIfAsync(TTrigger trigger, TState destinationState,
+        Func<CancellationToken, Task<bool>> guard,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationState);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+
+        return AddGuardedPermit(trigger, destinationState, CreateAsyncGuard(guard, guardDescription), null);
+    }
+
+    /// <summary>
+    /// Permits a trigger when an async guard passes, moving the machine to a fixed state and running a synchronous transition action
+    /// on the way. It is <see cref="PermitIf(TTrigger, TState, Func{bool}, Action, string, string)" /> with a guard the machine waits
+    /// for.
+    /// </summary>
+    /// <remarks>
+    /// The next guard or action starts when the returned task completes. While a trigger has an async guard in the current state, it
+    /// has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> and
+    /// <c>EvaluateTrigger</c> throw, and run no guard. <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> cannot be used
+    /// when any guard of the machine is async.
+    /// </remarks>
+    /// <param name="trigger">The trigger to permit.</param>
+    /// <param name="destinationState">The state the machine moves to.</param>
+    /// <param name="guard">
+    /// The condition whose task must give <see langword="true" /> for this registration to apply. Its last argument is the
+    /// cancellation token of the firing.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationState" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" />, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="destinationState" /> is the state being configured, or <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is empty or white space.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, the machine's configuration is closed, or
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> has a subscriber.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitIfAsync(TTrigger trigger, TState destinationState,
+        Func<CancellationToken, Task<bool>> guard, Action transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationState);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAction(transitionAction, actionDescription);
+
+        return AddGuardedPermit(trigger, destinationState, CreateAsyncGuard(guard, guardDescription), action);
+    }
+
+    /// <summary>
+    /// Permits a trigger when an async guard passes, moving the machine to a fixed state and running an async transition action on the
+    /// way. It is <see cref="PermitIf(TTrigger, TState, Func{bool}, Action, string, string)" /> with a guard and an action the machine
+    /// waits for.
+    /// </summary>
+    /// <remarks>
+    /// The next guard or action starts when the returned task completes. While a trigger has an async guard in the current state, it
+    /// has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> and
+    /// <c>EvaluateTrigger</c> throw, and run no guard. <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> cannot be used
+    /// when any guard of the machine is async.
+    /// </remarks>
+    /// <param name="trigger">The trigger to permit.</param>
+    /// <param name="destinationState">The state the machine moves to.</param>
+    /// <param name="guard">
+    /// The condition whose task must give <see langword="true" /> for this registration to apply. Its last argument is the
+    /// cancellation token of the firing.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way. Its last argument is the cancellation token of the firing.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationState" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" />, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="destinationState" /> is the state being configured, or <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is empty or white space.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, the machine's configuration is closed, or
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> has a subscriber.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitIfAsync(TTrigger trigger, TState destinationState,
+        Func<CancellationToken, Task<bool>> guard, Func<CancellationToken, Task> transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationState);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAsyncAction(transitionAction, actionDescription);
+
+        return AddGuardedPermit(trigger, destinationState, CreateAsyncGuard(guard, guardDescription), action);
+    }
+
+    /// <summary>
+    /// Permits a trigger when a synchronous guard passes, moving the machine to a fixed state and running an async transition action
+    /// on the way. It is <see cref="PermitIf(TTrigger, TState, Func{bool}, Action, string, string)" /> with an action the machine
+    /// waits for.
+    /// </summary>
+    /// <remarks>
+    /// The next step of the firing starts when the returned task completes. A trigger that would run this action has to be fired with
+    /// <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> throws, and runs no action.
+    /// </remarks>
+    /// <param name="trigger">The trigger to permit.</param>
+    /// <param name="destinationState">The state the machine moves to.</param>
+    /// <param name="guard">The condition that must return <see langword="true" /> for this registration to apply.</param>
+    /// <param name="transitionAction">The action to run on the way. Its last argument is the cancellation token of the firing.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationState" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" />, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="destinationState" /> is the state being configured, or <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is empty or white space.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitIfAsync(TTrigger trigger, TState destinationState,
+        Func<bool> guard, Func<CancellationToken, Task> transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationState);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAsyncAction(transitionAction, actionDescription);
+
+        return AddGuardedPermit(trigger, destinationState, CreateGuard(guard, guardDescription), action);
+    }
+
+    /// <summary>
+    /// Permits a trigger when an async guard passes, moving the machine to a fixed state and running a synchronous transition action,
+    /// which receives the transition in progress, on the way. It is
+    /// <see cref="PermitIf(TTrigger, TState, Func{bool}, Action{Transition{TState, TTrigger}}, string, string)" /> with a guard the
+    /// machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The next guard or action starts when the returned task completes. While a trigger has an async guard in the current state, it
+    /// has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> and
+    /// <c>EvaluateTrigger</c> throw, and run no guard. <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> cannot be used
+    /// when any guard of the machine is async.
+    /// </remarks>
+    /// <param name="trigger">The trigger to permit.</param>
+    /// <param name="destinationState">The state the machine moves to.</param>
+    /// <param name="guard">
+    /// The condition whose task must give <see langword="true" /> for this registration to apply. Its last argument is the
+    /// cancellation token of the firing.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationState" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" />, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="destinationState" /> is the state being configured, or <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is empty or white space.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, the machine's configuration is closed, or
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> has a subscriber.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitIfAsync(TTrigger trigger, TState destinationState,
+        Func<CancellationToken, Task<bool>> guard, Action<Transition<TState, TTrigger>> transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationState);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAction(transitionAction, actionDescription);
+
+        return AddGuardedPermit(trigger, destinationState, CreateAsyncGuard(guard, guardDescription), action);
+    }
+
+    /// <summary>
+    /// Permits a trigger when an async guard passes, moving the machine to a fixed state and running an async transition action, which
+    /// receives the transition in progress, on the way. It is
+    /// <see cref="PermitIf(TTrigger, TState, Func{bool}, Action{Transition{TState, TTrigger}}, string, string)" /> with a guard and an
+    /// action the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The next guard or action starts when the returned task completes. While a trigger has an async guard in the current state, it
+    /// has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> and
+    /// <c>EvaluateTrigger</c> throw, and run no guard. <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> cannot be used
+    /// when any guard of the machine is async.
+    /// </remarks>
+    /// <param name="trigger">The trigger to permit.</param>
+    /// <param name="destinationState">The state the machine moves to.</param>
+    /// <param name="guard">
+    /// The condition whose task must give <see langword="true" /> for this registration to apply. Its last argument is the
+    /// cancellation token of the firing.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way. Its last argument is the cancellation token of the firing.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationState" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" />, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="destinationState" /> is the state being configured, or <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is empty or white space.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, the machine's configuration is closed, or
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> has a subscriber.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitIfAsync(TTrigger trigger, TState destinationState,
+        Func<CancellationToken, Task<bool>> guard, Func<Transition<TState, TTrigger>, CancellationToken, Task> transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationState);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAsyncAction(transitionAction, actionDescription);
+
+        return AddGuardedPermit(trigger, destinationState, CreateAsyncGuard(guard, guardDescription), action);
+    }
+
+    /// <summary>
+    /// Permits a trigger when a synchronous guard passes, moving the machine to a fixed state and running an async transition action,
+    /// which receives the transition in progress, on the way. It is
+    /// <see cref="PermitIf(TTrigger, TState, Func{bool}, Action{Transition{TState, TTrigger}}, string, string)" /> with an action the
+    /// machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The next step of the firing starts when the returned task completes. A trigger that would run this action has to be fired with
+    /// <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> throws, and runs no action.
+    /// </remarks>
+    /// <param name="trigger">The trigger to permit.</param>
+    /// <param name="destinationState">The state the machine moves to.</param>
+    /// <param name="guard">The condition that must return <see langword="true" /> for this registration to apply.</param>
+    /// <param name="transitionAction">The action to run on the way. Its last argument is the cancellation token of the firing.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationState" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" />, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="destinationState" /> is the state being configured, or <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is empty or white space.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitIfAsync(TTrigger trigger, TState destinationState,
+        Func<bool> guard, Func<Transition<TState, TTrigger>, CancellationToken, Task> transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationState);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAsyncAction(transitionAction, actionDescription);
+
+        return AddGuardedPermit(trigger, destinationState, CreateGuard(guard, guardDescription), action);
+    }
+
+    /// <summary>
+    /// Permits a trigger that carries a payload when an async guard passes, moving the machine to a fixed state. It is
+    /// <see cref="PermitIf{TPayload}(TriggerWithPayload{TTrigger, TPayload}, TState, Func{TPayload, bool}, string)" /> with a guard
+    /// the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The next guard or action starts when the returned task completes. While a trigger has an async guard in the current state, it
+    /// has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> and
+    /// <c>EvaluateTrigger</c> throw, and run no guard. <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> cannot be used
+    /// when any guard of the machine is async.
+    /// </remarks>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="destinationState">The state the machine moves to.</param>
+    /// <param name="guard">
+    /// The condition, given the payload, whose task must give <see langword="true" /> for this registration to apply. Its last
+    /// argument is the cancellation token of the firing.
+    /// </param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationState" />, <paramref name="guard" /> or
+    /// <paramref name="guardDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="destinationState" /> is the state being configured, <paramref name="guardDescription" />
+    /// is empty or white space, or the machine does not declare <typeparamref name="TPayload" /> as the
+    /// trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, the machine's configuration is closed, or
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> has a subscriber.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitIfAsync<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        TState destinationState, Func<TPayload, CancellationToken, Task<bool>> guard,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationState);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+
+        return AddGuardedPermit(GetDeclaredTrigger(trigger), destinationState, CreateAsyncGuard(guard, guardDescription), null);
+    }
+
+    /// <summary>
+    /// Permits a trigger that carries a payload when an async guard passes, moving the machine to a fixed state and running a
+    /// synchronous transition action, which receives the payload, on the way. It is <c>PermitIf</c> with a guard the machine waits
+    /// for.
+    /// </summary>
+    /// <remarks>
+    /// The next guard or action starts when the returned task completes. While a trigger has an async guard in the current state, it
+    /// has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> and
+    /// <c>EvaluateTrigger</c> throw, and run no guard. <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> cannot be used
+    /// when any guard of the machine is async.
+    /// </remarks>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="destinationState">The state the machine moves to.</param>
+    /// <param name="guard">
+    /// The condition, given the payload, whose task must give <see langword="true" /> for this registration to apply. Its last
+    /// argument is the cancellation token of the firing.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationState" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" />, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="destinationState" /> is the state being configured, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is empty or white space, or the machine does not declare
+    /// <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, the machine's configuration is closed, or
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> has a subscriber.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitIfAsync<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        TState destinationState, Func<TPayload, CancellationToken, Task<bool>> guard, Action<TPayload> transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationState);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAction(transitionAction, actionDescription);
+
+        return AddGuardedPermit(GetDeclaredTrigger(trigger), destinationState, CreateAsyncGuard(guard, guardDescription),
+            action);
+    }
+
+    /// <summary>
+    /// Permits a trigger that carries a payload when an async guard passes, moving the machine to a fixed state and running an async
+    /// transition action, which receives the payload, on the way. It is <c>PermitIf</c> with a guard and an action the machine waits
+    /// for.
+    /// </summary>
+    /// <remarks>
+    /// The next guard or action starts when the returned task completes. While a trigger has an async guard in the current state, it
+    /// has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> and
+    /// <c>EvaluateTrigger</c> throw, and run no guard. <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> cannot be used
+    /// when any guard of the machine is async.
+    /// </remarks>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="destinationState">The state the machine moves to.</param>
+    /// <param name="guard">
+    /// The condition, given the payload, whose task must give <see langword="true" /> for this registration to apply. Its last
+    /// argument is the cancellation token of the firing.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way. Its last argument is the cancellation token of the firing.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationState" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" />, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="destinationState" /> is the state being configured, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is empty or white space, or the machine does not declare
+    /// <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, the machine's configuration is closed, or
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> has a subscriber.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitIfAsync<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        TState destinationState, Func<TPayload, CancellationToken, Task<bool>> guard,
+        Func<TPayload, CancellationToken, Task> transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationState);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAsyncAction(transitionAction, actionDescription);
+
+        return AddGuardedPermit(GetDeclaredTrigger(trigger), destinationState, CreateAsyncGuard(guard, guardDescription),
+            action);
+    }
+
+    /// <summary>
+    /// Permits a trigger that carries a payload when a synchronous guard passes, moving the machine to a fixed state and running an
+    /// async transition action, which receives the payload, on the way. It is <c>PermitIf</c> with an action the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The next step of the firing starts when the returned task completes. A trigger that would run this action has to be fired with
+    /// <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> throws, and runs no action.
+    /// </remarks>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="destinationState">The state the machine moves to.</param>
+    /// <param name="guard">
+    /// The condition, given the payload, that must return <see langword="true" /> for this registration to apply.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way. Its last argument is the cancellation token of the firing.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationState" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" />, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="destinationState" /> is the state being configured, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is empty or white space, or the machine does not declare
+    /// <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitIfAsync<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        TState destinationState, Func<TPayload, bool> guard, Func<TPayload, CancellationToken, Task> transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationState);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAsyncAction(transitionAction, actionDescription);
+
+        return AddGuardedPermit(GetDeclaredTrigger(trigger), destinationState, CreateGuard(guard, guardDescription),
+            action);
+    }
+
+    /// <summary>
+    /// Permits a trigger that carries a payload when an async guard passes, moving the machine to a fixed state and running a
+    /// synchronous transition action, which receives the payload and the transition in progress, on the way. It is <c>PermitIf</c>
+    /// with a guard the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The next guard or action starts when the returned task completes. While a trigger has an async guard in the current state, it
+    /// has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> and
+    /// <c>EvaluateTrigger</c> throw, and run no guard. <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> cannot be used
+    /// when any guard of the machine is async.
+    /// </remarks>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="destinationState">The state the machine moves to.</param>
+    /// <param name="guard">
+    /// The condition, given the payload, whose task must give <see langword="true" /> for this registration to apply. Its last
+    /// argument is the cancellation token of the firing.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationState" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" />, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="destinationState" /> is the state being configured, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is empty or white space, or the machine does not declare
+    /// <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, the machine's configuration is closed, or
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> has a subscriber.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitIfAsync<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        TState destinationState, Func<TPayload, CancellationToken, Task<bool>> guard,
+        Action<TPayload, Transition<TState, TTrigger>> transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationState);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAction(transitionAction, actionDescription);
+
+        return AddGuardedPermit(GetDeclaredTrigger(trigger), destinationState, CreateAsyncGuard(guard, guardDescription),
+            action);
+    }
+
+    /// <summary>
+    /// Permits a trigger that carries a payload when an async guard passes, moving the machine to a fixed state and running an async
+    /// transition action, which receives the payload and the transition in progress, on the way. It is <c>PermitIf</c> with a guard
+    /// and an action the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The next guard or action starts when the returned task completes. While a trigger has an async guard in the current state, it
+    /// has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> and
+    /// <c>EvaluateTrigger</c> throw, and run no guard. <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> cannot be used
+    /// when any guard of the machine is async.
+    /// </remarks>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="destinationState">The state the machine moves to.</param>
+    /// <param name="guard">
+    /// The condition, given the payload, whose task must give <see langword="true" /> for this registration to apply. Its last
+    /// argument is the cancellation token of the firing.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way. Its last argument is the cancellation token of the firing.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationState" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" />, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="destinationState" /> is the state being configured, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is empty or white space, or the machine does not declare
+    /// <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, the machine's configuration is closed, or
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> has a subscriber.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitIfAsync<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        TState destinationState, Func<TPayload, CancellationToken, Task<bool>> guard,
+        Func<TPayload, Transition<TState, TTrigger>, CancellationToken, Task> transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationState);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAsyncAction(transitionAction, actionDescription);
+
+        return AddGuardedPermit(GetDeclaredTrigger(trigger), destinationState, CreateAsyncGuard(guard, guardDescription),
+            action);
+    }
+
+    /// <summary>
+    /// Permits a trigger that carries a payload when a synchronous guard passes, moving the machine to a fixed state and running an
+    /// async transition action, which receives the payload and the transition in progress, on the way. It is <c>PermitIf</c> with an
+    /// action the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The next step of the firing starts when the returned task completes. A trigger that would run this action has to be fired with
+    /// <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> throws, and runs no action.
+    /// </remarks>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="destinationState">The state the machine moves to.</param>
+    /// <param name="guard">
+    /// The condition, given the payload, that must return <see langword="true" /> for this registration to apply.
+    /// </param>
+    /// <param name="transitionAction">The action to run on the way. Its last argument is the cancellation token of the firing.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="destinationState" />, <paramref name="guard" />,
+    /// <paramref name="transitionAction" />, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="destinationState" /> is the state being configured, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is empty or white space, or the machine does not declare
+    /// <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitIfAsync<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        TState destinationState, Func<TPayload, bool> guard,
+        Func<TPayload, Transition<TState, TTrigger>, CancellationToken, Task> transitionAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(transitionAction))] string? actionDescription = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(destinationState);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(transitionAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAsyncAction(transitionAction, actionDescription);
+
+        return AddGuardedPermit(GetDeclaredTrigger(trigger), destinationState, CreateGuard(guard, guardDescription),
+            action);
+    }
+
+    /// <summary>
     /// Registers the fallback for a trigger: the machine moves to a fixed state when none of the trigger's guards passes, running an
     /// async transition action on the way. It is <see cref="PermitOtherwise(TTrigger, TState, Action, string)" /> with an action the
     /// machine waits for.
@@ -391,6 +1214,100 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     }
 
     /// <summary>
+    /// Permits a trigger to leave this state and enter it again when an async guard passes. It is
+    /// <see cref="PermitReentryIf(TTrigger, Func{bool}, string)" /> with a guard the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The next guard or action starts when the returned task completes. While a trigger has an async guard in the current state, it
+    /// has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> and
+    /// <c>EvaluateTrigger</c> throw, and run no guard. <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> cannot be used
+    /// when any guard of the machine is async.
+    /// </remarks>
+    /// <param name="trigger">The trigger to permit.</param>
+    /// <param name="guard">
+    /// The condition whose task must give <see langword="true" /> for this registration to apply. Its last argument is the
+    /// cancellation token of the firing.
+    /// </param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="guard" /> or <paramref name="guardDescription" /> is
+    /// <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException"><paramref name="guardDescription" /> is empty or white space.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, the machine's configuration is closed, or
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> has a subscriber.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitReentryIfAsync(TTrigger trigger,
+        Func<CancellationToken, Task<bool>> guard,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+
+        var transitionGuard = CreateAsyncGuard(guard, guardDescription);
+
+        return AddGuardedRegistration(trigger, CreateReentryRegistration(transitionGuard));
+    }
+
+    /// <summary>
+    /// Permits a trigger that carries a payload to leave this state and enter it again when an async guard passes. It is
+    /// <see cref="PermitReentryIf{TPayload}(TriggerWithPayload{TTrigger, TPayload}, Func{TPayload, bool}, string)" /> with a guard the
+    /// machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The next guard or action starts when the returned task completes. While a trigger has an async guard in the current state, it
+    /// has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> and
+    /// <c>EvaluateTrigger</c> throw, and run no guard. <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> cannot be used
+    /// when any guard of the machine is async.
+    /// </remarks>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="guard">
+    /// The condition, given the payload, whose task must give <see langword="true" /> for this registration to apply. Its last
+    /// argument is the cancellation token of the firing.
+    /// </param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="guard" /> or <paramref name="guardDescription" /> is
+    /// <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> is empty or white space, or the machine does not declare
+    /// <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, the machine's configuration is closed, or
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> has a subscriber.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> PermitReentryIfAsync<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Func<TPayload, CancellationToken, Task<bool>> guard,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+
+        return AddGuardedRegistration(GetDeclaredTrigger(trigger),
+            CreateReentryRegistration(CreateAsyncGuard(guard, guardDescription)));
+    }
+
+    /// <summary>
     /// Handles a trigger without leaving this state, running an async action and no exit or entry action. It is
     /// <see cref="InternalTransition(TTrigger, Action, string)" /> with an action the machine waits for.
     /// </summary>
@@ -551,6 +1468,779 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         var action = CreateAsyncAction(internalAction, actionDescription);
 
         return AddUnguardedRegistration(GetDeclaredTrigger(trigger), CreateInternalRegistration(null, action));
+    }
+
+    /// <summary>
+    /// Accepts a trigger without leaving this state when an async guard passes. It is
+    /// <see cref="InternalTransitionIf(TTrigger, Func{bool}, string)" /> with a guard the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The next guard or action starts when the returned task completes. While a trigger has an async guard in the current state, it
+    /// has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> and
+    /// <c>EvaluateTrigger</c> throw, and run no guard. <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> cannot be used
+    /// when any guard of the machine is async.
+    /// </remarks>
+    /// <param name="trigger">The trigger to accept.</param>
+    /// <param name="guard">
+    /// The condition whose task must give <see langword="true" /> for this registration to apply. Its last argument is the
+    /// cancellation token of the firing.
+    /// </param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="guard" /> or <paramref name="guardDescription" /> is
+    /// <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException"><paramref name="guardDescription" /> is empty or white space.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, the machine's configuration is closed, or
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> has a subscriber.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> InternalTransitionIfAsync(TTrigger trigger,
+        Func<CancellationToken, Task<bool>> guard,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+
+        var transitionGuard = CreateAsyncGuard(guard, guardDescription);
+
+        return AddGuardedRegistration(trigger, CreateInternalRegistration(transitionGuard, null));
+    }
+
+    /// <summary>
+    /// Handles a trigger without leaving this state when an async guard passes, running a synchronous action and no exit or entry
+    /// action. It is <see cref="InternalTransitionIf(TTrigger, Func{bool}, Action, string, string)" /> with a guard the machine waits
+    /// for.
+    /// </summary>
+    /// <remarks>
+    /// The next guard or action starts when the returned task completes. While a trigger has an async guard in the current state, it
+    /// has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> and
+    /// <c>EvaluateTrigger</c> throw, and run no guard. <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> cannot be used
+    /// when any guard of the machine is async.
+    /// </remarks>
+    /// <param name="trigger">The trigger to handle.</param>
+    /// <param name="guard">
+    /// The condition whose task must give <see langword="true" /> for this registration to apply. Its last argument is the
+    /// cancellation token of the firing.
+    /// </param>
+    /// <param name="internalAction">The action to run.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="guard" />, <paramref name="internalAction" />,
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, the machine's configuration is closed, or
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> has a subscriber.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> InternalTransitionIfAsync(TTrigger trigger,
+        Func<CancellationToken, Task<bool>> guard, Action internalAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(internalAction))] string? actionDescription = null)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(internalAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAction(internalAction, actionDescription);
+        var transitionGuard = CreateAsyncGuard(guard, guardDescription);
+
+        return AddGuardedRegistration(trigger, CreateInternalRegistration(transitionGuard, action));
+    }
+
+    /// <summary>
+    /// Handles a trigger without leaving this state when an async guard passes, running an async action and no exit or entry action.
+    /// It is <see cref="InternalTransitionIf(TTrigger, Func{bool}, Action, string, string)" /> with a guard and an action the machine
+    /// waits for.
+    /// </summary>
+    /// <remarks>
+    /// The next guard or action starts when the returned task completes. While a trigger has an async guard in the current state, it
+    /// has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> and
+    /// <c>EvaluateTrigger</c> throw, and run no guard. <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> cannot be used
+    /// when any guard of the machine is async.
+    /// </remarks>
+    /// <param name="trigger">The trigger to handle.</param>
+    /// <param name="guard">
+    /// The condition whose task must give <see langword="true" /> for this registration to apply. Its last argument is the
+    /// cancellation token of the firing.
+    /// </param>
+    /// <param name="internalAction">The action to run. Its last argument is the cancellation token of the firing.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="guard" />, <paramref name="internalAction" />,
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, the machine's configuration is closed, or
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> has a subscriber.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> InternalTransitionIfAsync(TTrigger trigger,
+        Func<CancellationToken, Task<bool>> guard, Func<CancellationToken, Task> internalAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(internalAction))] string? actionDescription = null)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(internalAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAsyncAction(internalAction, actionDescription);
+        var transitionGuard = CreateAsyncGuard(guard, guardDescription);
+
+        return AddGuardedRegistration(trigger, CreateInternalRegistration(transitionGuard, action));
+    }
+
+    /// <summary>
+    /// Handles a trigger without leaving this state when a synchronous guard passes, running an async action and no exit or entry
+    /// action. It is <see cref="InternalTransitionIf(TTrigger, Func{bool}, Action, string, string)" /> with an action the machine
+    /// waits for.
+    /// </summary>
+    /// <remarks>
+    /// The next step of the firing starts when the returned task completes. A trigger that would run this action has to be fired with
+    /// <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> throws, and runs no action.
+    /// </remarks>
+    /// <param name="trigger">The trigger to handle.</param>
+    /// <param name="guard">The condition that must return <see langword="true" /> for this registration to apply.</param>
+    /// <param name="internalAction">The action to run. Its last argument is the cancellation token of the firing.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="guard" />, <paramref name="internalAction" />,
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> InternalTransitionIfAsync(TTrigger trigger,
+        Func<bool> guard, Func<CancellationToken, Task> internalAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(internalAction))] string? actionDescription = null)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(internalAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAsyncAction(internalAction, actionDescription);
+        var transitionGuard = CreateGuard(guard, guardDescription);
+
+        return AddGuardedRegistration(trigger, CreateInternalRegistration(transitionGuard, action));
+    }
+
+    /// <summary>
+    /// Handles a trigger without leaving this state when an async guard passes, running a synchronous action, which receives the
+    /// transition in progress, and no exit or entry action. It is
+    /// <see cref="InternalTransitionIf(TTrigger, Func{bool}, Action{Transition{TState, TTrigger}}, string, string)" /> with a guard
+    /// the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The next guard or action starts when the returned task completes. While a trigger has an async guard in the current state, it
+    /// has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> and
+    /// <c>EvaluateTrigger</c> throw, and run no guard. <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> cannot be used
+    /// when any guard of the machine is async.
+    /// </remarks>
+    /// <param name="trigger">The trigger to handle.</param>
+    /// <param name="guard">
+    /// The condition whose task must give <see langword="true" /> for this registration to apply. Its last argument is the
+    /// cancellation token of the firing.
+    /// </param>
+    /// <param name="internalAction">The action to run.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="guard" />, <paramref name="internalAction" />,
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, the machine's configuration is closed, or
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> has a subscriber.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> InternalTransitionIfAsync(TTrigger trigger,
+        Func<CancellationToken, Task<bool>> guard, Action<Transition<TState, TTrigger>> internalAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(internalAction))] string? actionDescription = null)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(internalAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAction(internalAction, actionDescription);
+        var transitionGuard = CreateAsyncGuard(guard, guardDescription);
+
+        return AddGuardedRegistration(trigger, CreateInternalRegistration(transitionGuard, action));
+    }
+
+    /// <summary>
+    /// Handles a trigger without leaving this state when an async guard passes, running an async action, which receives the transition
+    /// in progress, and no exit or entry action. It is
+    /// <see cref="InternalTransitionIf(TTrigger, Func{bool}, Action{Transition{TState, TTrigger}}, string, string)" /> with a guard
+    /// and an action the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The next guard or action starts when the returned task completes. While a trigger has an async guard in the current state, it
+    /// has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> and
+    /// <c>EvaluateTrigger</c> throw, and run no guard. <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> cannot be used
+    /// when any guard of the machine is async.
+    /// </remarks>
+    /// <param name="trigger">The trigger to handle.</param>
+    /// <param name="guard">
+    /// The condition whose task must give <see langword="true" /> for this registration to apply. Its last argument is the
+    /// cancellation token of the firing.
+    /// </param>
+    /// <param name="internalAction">The action to run. Its last argument is the cancellation token of the firing.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="guard" />, <paramref name="internalAction" />,
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, the machine's configuration is closed, or
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> has a subscriber.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> InternalTransitionIfAsync(TTrigger trigger,
+        Func<CancellationToken, Task<bool>> guard, Func<Transition<TState, TTrigger>, CancellationToken, Task> internalAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(internalAction))] string? actionDescription = null)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(internalAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAsyncAction(internalAction, actionDescription);
+        var transitionGuard = CreateAsyncGuard(guard, guardDescription);
+
+        return AddGuardedRegistration(trigger, CreateInternalRegistration(transitionGuard, action));
+    }
+
+    /// <summary>
+    /// Handles a trigger without leaving this state when a synchronous guard passes, running an async action, which receives the
+    /// transition in progress, and no exit or entry action. It is
+    /// <see cref="InternalTransitionIf(TTrigger, Func{bool}, Action{Transition{TState, TTrigger}}, string, string)" /> with an action
+    /// the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The next step of the firing starts when the returned task completes. A trigger that would run this action has to be fired with
+    /// <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> throws, and runs no action.
+    /// </remarks>
+    /// <param name="trigger">The trigger to handle.</param>
+    /// <param name="guard">The condition that must return <see langword="true" /> for this registration to apply.</param>
+    /// <param name="internalAction">The action to run. Its last argument is the cancellation token of the firing.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="guard" />, <paramref name="internalAction" />,
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> InternalTransitionIfAsync(TTrigger trigger,
+        Func<bool> guard, Func<Transition<TState, TTrigger>, CancellationToken, Task> internalAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(internalAction))] string? actionDescription = null)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(internalAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAsyncAction(internalAction, actionDescription);
+        var transitionGuard = CreateGuard(guard, guardDescription);
+
+        return AddGuardedRegistration(trigger, CreateInternalRegistration(transitionGuard, action));
+    }
+
+    /// <summary>
+    /// Accepts a trigger that carries a payload without leaving this state when an async guard passes. It is
+    /// <see cref="InternalTransitionIf{TPayload}(TriggerWithPayload{TTrigger, TPayload}, Func{TPayload, bool}, string)" /> with a
+    /// guard the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The next guard or action starts when the returned task completes. While a trigger has an async guard in the current state, it
+    /// has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> and
+    /// <c>EvaluateTrigger</c> throw, and run no guard. <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> cannot be used
+    /// when any guard of the machine is async.
+    /// </remarks>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="guard">
+    /// The condition, given the payload, whose task must give <see langword="true" /> for this registration to apply. Its last
+    /// argument is the cancellation token of the firing.
+    /// </param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="guard" /> or <paramref name="guardDescription" /> is
+    /// <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> is empty or white space, or the machine does not declare
+    /// <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, the machine's configuration is closed, or
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> has a subscriber.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> InternalTransitionIfAsync<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Func<TPayload, CancellationToken, Task<bool>> guard,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+
+        return AddGuardedRegistration(GetDeclaredTrigger(trigger),
+            CreateInternalRegistration(CreateAsyncGuard(guard, guardDescription), null));
+    }
+
+    /// <summary>
+    /// Handles a trigger that carries a payload without leaving this state when an async guard passes, running a synchronous action,
+    /// which receives the payload, and no exit or entry action. It is <c>InternalTransitionIf</c> with a guard the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The next guard or action starts when the returned task completes. While a trigger has an async guard in the current state, it
+    /// has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> and
+    /// <c>EvaluateTrigger</c> throw, and run no guard. <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> cannot be used
+    /// when any guard of the machine is async.
+    /// </remarks>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="guard">
+    /// The condition, given the payload, whose task must give <see langword="true" /> for this registration to apply. Its last
+    /// argument is the cancellation token of the firing.
+    /// </param>
+    /// <param name="internalAction">The action to run.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="guard" />, <paramref name="internalAction" />,
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space, or the
+    /// machine does not declare <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, the machine's configuration is closed, or
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> has a subscriber.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> InternalTransitionIfAsync<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Func<TPayload, CancellationToken, Task<bool>> guard, Action<TPayload> internalAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(internalAction))] string? actionDescription = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(internalAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAction(internalAction, actionDescription);
+
+        return AddGuardedRegistration(GetDeclaredTrigger(trigger),
+            CreateInternalRegistration(CreateAsyncGuard(guard, guardDescription), action));
+    }
+
+    /// <summary>
+    /// Handles a trigger that carries a payload without leaving this state when an async guard passes, running an async action, which
+    /// receives the payload, and no exit or entry action. It is <c>InternalTransitionIf</c> with a guard and an action the machine
+    /// waits for.
+    /// </summary>
+    /// <remarks>
+    /// The next guard or action starts when the returned task completes. While a trigger has an async guard in the current state, it
+    /// has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> and
+    /// <c>EvaluateTrigger</c> throw, and run no guard. <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> cannot be used
+    /// when any guard of the machine is async.
+    /// </remarks>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="guard">
+    /// The condition, given the payload, whose task must give <see langword="true" /> for this registration to apply. Its last
+    /// argument is the cancellation token of the firing.
+    /// </param>
+    /// <param name="internalAction">The action to run. Its last argument is the cancellation token of the firing.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="guard" />, <paramref name="internalAction" />,
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space, or the
+    /// machine does not declare <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, the machine's configuration is closed, or
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> has a subscriber.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> InternalTransitionIfAsync<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Func<TPayload, CancellationToken, Task<bool>> guard, Func<TPayload, CancellationToken, Task> internalAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(internalAction))] string? actionDescription = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(internalAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAsyncAction(internalAction, actionDescription);
+
+        return AddGuardedRegistration(GetDeclaredTrigger(trigger),
+            CreateInternalRegistration(CreateAsyncGuard(guard, guardDescription), action));
+    }
+
+    /// <summary>
+    /// Handles a trigger that carries a payload without leaving this state when a synchronous guard passes, running an async action,
+    /// which receives the payload, and no exit or entry action. It is <c>InternalTransitionIf</c> with an action the machine waits
+    /// for.
+    /// </summary>
+    /// <remarks>
+    /// The next step of the firing starts when the returned task completes. A trigger that would run this action has to be fired with
+    /// <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> throws, and runs no action.
+    /// </remarks>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="guard">
+    /// The condition, given the payload, that must return <see langword="true" /> for this registration to apply.
+    /// </param>
+    /// <param name="internalAction">The action to run. Its last argument is the cancellation token of the firing.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="guard" />, <paramref name="internalAction" />,
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space, or the
+    /// machine does not declare <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> InternalTransitionIfAsync<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Func<TPayload, bool> guard, Func<TPayload, CancellationToken, Task> internalAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(internalAction))] string? actionDescription = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(internalAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAsyncAction(internalAction, actionDescription);
+
+        return AddGuardedRegistration(GetDeclaredTrigger(trigger),
+            CreateInternalRegistration(CreateGuard(guard, guardDescription), action));
+    }
+
+    /// <summary>
+    /// Handles a trigger that carries a payload without leaving this state when an async guard passes, running a synchronous action,
+    /// which receives the payload and the transition in progress, and no exit or entry action. It is <c>InternalTransitionIf</c> with
+    /// a guard the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The next guard or action starts when the returned task completes. While a trigger has an async guard in the current state, it
+    /// has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> and
+    /// <c>EvaluateTrigger</c> throw, and run no guard. <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> cannot be used
+    /// when any guard of the machine is async.
+    /// </remarks>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="guard">
+    /// The condition, given the payload, whose task must give <see langword="true" /> for this registration to apply. Its last
+    /// argument is the cancellation token of the firing.
+    /// </param>
+    /// <param name="internalAction">The action to run.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="guard" />, <paramref name="internalAction" />,
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space, or the
+    /// machine does not declare <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, the machine's configuration is closed, or
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> has a subscriber.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> InternalTransitionIfAsync<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Func<TPayload, CancellationToken, Task<bool>> guard, Action<TPayload, Transition<TState, TTrigger>> internalAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(internalAction))] string? actionDescription = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(internalAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAction(internalAction, actionDescription);
+
+        return AddGuardedRegistration(GetDeclaredTrigger(trigger),
+            CreateInternalRegistration(CreateAsyncGuard(guard, guardDescription), action));
+    }
+
+    /// <summary>
+    /// Handles a trigger that carries a payload without leaving this state when an async guard passes, running an async action, which
+    /// receives the payload and the transition in progress, and no exit or entry action. It is <c>InternalTransitionIf</c> with a
+    /// guard and an action the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The next guard or action starts when the returned task completes. While a trigger has an async guard in the current state, it
+    /// has to be fired with <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> and
+    /// <c>EvaluateTrigger</c> throw, and run no guard. <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> cannot be used
+    /// when any guard of the machine is async.
+    /// </remarks>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="guard">
+    /// The condition, given the payload, whose task must give <see langword="true" /> for this registration to apply. Its last
+    /// argument is the cancellation token of the firing.
+    /// </param>
+    /// <param name="internalAction">The action to run. Its last argument is the cancellation token of the firing.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="guard" />, <paramref name="internalAction" />,
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space, or the
+    /// machine does not declare <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, the machine's configuration is closed, or
+    /// <see cref="StateMachine{TState, TTrigger}.TriggerEvaluations" /> has a subscriber.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> InternalTransitionIfAsync<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Func<TPayload, CancellationToken, Task<bool>> guard,
+        Func<TPayload, Transition<TState, TTrigger>, CancellationToken, Task> internalAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(internalAction))] string? actionDescription = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(internalAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAsyncAction(internalAction, actionDescription);
+
+        return AddGuardedRegistration(GetDeclaredTrigger(trigger),
+            CreateInternalRegistration(CreateAsyncGuard(guard, guardDescription), action));
+    }
+
+    /// <summary>
+    /// Handles a trigger that carries a payload without leaving this state when a synchronous guard passes, running an async action,
+    /// which receives the payload and the transition in progress, and no exit or entry action. It is <c>InternalTransitionIf</c> with
+    /// an action the machine waits for.
+    /// </summary>
+    /// <remarks>
+    /// The next step of the firing starts when the returned task completes. A trigger that would run this action has to be fired with
+    /// <see cref="StateMachine{TState, TTrigger}.FireAsync(TTrigger, CancellationToken)" />: <c>Fire</c> throws, and runs no action.
+    /// </remarks>
+    /// <typeparam name="TPayload">The type of the trigger's payload.</typeparam>
+    /// <param name="trigger">
+    /// The trigger, as the descriptor <see cref="StateMachine{TState, TTrigger}.SetTriggerPayload{TPayload}(TTrigger)" />
+    /// returned.
+    /// </param>
+    /// <param name="guard">
+    /// The condition, given the payload, that must return <see langword="true" /> for this registration to apply.
+    /// </param>
+    /// <param name="internalAction">The action to run. Its last argument is the cancellation token of the firing.</param>
+    /// <param name="guardDescription">
+    /// How a blocked result and the machine's definition describe the guard. When omitted, the guard's own source
+    /// text is used, as written at the call site. Word it as a requirement, because it is read when the guard
+    /// did not pass: "the order must have at least one item".
+    /// </param>
+    /// <param name="actionDescription">
+    /// How the machine's definition describes the action. When omitted, the action's own source text is used, as written
+    /// at the call site.
+    /// </param>
+    /// <returns>This configuration, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="trigger" />, <paramref name="guard" />, <paramref name="internalAction" />,
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space, or the
+    /// machine does not declare <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
+    /// </exception>
+    public StateConfiguration<TState, TTrigger> InternalTransitionIfAsync<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
+        Func<TPayload, bool> guard, Func<TPayload, Transition<TState, TTrigger>, CancellationToken, Task> internalAction,
+        [CallerArgumentExpression(nameof(guard))] string? guardDescription = null,
+        [CallerArgumentExpression(nameof(internalAction))] string? actionDescription = null)
+        where TPayload : notnull
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(internalAction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
+
+        var action = CreateAsyncAction(internalAction, actionDescription);
+
+        return AddGuardedRegistration(GetDeclaredTrigger(trigger),
+            CreateInternalRegistration(CreateGuard(guard, guardDescription), action));
     }
 
     /// <summary>
@@ -1099,6 +2789,17 @@ public sealed partial class StateConfiguration<TState, TTrigger>
                 await entryAction.RunAsync(transition, cancellationToken).ConfigureAwait(false);
             }
         }
+    }
+
+    private static TransitionGuard CreateAsyncGuard(Func<CancellationToken, Task<bool>> guard, string guardDescription)
+    {
+        return new TransitionGuard((_, token) => guard.Invoke(token), guardDescription, false);
+    }
+
+    private static TransitionGuard CreateAsyncGuard<TPayload>(Func<TPayload, CancellationToken, Task<bool>> guard, string guardDescription)
+        where TPayload : notnull
+    {
+        return new TransitionGuard((payload, token) => guard.Invoke((TPayload)payload!, token), guardDescription, true);
     }
 
     private static ConfiguredAction<TState, TTrigger> CreateAsyncAction(Func<CancellationToken, Task> action, string actionDescription)

@@ -278,7 +278,9 @@ public sealed partial class StateMachine<TState, TTrigger>
     {
         var source = State;
         var registrations = GetRegistrations(trigger, source, out var sourceConfiguration);
-        var registration = FindApplicableRegistration(registrations, payload, out var failedGuards, out _);
+        var (registration, failedGuards) = registrations.HasAsyncGuards
+            ? await FindApplicableRegistrationAsync(registrations, trigger, source, payload, cancellationToken).ConfigureAwait(false)
+            : (FindApplicableRegistration(registrations, payload, out var failedSynchronousGuards, out _), failedSynchronousGuards);
 
         if (registration is null)
         {
@@ -313,6 +315,24 @@ public sealed partial class StateMachine<TState, TTrigger>
         NotifyTriggerEvaluations();
 
         return transition;
+    }
+
+    // The flag stays set while a guard waits, because the guards are still deciding.
+    private async ValueTask<(TriggerRegistration<TState, TTrigger>? Registration, IReadOnlyList<string> FailedGuards)>
+        FindApplicableRegistrationAsync(TriggerRegistrations<TState, TTrigger> registrations, TTrigger trigger, TState source,
+            object? payload, CancellationToken cancellationToken)
+    {
+        _isDeciding = true;
+
+        try
+        {
+            return await registrations.FindApplicableRegistrationOrDefaultAsync(trigger, source, payload, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        finally
+        {
+            _isDeciding = false;
+        }
     }
 
     private static ValueTask RunTransitionActionAsync(TriggerRegistration<TState, TTrigger> registration,

@@ -86,6 +86,7 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
     private readonly TriggerEvaluationStream<TTrigger> _triggerEvaluations;
     private readonly TriggerInputList _inputs = new();
     private bool _isConfigurationClosed;
+    private bool _hasAsyncGuards;
 
     // The thread that is firing a trigger or running a query, or 0. Guards run only on the thread that holds the machine.
     private int _activeThreadId;
@@ -201,7 +202,9 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
     /// </para>
     /// <para>
     /// Subscribing throws <see cref="InvalidOperationException" /> where <see cref="EvaluateTriggers" /> does: from a guard or
-    /// a destination function, and while another thread is firing or evaluating a trigger.
+    /// a destination function, and while another thread is firing or evaluating a trigger. It also throws when any guard of the
+    /// machine is async, in whichever state, because the stream runs guards without waiting for them. Configuring an async guard
+    /// throws while the stream has a subscriber.
     /// </para>
     /// </remarks>
     public IObservable<IReadOnlyList<TriggerEvaluation<TTrigger>>> TriggerEvaluations => _triggerEvaluations;
@@ -389,10 +392,10 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
     /// unchanged.
     /// </exception>
     /// <exception cref="InvalidOperationException">
-    /// The current state has no registration for the trigger, an action that would run is async, a destination function returned
-    /// <see langword="null" /> or a state missing from its possible destinations, the call was made from a guard or a
-    /// destination function, or another thread is firing or evaluating a trigger on this machine. The trigger that
-    /// failed leaves the state unchanged; when it was queued from an action, what the triggers before it did stays.
+    /// The current state has no registration for the trigger, one of the trigger's guards there or an action that would run is
+    /// async, a destination function returned <see langword="null" /> or a state missing from its possible destinations, the call
+    /// was made from a guard or a destination function, or another thread is firing or evaluating a trigger on this machine. The
+    /// trigger that failed leaves the state unchanged; when it was queued from an action, what the triggers before it did stays.
     /// </exception>
     /// <exception cref="ObjectDisposedException">The machine is disposed.</exception>
     public Transition<TState, TTrigger> Fire(TTrigger trigger)
@@ -427,10 +430,10 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
     /// unchanged.
     /// </exception>
     /// <exception cref="InvalidOperationException">
-    /// The current state has no registration for the trigger, an action that would run is async, a destination function returned
-    /// <see langword="null" /> or a state missing from its possible destinations, the call was made from a guard or a
-    /// destination function, or another thread is firing or evaluating a trigger on this machine. The trigger that
-    /// failed leaves the state unchanged; when it was queued from an action, what the triggers before it did stays.
+    /// The current state has no registration for the trigger, one of the trigger's guards there or an action that would run is
+    /// async, a destination function returned <see langword="null" /> or a state missing from its possible destinations, the call
+    /// was made from a guard or a destination function, or another thread is firing or evaluating a trigger on this machine. The
+    /// trigger that failed leaves the state unchanged; when it was queued from an action, what the triggers before it did stays.
     /// </exception>
     /// <exception cref="ObjectDisposedException">The machine is disposed.</exception>
     public Transition<TState, TTrigger> Fire<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger, TPayload payload)
@@ -537,7 +540,8 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
     /// </remarks>
     /// <returns>One evaluation for each trigger; empty when the state has no registrations.</returns>
     /// <exception cref="InvalidOperationException">
-    /// The call was made from a guard or a destination function, or another thread is firing or evaluating a trigger.
+    /// A guard of any trigger the state has a registration for is async, the call was made from a guard or a destination
+    /// function, or another thread is firing or evaluating a trigger.
     /// </exception>
     /// <exception cref="ObjectDisposedException">The machine is disposed.</exception>
     public IReadOnlyList<TriggerEvaluation<TTrigger>> EvaluateTriggers()
@@ -611,7 +615,8 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
     /// <returns>The evaluation. Its status is <see cref="TriggerStatus.Unhandled" /> when the state does not register the trigger.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="trigger" /> is <see langword="null" />.</exception>
     /// <exception cref="InvalidOperationException">
-    /// The call was made from a guard or a destination function, or another thread is firing or evaluating a trigger.
+    /// One of the trigger's guards in the current state is async, the call was made from a guard or a destination function, or
+    /// another thread is firing or evaluating a trigger.
     /// </exception>
     /// <exception cref="ObjectDisposedException">The machine is disposed.</exception>
     public TriggerEvaluation<TTrigger> EvaluateTrigger(TTrigger trigger)
@@ -639,7 +644,8 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
     /// </exception>
     /// <exception cref="ArgumentException">The trigger has a different payload type on this machine, or none.</exception>
     /// <exception cref="InvalidOperationException">
-    /// The call was made from a guard or a destination function, or another thread is firing or evaluating a trigger.
+    /// One of the trigger's guards in the current state is async, the call was made from a guard or a destination function, or
+    /// another thread is firing or evaluating a trigger.
     /// </exception>
     /// <exception cref="ObjectDisposedException">The machine is disposed.</exception>
     public TriggerEvaluation<TTrigger> EvaluateTrigger<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger, TPayload payload)
@@ -729,6 +735,25 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
         {
             _namedStates.Add(destination);
         }
+    }
+
+    /// <summary>
+    /// Records that a guard of this machine is async, which rules out the stream that runs guards without waiting.
+    /// </summary>
+    /// <param name="trigger">The trigger the guard is for.</param>
+    /// <param name="state">The state being configured.</param>
+    /// <exception cref="InvalidOperationException"><see cref="TriggerEvaluations" /> has a subscriber.</exception>
+    internal void RecordAsyncGuard(TTrigger trigger, TState state)
+    {
+        if (_triggerEvaluations.HasSubscribers)
+        {
+            throw new InvalidOperationException(
+                $"Trigger '{trigger}' cannot have an async guard in state '{state}' while TriggerEvaluations has a subscriber: " +
+                "the stream runs guards without waiting for them. " +
+                "End the subscription, and call EvaluateTriggersAsync after FireAsync instead.");
+        }
+
+        _hasAsyncGuards = true;
     }
 
     private StateDefinition<TState, TTrigger> CreateStateDefinition(TState state)
@@ -1063,6 +1088,13 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
     {
         ThrowIfDisposed();
 
+        if (_hasAsyncGuards)
+        {
+            throw new InvalidOperationException(
+                "TriggerEvaluations cannot be subscribed to: this machine has an async guard, " +
+                "and the stream runs guards without waiting for them. Call EvaluateTriggersAsync after FireAsync instead.");
+        }
+
         var isOutermost = TryStartQuery();
 
         try
@@ -1126,7 +1158,31 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
             return [];
         }
 
+        if (_hasAsyncGuards)
+        {
+            ThrowIfAGuardIsAsync(configuration);
+        }
+
         return [.. configuration.RegisteredTriggers.Select(trigger => Evaluate(trigger, null))];
+    }
+
+    // Asked before the first guard, so that a refused query has run none.
+    private static void ThrowIfAGuardIsAsync(StateConfiguration<TState, TTrigger> configuration)
+    {
+        foreach (var trigger in configuration.RegisteredTriggers)
+        {
+            if (configuration.FindRegistrationsOrDefault(trigger) is { HasAsyncGuards: true })
+            {
+                throw CreateNeedsWaitingException(trigger, configuration.State, nameof(EvaluateTriggers));
+            }
+        }
+    }
+
+    private static InvalidOperationException CreateNeedsWaitingException(TTrigger trigger, TState state, string query)
+    {
+        return new InvalidOperationException(
+            $"Trigger '{trigger}' cannot be evaluated without waiting in state '{state}': one of its guards is async. " +
+            $"Use {query}Async instead.");
     }
 
     private TriggerEvaluation<TTrigger> RunQuery(TTrigger trigger, object? payload)
@@ -1155,6 +1211,11 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
             return new TriggerEvaluation<TTrigger>(trigger, TriggerStatus.Unhandled, []);
         }
 
+        if (registrations.HasAsyncGuards)
+        {
+            throw CreateNeedsWaitingException(trigger, configuration.State, nameof(EvaluateTrigger));
+        }
+
         var registration = FindApplicableRegistration(registrations, payload, out var failedGuards, out var dependsOnPayload);
 
         var status = (registration, dependsOnPayload) switch
@@ -1173,6 +1234,13 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
     {
         var source = State;
         var registrations = GetRegistrations(trigger, source, out var sourceConfiguration);
+
+        // Whether or not the guard would be reached, so that the answer does not depend on what the guards before it say.
+        if (registrations.HasAsyncGuards)
+        {
+            throw CreateNeedsAsyncException(trigger, source, "one of its guards");
+        }
+
         var registration = FindApplicableRegistration(registrations, payload, out var failedGuards, out _);
 
         if (registration is null)
@@ -1187,7 +1255,7 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
 
             if (registration.TransitionAction is { AsyncAction: not null })
             {
-                throw CreateNeedsAsyncException(internalTransition, "its internal action");
+                throw CreateNeedsAsyncException(internalTransition.Trigger, internalTransition.Source, "its internal action");
             }
 
             registration.TransitionAction?.Action?.Invoke(internalTransition);
@@ -1282,24 +1350,24 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
     {
         if (sourceConfiguration.HasAsyncExitActions)
         {
-            throw CreateNeedsAsyncException(transition, $"an exit action of state '{transition.Source}'");
+            throw CreateNeedsAsyncException(transition.Trigger, transition.Source, $"an exit action of state '{transition.Source}'");
         }
 
         if (registration.TransitionAction is { AsyncAction: not null })
         {
-            throw CreateNeedsAsyncException(transition, "its transition action");
+            throw CreateNeedsAsyncException(transition.Trigger, transition.Source, "its transition action");
         }
 
         if (destinationConfiguration is not null && destinationConfiguration.RunsAsyncEntryActionsFor(transition.Trigger))
         {
-            throw CreateNeedsAsyncException(transition, $"an entry action of state '{transition.Destination}'");
+            throw CreateNeedsAsyncException(transition.Trigger, transition.Source, $"an entry action of state '{transition.Destination}'");
         }
     }
 
-    private static InvalidOperationException CreateNeedsAsyncException(Transition<TState, TTrigger> transition, string asyncWork)
+    private static InvalidOperationException CreateNeedsAsyncException(TTrigger trigger, TState source, string asyncWork)
     {
         return new InvalidOperationException(
-            $"Trigger '{transition.Trigger}' needs async work in state '{transition.Source}', so Fire cannot run it: " +
+            $"Trigger '{trigger}' needs async work in state '{source}', so Fire cannot run it: " +
             $"{asyncWork} is async. " +
             "No action has run and the state is unchanged. Use FireAsync instead.");
     }

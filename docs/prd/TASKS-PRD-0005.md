@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0005-async-and-cancellation.md`
 - Status: In Progress
 - Started: 2027-01-01
-- Progress: 22/69
+- Progress: 28/69
 
 ## Settled for delivery
 
@@ -182,15 +182,15 @@ unless another fixture is named.
 - Touches: `TransitionGuard.cs`, `TriggerRegistrations.cs`, `StateConfiguration.Async.cs`, `StateMachine.cs`,
   `StateMachine.Async.cs`; both fixtures.
 - Validation: `dotnet test RxStateMachine.slnx`
-- Progress: 0/6 complete
+- Progress: 6/6 complete
 - Notes: 30 overloads: `PermitIfAsync`, `PermitReentryIfAsync` and `InternalTransitionIfAsync`.
 
-- [ ] 5.1 **Tests (red)** — configuration, for each overload, as in 2.1, and that each mixture stores each part as the right kind; guard and action descriptions given together are not swapped
-- [ ] 5.2 **Tests (red)** — running: one at a time in registration order, stopping at the first that passes, so that a later async one does not run; all failing gives `Blocked` and notifies it; firing from a guard throws before and after an `await`, and from work not awaited while a guard runs; a fault; `null` instead of a task
-- [ ] 5.3 **Tests (red)** — refusals: `Fire` and `EvaluateTrigger` before any guard runs, even when an earlier guard would pass; `EvaluateTriggers` when any trigger in the state has one, and not for async actions; a trigger from a source, seen on `Errors`; subscribing to `TriggerEvaluations` with an async guard in any state, and configuring one while it has a subscriber, which adds nothing
-- [ ] 5.4 **Green** — the overloads, guard evaluation on both paths, and the refusals
-- [ ] 5.5 Public API file, XML documentation and `CHANGELOG.md` updated
-- [ ] 5.6 Run the whole suite and format the changed files
+- [x] 5.1 **Tests (red)** — configuration, for each overload, as in 2.1, and that each mixture stores each part as the right kind; guard and action descriptions given together are not swapped
+- [x] 5.2 **Tests (red)** — running: one at a time in registration order, stopping at the first that passes, so that a later async one does not run; all failing gives `Blocked` and notifies it; firing from a guard throws before and after an `await`, and from work not awaited while a guard runs; a fault; `null` instead of a task
+- [x] 5.3 **Tests (red)** — refusals: `Fire` and `EvaluateTrigger` before any guard runs, even when an earlier guard would pass; `EvaluateTriggers` when any trigger in the state has one, and not for async actions; a trigger from a source, seen on `Errors`; subscribing to `TriggerEvaluations` with an async guard in any state, and configuring one while it has a subscriber, which adds nothing
+- [x] 5.4 **Green** — the overloads, guard evaluation on both paths, and the refusals
+- [x] 5.5 Public API file, XML documentation and `CHANGELOG.md` updated
+- [x] 5.6 Run the whole suite and format the changed files
 
 ## Stage 6 — Async destination functions
 

@@ -29,6 +29,11 @@ internal sealed class TriggerRegistrations<TState, TTrigger>
     public bool HasGuards => _guardDescriptions.Count > 0;
 
     /// <summary>
+    /// Gets whether one of the registrations has an async guard.
+    /// </summary>
+    public bool HasAsyncGuards { get; private set; }
+
+    /// <summary>
     /// Lists the registrations in the order they are considered when the trigger is fired, so the fallback is last.
     /// </summary>
     /// <returns>Every registration, the fallback included.</returns>
@@ -48,6 +53,7 @@ internal sealed class TriggerRegistrations<TState, TTrigger>
         if (registration.Guard is not null)
         {
             _guardDescriptions.Add(registration.Guard.Description);
+            HasAsyncGuards |= registration.Guard.AsyncCondition is not null;
         }
     }
 
@@ -64,7 +70,7 @@ internal sealed class TriggerRegistrations<TState, TTrigger>
     /// Evaluates the guards one at a time in registration order and finds the first registration that applies:
     /// an unguarded one, the first whose guard passes, or else the fallback. Guards after the one that passes
     /// are not evaluated, and an exception from a guard propagates unchanged. Without a payload, a guard that
-    /// requires one is skipped.
+    /// requires one is skipped. None of the guards may be async.
     /// </summary>
     /// <param name="payload">
     /// The trigger's payload, given to each guard, or <see langword="null" /> when it has none or none was given.
@@ -94,7 +100,7 @@ internal sealed class TriggerRegistrations<TState, TTrigger>
                 continue;
             }
 
-            if (registration.Guard is null || registration.Guard.Condition.Invoke(payload))
+            if (registration.Guard is null || registration.Guard.Condition?.Invoke(payload) is true)
             {
                 failedGuards = [];
                 dependsOnPayload = false;
@@ -115,9 +121,59 @@ internal sealed class TriggerRegistrations<TState, TTrigger>
             return null;
         }
 
-        // Reaching here means every registration is guarded and every guard was evaluated and failed, so the
-        // failed guards are all of them, in registration order. The copy keeps the result independent of this list.
-        failedGuards = [.. _guardDescriptions];
+        failedGuards = CopyGuardDescriptions();
         return null;
+    }
+
+    /// <summary>
+    /// Finds the registration that applies when a trigger is fired, by the rules of
+    /// <see cref="FindApplicableRegistrationOrDefault" />, where some of the guards are async. Each guard finishes before the next
+    /// one starts.
+    /// </summary>
+    /// <param name="trigger">The trigger being fired.</param>
+    /// <param name="source">The state it is fired in.</param>
+    /// <param name="payload">The trigger's payload, given to each guard, or <see langword="null" /> when it has none.</param>
+    /// <param name="cancellationToken">The firing's cancellation token, given to each async guard.</param>
+    /// <returns>
+    /// The registration that applies, or <see langword="null" /> when the trigger is blocked, with the descriptions of the guards
+    /// that did not pass.
+    /// </returns>
+    /// <exception cref="InvalidOperationException">An async guard returned <see langword="null" />.</exception>
+    public async ValueTask<(TriggerRegistration<TState, TTrigger>? Registration, IReadOnlyList<string> FailedGuards)>
+        FindApplicableRegistrationOrDefaultAsync(TTrigger trigger, TState source, object? payload, CancellationToken cancellationToken)
+    {
+        foreach (var registration in _registrations)
+        {
+            if (registration.Guard is null ||
+                await PassesAsync(registration.Guard, trigger, source, payload, cancellationToken).ConfigureAwait(false))
+            {
+                return (registration, []);
+            }
+        }
+
+        return Fallback is null ? (null, CopyGuardDescriptions()) : (Fallback, []);
+    }
+
+    private static ValueTask<bool> PassesAsync(TransitionGuard guard, TTrigger trigger, TState source, object? payload,
+        CancellationToken cancellationToken)
+    {
+        if (guard.AsyncCondition is null)
+        {
+            return ValueTask.FromResult(guard.Condition?.Invoke(payload) is true);
+        }
+
+        var task = guard.AsyncCondition.Invoke(payload, cancellationToken) ??
+            throw new InvalidOperationException(
+                $"Trigger '{trigger}' failed in state '{source}': the async guard '{guard.Description}' returned null instead of a task. " +
+                "Return the task to wait for, or Task.FromResult when there is none.");
+
+        return new ValueTask<bool>(task);
+    }
+
+    // Used when every registration is guarded and every guard was evaluated and failed, so the failed guards are all of them,
+    // in registration order. The copy keeps the result independent of this list.
+    private IReadOnlyList<string> CopyGuardDescriptions()
+    {
+        return [.. _guardDescriptions];
     }
 }

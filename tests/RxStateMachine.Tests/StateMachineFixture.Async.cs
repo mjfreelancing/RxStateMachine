@@ -1040,6 +1040,615 @@ public partial class StateMachineFixture
         }
     }
 
+    public class AsyncGuards : StateMachineFixture
+    {
+        // Each registers a guarded reaction to Dim in Off, and says what its guard and its action should receive, and what
+        // Fire names when it refuses the trigger.
+        private static readonly Dictionary<string, GuardedCase> Cases = new()
+        {
+            ["PermitIfAsync, async guard"] = new(
+                "token", null, "one of its guards",
+                (configuration, _, guard, _) =>
+                    configuration.PermitIfAsync(LightTrigger.Dim, LightState.On, token => Task.FromResult(guard.Invoke([token])))),
+            ["PermitIfAsync, async guard, sync action"] = new(
+                "token", "", "one of its guards",
+                (configuration, _, guard, action) =>
+                    configuration.PermitIfAsync(LightTrigger.Dim, LightState.On, token => Task.FromResult(guard.Invoke([token])),
+                        () => action.Invoke([]))),
+            ["PermitIfAsync, async guard, async action"] = new(
+                "token", "token", "one of its guards",
+                (configuration, _, guard, action) =>
+                    configuration.PermitIfAsync(LightTrigger.Dim, LightState.On, token => Task.FromResult(guard.Invoke([token])),
+                        token => RunAsync(action, [token]))),
+            ["PermitIfAsync, sync guard, async action"] = new(
+                "", "token", "its transition action",
+                (configuration, _, guard, action) =>
+                    configuration.PermitIfAsync(LightTrigger.Dim, LightState.On, () => guard.Invoke([]),
+                        token => RunAsync(action, [token]))),
+            ["PermitIfAsync, async guard, sync action, with transition"] = new(
+                "token", "transition", "one of its guards",
+                (configuration, _, guard, action) =>
+                    configuration.PermitIfAsync(LightTrigger.Dim, LightState.On, token => Task.FromResult(guard.Invoke([token])),
+                        transition => action.Invoke([transition]))),
+            ["PermitIfAsync, async guard, async action, with transition"] = new(
+                "token", "transition, token", "one of its guards",
+                (configuration, _, guard, action) =>
+                    configuration.PermitIfAsync(LightTrigger.Dim, LightState.On, token => Task.FromResult(guard.Invoke([token])),
+                        (transition, token) => RunAsync(action, [transition, token]))),
+            ["PermitIfAsync, sync guard, async action, with transition"] = new(
+                "", "transition, token", "its transition action",
+                (configuration, _, guard, action) =>
+                    configuration.PermitIfAsync(LightTrigger.Dim, LightState.On, () => guard.Invoke([]),
+                        (transition, token) => RunAsync(action, [transition, token]))),
+            ["PermitIfAsync, async guard, with payload"] = new(
+                "payload, token", null, "one of its guards",
+                (configuration, dim, guard, _) =>
+                    configuration.PermitIfAsync(dim, LightState.On, (level, token) => Task.FromResult(guard.Invoke([level, token])))),
+            ["PermitIfAsync, async guard, sync action, with payload"] = new(
+                "payload, token", "payload", "one of its guards",
+                (configuration, dim, guard, action) =>
+                    configuration.PermitIfAsync(dim, LightState.On, (level, token) => Task.FromResult(guard.Invoke([level, token])),
+                        level => action.Invoke([level]))),
+            ["PermitIfAsync, async guard, async action, with payload"] = new(
+                "payload, token", "payload, token", "one of its guards",
+                (configuration, dim, guard, action) =>
+                    configuration.PermitIfAsync(dim, LightState.On, (level, token) => Task.FromResult(guard.Invoke([level, token])),
+                        (level, token) => RunAsync(action, [level, token]))),
+            ["PermitIfAsync, sync guard, async action, with payload"] = new(
+                "payload", "payload, token", "its transition action",
+                (configuration, dim, guard, action) =>
+                    configuration.PermitIfAsync(dim, LightState.On, level => guard.Invoke([level]),
+                        (level, token) => RunAsync(action, [level, token]))),
+            ["PermitIfAsync, async guard, sync action, with payload and transition"] = new(
+                "payload, token", "payload, transition", "one of its guards",
+                (configuration, dim, guard, action) =>
+                    configuration.PermitIfAsync(dim, LightState.On, (level, token) => Task.FromResult(guard.Invoke([level, token])),
+                        (level, transition) => action.Invoke([level, transition]))),
+            ["PermitIfAsync, async guard, async action, with payload and transition"] = new(
+                "payload, token", "payload, transition, token", "one of its guards",
+                (configuration, dim, guard, action) =>
+                    configuration.PermitIfAsync(dim, LightState.On, (level, token) => Task.FromResult(guard.Invoke([level, token])),
+                        (level, transition, token) => RunAsync(action, [level, transition, token]))),
+            ["PermitIfAsync, sync guard, async action, with payload and transition"] = new(
+                "payload", "payload, transition, token", "its transition action",
+                (configuration, dim, guard, action) =>
+                    configuration.PermitIfAsync(dim, LightState.On, level => guard.Invoke([level]),
+                        (level, transition, token) => RunAsync(action, [level, transition, token]))),
+            ["PermitReentryIfAsync, async guard"] = new(
+                "token", null, "one of its guards",
+                (configuration, _, guard, _) =>
+                    configuration.PermitReentryIfAsync(LightTrigger.Dim, token => Task.FromResult(guard.Invoke([token])))),
+            ["PermitReentryIfAsync, async guard, with payload"] = new(
+                "payload, token", null, "one of its guards",
+                (configuration, dim, guard, _) =>
+                    configuration.PermitReentryIfAsync(dim, (level, token) => Task.FromResult(guard.Invoke([level, token])))),
+            ["InternalTransitionIfAsync, async guard"] = new(
+                "token", null, "one of its guards",
+                (configuration, _, guard, _) =>
+                    configuration.InternalTransitionIfAsync(LightTrigger.Dim, token => Task.FromResult(guard.Invoke([token])))),
+            ["InternalTransitionIfAsync, async guard, sync action"] = new(
+                "token", "", "one of its guards",
+                (configuration, _, guard, action) =>
+                    configuration.InternalTransitionIfAsync(LightTrigger.Dim, token => Task.FromResult(guard.Invoke([token])),
+                        () => action.Invoke([]))),
+            ["InternalTransitionIfAsync, async guard, async action"] = new(
+                "token", "token", "one of its guards",
+                (configuration, _, guard, action) =>
+                    configuration.InternalTransitionIfAsync(LightTrigger.Dim, token => Task.FromResult(guard.Invoke([token])),
+                        token => RunAsync(action, [token]))),
+            ["InternalTransitionIfAsync, sync guard, async action"] = new(
+                "", "token", "its internal action",
+                (configuration, _, guard, action) =>
+                    configuration.InternalTransitionIfAsync(LightTrigger.Dim, () => guard.Invoke([]),
+                        token => RunAsync(action, [token]))),
+            ["InternalTransitionIfAsync, async guard, sync action, with transition"] = new(
+                "token", "transition", "one of its guards",
+                (configuration, _, guard, action) =>
+                    configuration.InternalTransitionIfAsync(LightTrigger.Dim, token => Task.FromResult(guard.Invoke([token])),
+                        transition => action.Invoke([transition]))),
+            ["InternalTransitionIfAsync, async guard, async action, with transition"] = new(
+                "token", "transition, token", "one of its guards",
+                (configuration, _, guard, action) =>
+                    configuration.InternalTransitionIfAsync(LightTrigger.Dim, token => Task.FromResult(guard.Invoke([token])),
+                        (transition, token) => RunAsync(action, [transition, token]))),
+            ["InternalTransitionIfAsync, sync guard, async action, with transition"] = new(
+                "", "transition, token", "its internal action",
+                (configuration, _, guard, action) =>
+                    configuration.InternalTransitionIfAsync(LightTrigger.Dim, () => guard.Invoke([]),
+                        (transition, token) => RunAsync(action, [transition, token]))),
+            ["InternalTransitionIfAsync, async guard, with payload"] = new(
+                "payload, token", null, "one of its guards",
+                (configuration, dim, guard, _) =>
+                    configuration.InternalTransitionIfAsync(dim, (level, token) => Task.FromResult(guard.Invoke([level, token])))),
+            ["InternalTransitionIfAsync, async guard, sync action, with payload"] = new(
+                "payload, token", "payload", "one of its guards",
+                (configuration, dim, guard, action) =>
+                    configuration.InternalTransitionIfAsync(dim, (level, token) => Task.FromResult(guard.Invoke([level, token])),
+                        level => action.Invoke([level]))),
+            ["InternalTransitionIfAsync, async guard, async action, with payload"] = new(
+                "payload, token", "payload, token", "one of its guards",
+                (configuration, dim, guard, action) =>
+                    configuration.InternalTransitionIfAsync(dim, (level, token) => Task.FromResult(guard.Invoke([level, token])),
+                        (level, token) => RunAsync(action, [level, token]))),
+            ["InternalTransitionIfAsync, sync guard, async action, with payload"] = new(
+                "payload", "payload, token", "its internal action",
+                (configuration, dim, guard, action) =>
+                    configuration.InternalTransitionIfAsync(dim, level => guard.Invoke([level]),
+                        (level, token) => RunAsync(action, [level, token]))),
+            ["InternalTransitionIfAsync, async guard, sync action, with payload and transition"] = new(
+                "payload, token", "payload, transition", "one of its guards",
+                (configuration, dim, guard, action) =>
+                    configuration.InternalTransitionIfAsync(dim, (level, token) => Task.FromResult(guard.Invoke([level, token])),
+                        (level, transition) => action.Invoke([level, transition]))),
+            ["InternalTransitionIfAsync, async guard, async action, with payload and transition"] = new(
+                "payload, token", "payload, transition, token", "one of its guards",
+                (configuration, dim, guard, action) =>
+                    configuration.InternalTransitionIfAsync(dim, (level, token) => Task.FromResult(guard.Invoke([level, token])),
+                        (level, transition, token) => RunAsync(action, [level, transition, token]))),
+            ["InternalTransitionIfAsync, sync guard, async action, with payload and transition"] = new(
+                "payload", "payload, transition, token", "its internal action",
+                (configuration, dim, guard, action) =>
+                    configuration.InternalTransitionIfAsync(dim, level => guard.Invoke([level]),
+                        (level, transition, token) => RunAsync(action, [level, transition, token]))),
+        };
+
+        public static TheoryData<string> Methods => [.. Cases.Keys];
+
+        [Theory]
+        [MemberData(nameof(Methods))]
+        public async Task Should_Give_The_Guard_And_The_Action_What_Their_Kind_Receives(string method)
+        {
+            using var cts = new CancellationTokenSource();
+            var (machine, dim, guards, actions) = CreateGuardedLight(method, isPermitted: true);
+
+            var transition = await machine.FireAsync(dim, 40, cts.Token);
+
+            Describe(guards.ShouldHaveSingleItem(), transition, cts.Token).ShouldBe(Cases[method].GuardReceives);
+            actions.Select(arguments => Describe(arguments, transition, cts.Token)).SingleOrDefault().ShouldBe(Cases[method].ActionReceives);
+        }
+
+        [Theory]
+        [MemberData(nameof(Methods))]
+        public async Task Should_Run_No_Action_When_The_Guard_Fails(string method)
+        {
+            var (machine, dim, guards, actions) = CreateGuardedLight(method, isPermitted: false);
+
+            var transition = await machine.FireAsync(dim, 40, TestContext.Current.CancellationToken);
+
+            transition.Kind.ShouldBe(TransitionKind.Blocked);
+            guards.Count.ShouldBe(1);
+            actions.ShouldBeEmpty();
+        }
+
+        [Theory]
+        [MemberData(nameof(Methods))]
+        public void Should_Stop_Fire_And_Name_What_Is_Async(string method)
+        {
+            var (machine, dim, _, actions) = CreateGuardedLight(method, isPermitted: true);
+
+            var fire = () => machine.Fire(dim, 40);
+
+            fire.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+                $"Trigger 'Dim' needs async work in state 'Off', so Fire cannot run it: {Cases[method].AsyncPart} is async. " +
+                "No action has run and the state is unchanged. Use FireAsync instead.");
+
+            machine.State.ShouldBe(LightState.Off);
+            actions.ShouldBeEmpty();
+        }
+
+        [Fact]
+        public async Task Should_Run_With_Synchronous_Ones_In_Registration_Order_Until_One_Passes()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .OnExit(() => log.Add("exit"))
+                .PermitIfAsync(LightTrigger.Toggle, LightState.Broken, _ => LogAroundAWait(log, "first", false))
+                .PermitIf(LightTrigger.Toggle, LightState.Broken, () => Log(log, "second", false))
+                .PermitIfAsync(LightTrigger.Toggle, LightState.On, _ => LogAroundAWait(log, "third", true))
+                .PermitIfAsync(LightTrigger.Toggle, LightState.Broken, _ => LogAroundAWait(log, "fourth", true));
+
+            var transition = await machine.FireAsync(LightTrigger.Toggle, TestContext.Current.CancellationToken);
+
+            transition.Destination.ShouldBe(LightState.On);
+            transition.FailedGuards.ShouldBeEmpty();
+            log.ShouldBe(["first starts", "first ends", "second", "third starts", "third ends", "exit"]);
+        }
+
+        [Fact]
+        public async Task Should_Not_Run_When_An_Earlier_Synchronous_Guard_Passes()
+        {
+            var log = new List<string>();
+            var machine = CreateLightWithASynchronousGuardBeforeAnAsyncOne(log);
+
+            var transition = await machine.FireAsync(LightTrigger.Toggle, TestContext.Current.CancellationToken);
+
+            transition.Destination.ShouldBe(LightState.On);
+            log.ShouldBe(["synchronous guard"]);
+        }
+
+        [Fact]
+        public async Task Should_Hold_Back_The_Firing_While_One_Waits()
+        {
+            var waiting = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var exits = 0;
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).OnExit(() => exits++).PermitIfAsync(LightTrigger.Toggle, LightState.On, _ => waiting.Task);
+
+            var firing = machine.FireAsync(LightTrigger.Toggle, TestContext.Current.CancellationToken);
+
+            firing.IsCompleted.ShouldBeFalse();
+            exits.ShouldBe(0);
+
+            waiting.SetResult(true);
+            await firing;
+
+            exits.ShouldBe(1);
+            machine.State.ShouldBe(LightState.On);
+        }
+
+        [Fact]
+        public async Task Should_Block_The_Trigger_And_Notify_It_When_None_Passes()
+        {
+            var blocked = new List<Transition<LightState, LightTrigger>>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitIfAsync(LightTrigger.Toggle, LightState.On, _ => LogAroundAWait([], "", false), "the bulb must be fitted")
+                .PermitReentryIf(LightTrigger.Toggle, () => false, "the switch must be reset")
+                .InternalTransitionIfAsync(LightTrigger.Toggle, _ => LogAroundAWait([], "", false), "the power must be on");
+
+            using var subscription = machine.Blocked.Subscribe(blocked.Add);
+
+            var transition = await machine.FireAsync(LightTrigger.Toggle, TestContext.Current.CancellationToken);
+
+            transition.Kind.ShouldBe(TransitionKind.Blocked);
+            transition.FailedGuards.ShouldBe(["the bulb must be fitted", "the switch must be reset", "the power must be on"]);
+            blocked.ShouldHaveSingleItem().ShouldBeSameAs(transition);
+            machine.State.ShouldBe(LightState.Off);
+        }
+
+        [Fact]
+        public async Task Should_Use_The_Fallback_When_None_Passes()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitOtherwise(LightTrigger.Toggle, LightState.Broken)
+                .PermitIfAsync(LightTrigger.Toggle, LightState.On, _ => LogAroundAWait([], "", false));
+
+            var transition = await machine.FireAsync(LightTrigger.Toggle, TestContext.Current.CancellationToken);
+
+            transition.Destination.ShouldBe(LightState.Broken);
+        }
+
+        [Theory]
+        [InlineData(AsyncActions.FailurePoint.BeforeATaskExists)]
+        [InlineData(AsyncActions.FailurePoint.BeforeWaiting)]
+        [InlineData(AsyncActions.FailurePoint.AfterWaiting)]
+        public async Task Should_Leave_The_State_Unchanged_And_Run_Nothing_Else_When_One_Fails(AsyncActions.FailurePoint point)
+        {
+            var failure = new TimeoutException();
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .OnExit(() => log.Add("exit"))
+                .PermitIfAsync(LightTrigger.Toggle, LightState.On, _ => FailToDecide(failure, point))
+                .PermitIf(LightTrigger.Toggle, LightState.Broken, () => Log(log, "second guard", true))
+                .Permit(LightTrigger.Break, LightState.Broken);
+
+            var firing = machine.FireAsync(LightTrigger.Toggle, TestContext.Current.CancellationToken);
+
+            (await Should.ThrowAsync<TimeoutException>(() => firing)).ShouldBeSameAs(failure);
+            machine.State.ShouldBe(LightState.Off);
+            log.ShouldBeEmpty();
+            machine.Fire(LightTrigger.Break).Kind.ShouldBe(TransitionKind.Transitioned);
+        }
+
+        [Fact]
+        public async Task Should_Fail_The_Firing_When_One_Returns_Null_Instead_Of_A_Task()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            // Returns null deliberately: the null check is the behaviour under test.
+            machine.Configure(LightState.Off).PermitIfAsync(LightTrigger.Toggle, LightState.On, _ => null!, "the bulb must be fitted");
+
+            var firing = machine.FireAsync(LightTrigger.Toggle, TestContext.Current.CancellationToken);
+
+            (await Should.ThrowAsync<InvalidOperationException>(() => firing)).Message.ShouldBe(
+                "Trigger 'Toggle' failed in state 'Off': the async guard 'the bulb must be fitted' returned null instead of a task. " +
+                "Return the task to wait for, or Task.FromResult when there is none.");
+
+            machine.State.ShouldBe(LightState.Off);
+        }
+
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Not_Fire_A_Trigger_Before_Or_After_Waiting(FiringMember member)
+        {
+            var failures = new List<string?>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .Permit(LightTrigger.Break, LightState.Broken)
+                .PermitIfAsync(LightTrigger.Toggle, LightState.On, async _ =>
+                {
+                    failures.Add((await Record.ExceptionAsync(() => FireThrough(member, machine, LightTrigger.Break)))?.Message);
+                    await new NewThread();
+                    failures.Add((await Record.ExceptionAsync(() => FireThrough(member, machine, LightTrigger.Break)))?.Message);
+
+                    return true;
+                });
+
+            await machine.FireAsync(LightTrigger.Toggle, TestContext.Current.CancellationToken);
+
+            const string refused = "Trigger 'Break' cannot be fired from a guard or a destination function: " +
+                "they decide what a trigger does and must not fire one. Fire it from an action, where it is queued.";
+
+            failures.ShouldBe([refused, refused]);
+            machine.State.ShouldBe(LightState.On);
+        }
+
+        [Fact]
+        public async Task Should_Not_Run_A_Query_Before_Or_After_Waiting()
+        {
+            var failures = new List<string?>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .Permit(LightTrigger.Break, LightState.Broken)
+                .PermitIfAsync(LightTrigger.Toggle, LightState.On, async _ =>
+                {
+                    failures.Add(Record.Exception(() => machine.EvaluateTrigger(LightTrigger.Break))?.Message);
+                    await new NewThread();
+                    failures.Add(Record.Exception(() => machine.EvaluateTrigger(LightTrigger.Break))?.Message);
+
+                    return true;
+                });
+
+            await machine.FireAsync(LightTrigger.Toggle, TestContext.Current.CancellationToken);
+
+            const string refused = "Triggers cannot be evaluated from a guard or a destination function: " +
+                "they decide what a trigger does and must not ask about one. Evaluate triggers from an action or a subscriber.";
+
+            failures.ShouldBe([refused, refused]);
+        }
+
+        [Fact]
+        public async Task Should_Refuse_Triggers_From_Work_That_Was_Not_Awaited_Only_Until_The_Guards_Finish()
+        {
+            var results = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            var work = Task.CompletedTask;
+            var guardFinished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var refused = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            machine.Configure(LightState.Off)
+                .OnExitAsync(async _ =>
+                {
+                    guardFinished.SetResult();
+                    await work;
+                })
+                .PermitIfAsync(LightTrigger.Toggle, LightState.On, async token =>
+                {
+                    work = Task.Run(FireTwice, token);
+                    await refused.Task;
+
+                    return true;
+                });
+
+            machine.Configure(LightState.On).Permit(LightTrigger.Break, LightState.Broken);
+
+            await machine.FireAsync(LightTrigger.Toggle, TestContext.Current.CancellationToken);
+
+            results.ShouldBe(["InvalidOperationException", "Queued"]);
+            machine.State.ShouldBe(LightState.Broken);
+
+            async Task FireTwice()
+            {
+                results.Add(Record.Exception(() => machine.Fire(LightTrigger.Break))?.GetType().Name ?? "accepted");
+                refused.SetResult();
+                await guardFinished.Task;
+                results.Add(machine.Fire(LightTrigger.Break).Kind.ToString());
+            }
+        }
+
+        [Fact]
+        public void Should_Stop_Fire_Before_Any_Guard_Even_When_An_Earlier_One_Would_Pass()
+        {
+            var log = new List<string>();
+            var machine = CreateLightWithASynchronousGuardBeforeAnAsyncOne(log);
+
+            var fire = () => machine.Fire(LightTrigger.Toggle);
+
+            fire.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+                "Trigger 'Toggle' needs async work in state 'Off', so Fire cannot run it: one of its guards is async. " +
+                "No action has run and the state is unchanged. Use FireAsync instead.");
+
+            log.ShouldBeEmpty();
+        }
+
+        [Fact]
+        public void Should_Stop_EvaluateTrigger_Before_Any_Guard_Even_When_An_Earlier_One_Would_Pass()
+        {
+            var log = new List<string>();
+            var machine = CreateLightWithASynchronousGuardBeforeAnAsyncOne(log);
+
+            var evaluate = () => machine.EvaluateTrigger(LightTrigger.Toggle);
+
+            evaluate.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+                "Trigger 'Toggle' cannot be evaluated without waiting in state 'Off': one of its guards is async. " +
+                "Use EvaluateTriggerAsync instead.");
+
+            log.ShouldBeEmpty();
+        }
+
+        [Fact]
+        public void Should_Stop_EvaluateTrigger_With_A_Payload()
+        {
+            var (machine, dim, guards, _) =
+                CreateGuardedLight("PermitIfAsync, async guard, with payload", isPermitted: true);
+
+            var evaluate = () => machine.EvaluateTrigger(dim, 40);
+
+            evaluate.ShouldThrow<InvalidOperationException>().Message.ShouldStartWith(
+                "Trigger 'Dim' cannot be evaluated without waiting in state 'Off'");
+
+            guards.ShouldBeEmpty();
+        }
+
+        [Fact]
+        public void Should_Stop_EvaluateTriggers_Before_Any_Guard_When_One_Trigger_Of_The_State_Has_One()
+        {
+            var log = new List<string>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitIf(LightTrigger.SwitchOn, LightState.On, () => Log(log, "synchronous guard", true))
+                .PermitIfAsync(LightTrigger.Toggle, LightState.On, _ => LogAroundAWait(log, "async guard", true));
+
+            var evaluate = () => machine.EvaluateTriggers();
+
+            evaluate.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+                "Trigger 'Toggle' cannot be evaluated without waiting in state 'Off': one of its guards is async. " +
+                "Use EvaluateTriggersAsync instead.");
+
+            log.ShouldBeEmpty();
+        }
+
+        [Fact]
+        public void Should_Not_Stop_What_Runs_No_Async_Guard()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .Permit(LightTrigger.SwitchOn, LightState.On)
+                .PermitIfAsync(LightTrigger.Toggle, LightState.On, _ => Task.FromResult(true));
+
+            machine.Configure(LightState.On)
+                .OnExitAsync(_ => Task.CompletedTask)
+                .PermitIfAsync(LightTrigger.Break, LightState.Broken, () => true, _ => Task.CompletedTask);
+
+            machine.EvaluateTrigger(LightTrigger.SwitchOn).Status.ShouldBe(TriggerStatus.Permitted);
+            machine.Fire(LightTrigger.SwitchOn).Kind.ShouldBe(TransitionKind.Transitioned);
+            machine.EvaluateTriggers().ShouldHaveSingleItem().Status.ShouldBe(TriggerStatus.Permitted);
+        }
+
+        [Fact]
+        public void Should_Report_A_Trigger_From_A_Source_On_Errors()
+        {
+            var failures = new List<StateMachineError<LightState, LightTrigger>>();
+            var machine = CreateLightWithASynchronousGuardBeforeAnAsyncOne([]);
+            using var watching = machine.Errors.Subscribe(failures.Add);
+
+            using var input = machine.FireFrom(Observable.Return(LightTrigger.Toggle));
+
+            failures.ShouldHaveSingleItem().Exception.Message.ShouldBe(
+                "Trigger 'Toggle' needs async work in state 'Off', so Fire cannot run it: one of its guards is async. " +
+                "No action has run and the state is unchanged. Use FireAsync instead.");
+        }
+
+        [Theory]
+        [InlineData(LightState.Off)]
+        [InlineData(LightState.Broken)]
+        public void Should_Stop_Subscribing_To_Trigger_Evaluations_In_Whichever_State_It_Is(LightState state)
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(state).PermitIfAsync(LightTrigger.Toggle, LightState.On, _ => Task.FromResult(true));
+
+            Action subscribe = () => machine.TriggerEvaluations.Subscribe(_ => { });
+
+            subscribe.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+                "TriggerEvaluations cannot be subscribed to: this machine has an async guard, " +
+                "and the stream runs guards without waiting for them. Call EvaluateTriggersAsync after FireAsync instead.");
+        }
+
+        private delegate void GuardedRegistration(StateConfiguration<LightState, LightTrigger> configuration,
+            TriggerWithPayload<LightTrigger, int> dim, Func<object[], bool> guard, Action<object[]> action);
+
+        private sealed record GuardedCase(string GuardReceives, string? ActionReceives, string AsyncPart, GuardedRegistration Register);
+
+        private static (StateMachine<LightState, LightTrigger> Machine, TriggerWithPayload<LightTrigger, int> Dim, List<object[]> Guards,
+            List<object[]> Actions) CreateGuardedLight(string method, bool isPermitted)
+        {
+            var guards = new List<object[]>();
+            var actions = new List<object[]>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
+
+            Cases[method].Register.Invoke(machine.Configure(LightState.Off), dim, arguments =>
+            {
+                guards.Add(arguments);
+
+                return isPermitted;
+            }, actions.Add);
+
+            return (machine, dim, guards, actions);
+        }
+
+        private static StateMachine<LightState, LightTrigger> CreateLightWithASynchronousGuardBeforeAnAsyncOne(List<string> log)
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitIf(LightTrigger.Toggle, LightState.On, () => Log(log, "synchronous guard", true))
+                .PermitIfAsync(LightTrigger.Toggle, LightState.Broken, _ => LogAroundAWait(log, "async guard", true));
+
+            return machine;
+        }
+
+        // Names each argument, and the value itself when it is not the one expected.
+        private static string Describe(object[] arguments, Transition<LightState, LightTrigger> transition, CancellationToken token)
+        {
+            return string.Join(", ", arguments.Select(argument => argument switch
+            {
+                40 => "payload",
+                CancellationToken received when received == token => "token",
+                _ when ReferenceEquals(argument, transition) => "transition",
+                _ => $"unexpected {argument}"
+            }));
+        }
+
+        private static Task RunAsync(Action<object[]> action, object[] arguments)
+        {
+            action.Invoke(arguments);
+
+            return Task.CompletedTask;
+        }
+
+        private static bool Log(List<string> log, string guard, bool result)
+        {
+            log.Add(guard);
+
+            return result;
+        }
+
+        private static async Task<bool> LogAroundAWait(List<string> log, string guard, bool result)
+        {
+            log.Add($"{guard} starts");
+            await Task.Yield();
+            log.Add($"{guard} ends");
+
+            return result;
+        }
+
+        private static async Task<bool> FailToDecideAfter(Task failing)
+        {
+            await failing;
+
+            return true;
+        }
+
+        // Not async, so that an exception thrown before a task exists leaves the guard itself.
+        private static Task<bool> FailToDecide(Exception failure, AsyncActions.FailurePoint point)
+        {
+            return FailToDecideAfter(AsyncActions.Fail(failure, point));
+        }
+    }
+
     public class WaitingFirings : StateMachineFixture
     {
         private const string FiringRefused =
