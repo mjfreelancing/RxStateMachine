@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0005-async-and-cancellation.md`
 - Status: In Progress
 - Started: 2027-01-01
-- Progress: 12/69
+- Progress: 18/69
 
 ## Settled for delivery
 
@@ -150,15 +150,15 @@ unless another fixture is named.
 - Requirements: D3, E1–E4, F1; M8, M12, M13.
 - Touches: `StateMachine.cs`, `StateMachine.Async.cs`; `StateMachineFixture.Async.cs`.
 - Validation: as Stage 1, on both targets.
-- Progress: 0/6 complete
+- Progress: 6/6 complete
 - Notes: queries join these tests in Stage 8.
 
-- [ ] 3.1 **Tests (red)** — from inside: `Fire` and `FireAsync` after an `await` on another thread return `Queued`; a subscriber and a source that emits there are queued; a queued trigger may need async work, whoever queued it; during `Fire`, one that needs it fails the outermost call, with its own move done
-- [ ] 3.2 **Tests (red)** — from outside while a firing waits: one test for each row of the table in F1, on another thread and on the thread that started the firing; disposing from outside and from the action itself
-- [ ] 3.3 **Tests (red)** — work that was not awaited: queued while the firing runs, an ordinary call after it has ended; the stress test of P4
-- [ ] 3.4 **Green** — the identity that flows, and the lock on the queue
-- [ ] 3.5 XML documentation and `CHANGELOG.md` updated
-- [ ] 3.6 Run the targeted tests on both targets, the stress test 20 times, and format the changed files
+- [x] 3.1 **Tests (red)** — from inside: `Fire` and `FireAsync` after an `await` on another thread return `Queued`; a subscriber and a source that emits there are queued; a queued trigger may need async work, whoever queued it; during `Fire`, one that needs it fails the outermost call, with its own move done
+- [x] 3.2 **Tests (red)** — from outside while a firing waits: one test for each row of the table in F1, on another thread and on the thread that started the firing; disposing from outside and from the action itself
+- [x] 3.3 **Tests (red)** — work that was not awaited: queued while the firing runs, an ordinary call after it has ended; the stress test of P4
+- [x] 3.4 **Green** — the identity that flows, and the lock on the queue
+- [x] 3.5 XML documentation and `CHANGELOG.md` updated
+- [x] 3.6 Run the targeted tests on both targets, the stress test 20 times, and format the changed files
 
 ## Stage 4 — Async transition and internal actions
 
@@ -228,6 +228,8 @@ unless another fixture is named.
 - Touches: `StateMachine.Async.cs`, `TriggerRegistrations.cs`; `StateMachineFixture.Async.cs`.
 - Validation: as Stage 1, on both targets.
 - Progress: 0/6 complete
+- Notes: work that an action started and did not await counts as inside (E4), so its synchronous queries, and its subscribing to
+  `TriggerEvaluations`, can run guards beside the firing's own. Settle what they do here, with H5.
 
 - [ ] 8.1 **Tests (red)** — answers: the same as the synchronous queries on a machine without async guards, by shared theories; with async guards, every status, with and without the payload; cancellation; mistakes in the call
 - [ ] 8.2 **Tests (red)** — holding the machine: a firing, another query and configuring, from outside while a query waits; a query from outside while a firing waits; disposing during a query

@@ -10,6 +10,23 @@ namespace RxStateMachine;
 // outcome. Fire does not use this path, because what its actions put in an AsyncLocal would then be lost when it returns.
 public sealed partial class StateMachine<TState, TTrigger>
 {
+    // Work that an async firing started can queue a trigger while the firing takes one, so both use the queue under this lock.
+    // It is not needed during a synchronous firing, whose queue only its own thread uses.
+    private readonly Lock _asyncQueueLock = new();
+
+    // Which async firing the running code belongs to. Each firing creates its own object and stores it here, and the value flows
+    // with everything the firing runs or starts, on any thread. A call is from inside the firing in progress when this is the
+    // same object as _activeAsyncFiring.
+    private readonly AsyncLocal<object?> _currentAsyncFiring = new();
+
+    // Which async firing is in progress, or null when none is accepting triggers. It becomes null just before the firing
+    // releases the machine.
+    //
+    // A flag would not be enough. An action can start work without awaiting it, and that work can still be running when its
+    // firing has ended and another has begun. It keeps the value it started with, so with flags it would appear to belong to the
+    // new firing, and its triggers would be queued there. Its object is the old firing's, so it does not match and is refused.
+    private volatile object? _activeAsyncFiring;
+
     // RS0026 objects to several overloads with optional parameters. The cancellation token is optional by convention, and
     // the overloads differ by a required parameter, so a call is never ambiguous.
 #pragma warning disable RS0026
@@ -27,7 +44,13 @@ public sealed partial class StateMachine<TState, TTrigger>
     /// </para>
     /// <para>
     /// Called from inside an action or a subscriber, it queues the trigger as <see cref="Fire(TTrigger)" /> does, and its
-    /// task is already complete.
+    /// task is already complete. That holds on whichever thread an action resumes after an <see langword="await" />. A queued
+    /// trigger may need async work, whichever method queued it.
+    /// </para>
+    /// <para>
+    /// The machine is busy until the task completes. Another call to fire or evaluate a trigger from outside the firing throws,
+    /// even on the thread that started it. Work that an action started and did not await, such as <see cref="Task.Run(Action)" />,
+    /// counts as inside until then: a trigger it fires is queued, or refused while a guard is running.
     /// </para>
     /// </remarks>
     /// <param name="trigger">The trigger to fire.</param>
@@ -44,8 +67,8 @@ public sealed partial class StateMachine<TState, TTrigger>
     /// The machine declares a payload type for the trigger, so it must be fired with a payload.
     /// </exception>
     /// <exception cref="InvalidOperationException">
-    /// The call was made from a guard or a destination function, or another thread is firing or evaluating a trigger on this
-    /// machine.
+    /// The call was made from a guard or a destination function, another thread is firing or evaluating a trigger on this
+    /// machine, or an earlier call to this method has not finished.
     /// </exception>
     /// <exception cref="ObjectDisposedException">The machine is disposed.</exception>
     public Task<Transition<TState, TTrigger>> FireAsync(TTrigger trigger, CancellationToken cancellationToken = default)
@@ -82,8 +105,8 @@ public sealed partial class StateMachine<TState, TTrigger>
     /// The machine does not declare <typeparamref name="TPayload" /> as the trigger's payload type.
     /// </exception>
     /// <exception cref="InvalidOperationException">
-    /// The call was made from a guard or a destination function, or another thread is firing or evaluating a trigger on this
-    /// machine.
+    /// The call was made from a guard or a destination function, another thread is firing or evaluating a trigger on this
+    /// machine, or an earlier call to this method has not finished.
     /// </exception>
     /// <exception cref="ObjectDisposedException">The machine is disposed.</exception>
     public Task<Transition<TState, TTrigger>> FireAsync<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger, TPayload payload,
@@ -109,11 +132,9 @@ public sealed partial class StateMachine<TState, TTrigger>
             return Task.FromCanceled<Transition<TState, TTrigger>>(cancellationToken);
         }
 
-        if (!TryStartFiring(trigger, payload, isInput: false))
+        if (!TryStartFiring(trigger, payload, isInput: false, isAsync: true))
         {
-            var queuedTransition = new Transition<TState, TTrigger>(State, State, trigger, TransitionKind.Queued, payload, []);
-
-            return Task.FromResult(queuedTransition);
+            return Task.FromResult(CreateQueuedTransition(trigger, payload));
         }
 
         return RunFiringAsync(trigger, payload, cancellationToken);
@@ -125,6 +146,11 @@ public sealed partial class StateMachine<TState, TTrigger>
     {
         try
         {
+            // Set inside an async method, so the caller does not see the value when this returns to it.
+            var firing = new object();
+            _currentAsyncFiring.Value = firing;
+            _activeAsyncFiring = firing;
+
             var transition = await RunTriggerAsync(trigger, payload, cancellationToken).ConfigureAwait(false);
             await RunQueuedTriggersAsync(cancellationToken).ConfigureAwait(false);
 
@@ -132,14 +158,91 @@ public sealed partial class StateMachine<TState, TTrigger>
         }
         finally
         {
+            EndAsyncFiring();
             ReleaseMachine();
+        }
+    }
+
+    // Returns false when the firing in progress takes no more triggers.
+    private bool TryQueueInAsyncFiring(TTrigger trigger, object? payload, bool isInput)
+    {
+        lock (_asyncQueueLock)
+        {
+            var activeFiring = _activeAsyncFiring;
+
+            if (activeFiring is null)
+            {
+                return false;
+            }
+
+            if (_currentAsyncFiring.Value != activeFiring)
+            {
+                throw new InvalidOperationException(
+                    $"Trigger '{trigger}' cannot be fired: a call to FireAsync on this machine has not finished. " +
+                    "Await it before the next call, or fire the trigger from one of its actions, where it is queued.");
+            }
+
+            EnqueueUnlessDeciding(trigger, payload, isInput);
+
+            return true;
+        }
+    }
+
+    // Returns false when the firing in progress has finished, and throws when the call is from outside it.
+    private bool IsInsideAsyncFiring()
+    {
+        var activeFiring = _activeAsyncFiring;
+
+        if (activeFiring is null)
+        {
+            return false;
+        }
+
+        return _currentAsyncFiring.Value == activeFiring
+            ? true
+            : throw new InvalidOperationException(
+                "Triggers cannot be evaluated: a call to FireAsync on this machine has not finished. Await it before the next call.");
+    }
+
+    // Ends the firing when there is nothing left to run. Doing both under the lock means that this firing
+    // runs every trigger it accepted: a later one is an ordinary call.
+    private bool TryTakeQueuedTrigger(out (TTrigger Trigger, object? Payload, bool IsInput) queued)
+    {
+        lock (_asyncQueueLock)
+        {
+            if (!_isDisposeRequested && _queuedTriggers.TryDequeue(out queued))
+            {
+                return true;
+            }
+
+            _activeAsyncFiring = null;
+            queued = default;
+
+            return false;
+        }
+    }
+
+    private void DiscardQueuedTriggers()
+    {
+        lock (_asyncQueueLock)
+        {
+            _queuedTriggers.Clear();
+        }
+    }
+
+    // Needed when the firing failed, because nothing has ended it then.
+    private void EndAsyncFiring()
+    {
+        lock (_asyncQueueLock)
+        {
+            _activeAsyncFiring = null;
         }
     }
 
     private async ValueTask RunQueuedTriggersAsync(CancellationToken cancellationToken)
     {
         // A loop, not recursion, for the reason RunQueuedTriggers gives.
-        while (!_isDisposeRequested && _queuedTriggers.TryDequeue(out var queued))
+        while (TryTakeQueuedTrigger(out var queued))
         {
             if (queued.IsInput)
             {
@@ -161,7 +264,7 @@ public sealed partial class StateMachine<TState, TTrigger>
         catch (Exception exception)
         {
             // Discarded before the failure is reported, so a trigger fired from that notification is kept and runs.
-            _queuedTriggers.Clear();
+            DiscardQueuedTriggers();
 
             if (!TryReportFailure(trigger, payload, exception))
             {

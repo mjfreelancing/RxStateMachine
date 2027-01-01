@@ -29,7 +29,9 @@ namespace RxStateMachine;
 /// <para>
 /// A machine is not thread-safe: the caller serialises access. A call to fire a trigger, or to evaluate one with
 /// <see cref="EvaluateTriggers" />, from another thread while a firing or an evaluation is in progress throws
-/// <see cref="InvalidOperationException" />; calls from different threads that do not overlap are allowed. Finish
+/// <see cref="InvalidOperationException" />; calls from different threads that do not overlap are allowed. A firing that
+/// <see cref="FireAsync(TTrigger, CancellationToken)" /> started is in progress until its task completes, and until then such
+/// a call from outside it throws on any thread. Finish
 /// configuring the machine before other threads use it: a configuration call that overlaps another call is not always
 /// detected.
 /// </para>
@@ -65,6 +67,9 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
     // Takes the place of the active thread's id while the machine is disposed between firings. A thread's id is positive.
     private const int DisposingThreadId = -1;
 
+    // Takes the place of the active thread's id during an async firing, which can change thread whenever it waits.
+    private const int AsyncFiringId = -2;
+
     private readonly Dictionary<TState, StateConfiguration<TState, TTrigger>> _configurations = [];
     private readonly Dictionary<TTrigger, Type> _payloadTypes = [];
 
@@ -84,7 +89,9 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
 
     // The thread that is firing a trigger or running a query, or 0. Guards run only on the thread that holds the machine.
     private int _activeThreadId;
-    private bool _isDeciding;
+
+    // Volatile, because work that an async firing started can read it on another thread.
+    private volatile bool _isDeciding;
 
     // Disposal is requested at any time, but takes effect only between triggers, so the two are recorded separately.
     private volatile bool _isDisposeRequested;
@@ -755,9 +762,9 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
 
     private Transition<TState, TTrigger> FireTrigger(TTrigger trigger, object? payload)
     {
-        if (!TryStartFiring(trigger, payload, isInput: false))
+        if (!TryStartFiring(trigger, payload, isInput: false, isAsync: false))
         {
-            return new Transition<TState, TTrigger>(State, State, trigger, TransitionKind.Queued, payload, []);
+            return CreateQueuedTransition(trigger, payload);
         }
 
         try
@@ -773,6 +780,14 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
         }
     }
 
+    private Transition<TState, TTrigger> CreateQueuedTransition(TTrigger trigger, object? payload)
+    {
+        // Read once and from the stream, because work that an async firing started can be here while the firing commits a state.
+        var state = _states.Current;
+
+        return new Transition<TState, TTrigger>(state, state, trigger, TransitionKind.Queued, payload, []);
+    }
+
     // Fires a trigger from a connected source, which has no caller to return a result or throw an exception to.
     private void FireInputTrigger(TTrigger trigger, object? payload, Type? payloadType)
     {
@@ -783,7 +798,7 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
         {
             ThrowIfPayloadIsRejected(trigger, payload, payloadType);
 
-            if (!TryStartFiring(trigger, payload, isInput: true))
+            if (!TryStartFiring(trigger, payload, isInput: true, isAsync: false))
             {
                 return;
             }
@@ -825,11 +840,25 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
         ThrowIfPayloadTypeDiffers(trigger, payloadType, "was fired", "Fire it");
     }
 
-    // Returns false when the calling thread is already firing: the trigger is then queued.
-    private bool TryStartFiring(TTrigger trigger, object? payload, bool isInput)
+    // Returns false when the call was made from inside a firing: the trigger is then queued.
+    private bool TryStartFiring(TTrigger trigger, object? payload, bool isInput, bool isAsync)
     {
         var currentThreadId = Environment.CurrentManagedThreadId;
-        var activeThreadId = HoldMachine(currentThreadId);
+        var holderId = isAsync ? AsyncFiringId : currentThreadId;
+        var activeThreadId = HoldMachine(holderId);
+        var spinner = new SpinWait();
+
+        while (activeThreadId == AsyncFiringId)
+        {
+            if (TryQueueInAsyncFiring(trigger, payload, isInput))
+            {
+                return false;
+            }
+
+            // That firing takes no more triggers and is about to release the machine, so this is an ordinary call.
+            spinner.SpinOnce();
+            activeThreadId = HoldMachine(holderId);
+        }
 
         if (activeThreadId != 0)
         {
@@ -843,18 +872,26 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
         return true;
     }
 
-    // Returns false when the calling thread already holds the machine: the query then runs inside that firing.
+    // Returns false when the call was made from inside a firing: the query then runs inside that firing.
     private bool TryStartQuery()
     {
         var currentThreadId = Environment.CurrentManagedThreadId;
         var activeThreadId = HoldMachine(currentThreadId);
+        var spinner = new SpinWait();
+
+        while (activeThreadId == AsyncFiringId && !IsInsideAsyncFiring())
+        {
+            // That firing has finished and is about to release the machine.
+            spinner.SpinOnce();
+            activeThreadId = HoldMachine(currentThreadId);
+        }
 
         if (activeThreadId == 0)
         {
             return true;
         }
 
-        if (activeThreadId != currentThreadId)
+        if (activeThreadId != currentThreadId && activeThreadId != AsyncFiringId)
         {
             throw new InvalidOperationException(
                 "Triggers cannot be evaluated: another thread is firing a trigger or running a query on this machine. " +
@@ -871,10 +908,11 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
         return false;
     }
 
-    // Returns 0 when the calling thread now holds the machine and must release it, or else the id of the thread that does.
-    private int HoldMachine(int currentThreadId)
+    // Returns 0 when the caller now holds the machine and must release it, or else the id of the thread that does, or
+    // AsyncFiringId when an async firing does. The caller passes the id to hold it by.
+    private int HoldMachine(int holderId)
     {
-        var activeThreadId = Interlocked.CompareExchange(ref _activeThreadId, currentThreadId, 0);
+        var activeThreadId = Interlocked.CompareExchange(ref _activeThreadId, holderId, 0);
 
         if (activeThreadId != 0)
         {
@@ -1005,6 +1043,11 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
                 "The calls must not overlap; serialise them.");
         }
 
+        EnqueueUnlessDeciding(trigger, payload, isInput);
+    }
+
+    private void EnqueueUnlessDeciding(TTrigger trigger, object? payload, bool isInput)
+    {
         if (_isDeciding)
         {
             throw new InvalidOperationException(
@@ -1264,11 +1307,12 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
     }
 
     // Guards decide whether a trigger applies, so a Fire from inside one throws rather than queues; the flag marks
-    // that window and is cleared however the guards finish.
+    // that window and is cleared however the guards finish. Without guards there is no such window, and work that an async
+    // firing started can still queue a trigger.
     private TriggerRegistration<TState, TTrigger>? FindApplicableRegistration(TriggerRegistrations<TState, TTrigger> registrations,
         object? payload, out IReadOnlyList<string> failedGuards, out bool dependsOnPayload)
     {
-        _isDeciding = true;
+        _isDeciding = registrations.HasGuards;
 
         try
         {
@@ -1283,7 +1327,7 @@ public sealed partial class StateMachine<TState, TTrigger> : IDisposable
     // A destination function decides where a trigger goes, so it is treated as a guard: a Fire from inside it throws.
     private TState SelectDestination(TriggerRegistration<TState, TTrigger> registration, TState source, object? payload)
     {
-        _isDeciding = true;
+        _isDeciding = registration.IsDynamic;
 
         try
         {

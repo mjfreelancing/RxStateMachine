@@ -1,4 +1,5 @@
 using System.Reactive.Linq;
+using System.Reactive.Subjects;
 using RxStateMachine.Transitions;
 using Shouldly;
 
@@ -745,6 +746,515 @@ public partial class StateMachineFixture
             machine.Configure(LightState.On).OnEntryFromAsync(LightTrigger.SwitchOn, _ => Task.CompletedTask);
 
             return machine;
+        }
+    }
+
+    public class WaitingFirings : StateMachineFixture
+    {
+        private const string FiringRefused =
+            "Trigger 'SwitchOff' cannot be fired: a call to FireAsync on this machine has not finished. " +
+            "Await it before the next call, or fire the trigger from one of its actions, where it is queued.";
+
+        private const string QueryRefused =
+            "Triggers cannot be evaluated: a call to FireAsync on this machine has not finished. Await it before the next call.";
+
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Queue_A_Trigger_An_Action_Fires_After_Resuming_On_Another_Thread(FiringMember member)
+        {
+            var log = new List<string>();
+            var threads = new HashSet<int> { Environment.CurrentManagedThreadId };
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On);
+
+            machine.Configure(LightState.On)
+                .OnEntryAsync(async _ =>
+                {
+                    await new NewThread();
+                    threads.Add(Environment.CurrentManagedThreadId);
+                    var result = await FireThrough(member, machine, LightTrigger.Break);
+                    log.Add($"{result.Kind} in {result.Source}");
+                })
+                .Permit(LightTrigger.Break, LightState.Broken);
+
+            machine.Configure(LightState.Broken).OnEntry(() => log.Add("entry Broken"));
+
+            await machine.FireAsync(LightTrigger.SwitchOn, TestContext.Current.CancellationToken);
+
+            threads.Count.ShouldBe(2);
+            log.ShouldBe(["Queued in On", "entry Broken"]);
+            machine.State.ShouldBe(LightState.Broken);
+        }
+
+        [Fact]
+        public async Task Should_Queue_A_Trigger_A_Subscriber_Fires_After_An_Action_Resumed_On_Another_Thread()
+        {
+            var kinds = new List<TransitionKind>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .OnExitAsync(async _ => await new NewThread())
+                .Permit(LightTrigger.SwitchOn, LightState.On);
+
+            machine.Configure(LightState.On).Permit(LightTrigger.Break, LightState.Broken);
+
+            using var breaking = machine.States.Where(state => state == LightState.On)
+                .Subscribe(_ => kinds.Add(machine.Fire(LightTrigger.Break).Kind));
+
+            await machine.FireAsync(LightTrigger.SwitchOn, TestContext.Current.CancellationToken);
+
+            kinds.ShouldBe([TransitionKind.Queued]);
+            machine.State.ShouldBe(LightState.Broken);
+        }
+
+        [Fact]
+        public async Task Should_Queue_A_Trigger_A_Source_Emits_There_Although_It_Needs_Async_Work()
+        {
+            var log = new List<string>();
+            using var buttons = new Subject<LightTrigger>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On);
+
+            machine.Configure(LightState.On)
+                .OnEntryAsync(async _ =>
+                {
+                    await new NewThread();
+                    buttons.OnNext(LightTrigger.Break);
+                    log.Add($"entry On ends in {machine.State}");
+                })
+                .Permit(LightTrigger.Break, LightState.Broken);
+
+            machine.Configure(LightState.Broken).OnEntryAsync(async _ =>
+            {
+                await new NewThread();
+                log.Add("entry Broken");
+            });
+
+            using var failures = machine.Errors.Subscribe(error => log.Add(error.Exception.Message));
+            using var input = machine.FireFrom(buttons);
+
+            await machine.FireAsync(LightTrigger.SwitchOn, TestContext.Current.CancellationToken);
+
+            log.ShouldBe(["entry On ends in On", "entry Broken"]);
+        }
+
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Run_A_Queued_Trigger_That_Needs_Async_Work_Whoever_Queued_It(FiringMember member)
+        {
+            var log = new List<string>();
+            var machine = CreateLightThatBreaksWithAsyncWork(log, member);
+
+            await machine.FireAsync(LightTrigger.SwitchOn, TestContext.Current.CancellationToken);
+
+            log.ShouldBe(["entry Broken"]);
+            machine.State.ShouldBe(LightState.Broken);
+        }
+
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public void Should_Fail_The_Outermost_Fire_With_Its_Own_Move_Done_When_A_Queued_Trigger_Needs_Async_Work(FiringMember member)
+        {
+            var log = new List<string>();
+            var machine = CreateLightThatBreaksWithAsyncWork(log, member);
+
+            var fire = () => machine.Fire(LightTrigger.SwitchOn);
+
+            fire.ShouldThrow<InvalidOperationException>().Message.ShouldBe(
+                "Trigger 'Break' needs async work in state 'On', so Fire cannot run it: an entry action of state 'Broken' is async. " +
+                "No action has run and the state is unchanged. Use FireAsync instead.");
+
+            machine.State.ShouldBe(LightState.On);
+            log.ShouldBeEmpty();
+        }
+
+        [Theory]
+        [InlineData(CallerThread.TheOneThatStartedTheFiring)]
+        [InlineData(CallerThread.Another)]
+        public async Task Should_Refuse_Fire_From_Outside(CallerThread thread)
+        {
+            await CallWhileWaiting(thread, machine =>
+            {
+                var fire = () => machine.Fire(LightTrigger.SwitchOff);
+
+                fire.ShouldThrow<InvalidOperationException>().Message.ShouldBe(FiringRefused);
+            });
+        }
+
+        [Theory]
+        [InlineData(CallerThread.TheOneThatStartedTheFiring)]
+        [InlineData(CallerThread.Another)]
+        public async Task Should_Refuse_FireAsync_From_Outside_At_The_Call(CallerThread thread)
+        {
+            await CallWhileWaiting(thread, machine =>
+            {
+                Action fire = () => _ = machine.FireAsync(LightTrigger.SwitchOff, TestContext.Current.CancellationToken);
+
+                fire.ShouldThrow<InvalidOperationException>().Message.ShouldBe(FiringRefused);
+            });
+        }
+
+        [Theory]
+        [InlineData(CallerThread.TheOneThatStartedTheFiring)]
+        [InlineData(CallerThread.Another)]
+        public async Task Should_Report_A_Trigger_A_Source_Emits_From_Outside(CallerThread thread)
+        {
+            await CallWhileWaiting(thread, machine =>
+            {
+                var failures = new List<StateMachineError<LightState, LightTrigger>>();
+                using var watching = machine.Errors.Subscribe(failures.Add);
+                using var input = machine.FireFrom(Observable.Return(LightTrigger.SwitchOff));
+
+                failures.ShouldHaveSingleItem().Exception.Message.ShouldBe(FiringRefused);
+            });
+        }
+
+        [Theory]
+        [InlineData(CallerThread.TheOneThatStartedTheFiring)]
+        [InlineData(CallerThread.Another)]
+        public async Task Should_Refuse_Synchronous_Queries_From_Outside(CallerThread thread)
+        {
+            await CallWhileWaiting(thread, machine =>
+            {
+                Action evaluateOne = () => machine.EvaluateTrigger(LightTrigger.SwitchOff);
+                Action evaluateAll = () => machine.EvaluateTriggers();
+                Action subscribe = () => machine.TriggerEvaluations.Subscribe(_ => { });
+
+                evaluateOne.ShouldThrow<InvalidOperationException>().Message.ShouldBe(QueryRefused);
+                evaluateAll.ShouldThrow<InvalidOperationException>().Message.ShouldBe(QueryRefused);
+                subscribe.ShouldThrow<InvalidOperationException>().Message.ShouldBe(QueryRefused);
+            });
+        }
+
+        [Theory]
+        [InlineData(CallerThread.TheOneThatStartedTheFiring)]
+        [InlineData(CallerThread.Another)]
+        public async Task Should_Allow_Reading_And_Subscribing_From_Outside(CallerThread thread)
+        {
+            await CallWhileWaiting(thread, machine =>
+            {
+                var states = new List<LightState>();
+                using var watchingStates = machine.States.Subscribe(states.Add);
+                using var watchingTransitioned = machine.Transitioned.Subscribe(_ => { });
+                using var watchingCompleted = machine.TransitionCompleted.Subscribe(_ => { });
+                using var watchingBlocked = machine.Blocked.Subscribe(_ => { });
+                using var watchingErrors = machine.Errors.Subscribe(_ => { });
+
+                machine.State.ShouldBe(LightState.On);
+                machine.IsInState(LightState.On).ShouldBeTrue();
+                machine.GetDefinition().States.Count.ShouldBe(2);
+                states.ShouldBe([LightState.On]);
+            });
+        }
+
+        [Theory]
+        [InlineData(CallerThread.TheOneThatStartedTheFiring)]
+        [InlineData(CallerThread.Another)]
+        public async Task Should_Finish_The_Trigger_And_Cancel_Nothing_When_Disposed_From_Outside(CallerThread thread)
+        {
+            var log = new List<string>();
+            var waiting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On);
+
+            machine.Configure(LightState.On)
+                .OnEntry(() => machine.Fire(LightTrigger.Break))
+                .OnEntryAsync(async cancellationToken =>
+                {
+                    await waiting.Task;
+                    log.Add($"cancelled {cancellationToken.IsCancellationRequested}");
+                })
+                .Permit(LightTrigger.Break, LightState.Broken);
+
+            using var completed = machine.TransitionCompleted.Subscribe(
+                transition => log.Add($"{transition.Trigger} completed"), () => log.Add("stream completed"));
+
+            var firing = machine.FireAsync(LightTrigger.SwitchOn, TestContext.Current.CancellationToken);
+            await CallFrom(thread, machine.Dispose);
+            log.Add("Dispose returned");
+            waiting.SetResult();
+            var transition = await firing;
+
+            transition.Destination.ShouldBe(LightState.On);
+            log.ShouldBe(["Dispose returned", "cancelled False", "SwitchOn completed", "stream completed"]);
+            Should.Throw<ObjectDisposedException>(() => machine.State);
+        }
+
+        [Fact]
+        public async Task Should_Complete_The_Streams_Before_The_Task_When_Disposed_By_An_Action_That_Waited()
+        {
+            var log = new List<string>();
+            var waiting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On);
+
+            machine.Configure(LightState.On)
+                .OnEntryAsync(async _ =>
+                {
+                    await waiting.Task;
+                    machine.Dispose();
+                    log.Add($"{machine.Fire(LightTrigger.Break).Kind} after Dispose");
+                })
+                .OnEntry(() => log.Add("second entry"))
+                .Permit(LightTrigger.Break, LightState.Broken);
+
+            Task<Transition<LightState, LightTrigger>>? firing = null;
+
+            using var states = machine.States.Skip(1).Subscribe(state => log.Add($"States {state}"),
+                () => log.Add($"stream completed, task completed {firing?.IsCompleted}"));
+
+            firing = machine.FireAsync(LightTrigger.SwitchOn, TestContext.Current.CancellationToken);
+            waiting.SetResult();
+            await firing;
+
+            log.ShouldBe(["States On", "Queued after Dispose", "second entry", "stream completed, task completed False"]);
+        }
+
+        [Theory]
+        [InlineData(FiringMember.Fire)]
+        [InlineData(FiringMember.FireAsync)]
+        public async Task Should_Queue_A_Trigger_Fired_By_Work_That_Was_Not_Awaited_While_The_Firing_Runs(FiringMember member)
+        {
+            var work = new List<Task<Transition<LightState, LightTrigger>>>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On);
+
+            // The second action waits for the work, which only keeps the firing running until the work has called the machine.
+            machine.Configure(LightState.On)
+                .OnEntry(() => work.Add(Task.Run(() => FireThrough(member, machine, LightTrigger.Break))))
+                .OnEntryAsync(_ => work[0])
+                .Permit(LightTrigger.Break, LightState.Broken);
+
+            await machine.FireAsync(LightTrigger.SwitchOn, TestContext.Current.CancellationToken);
+
+            (await work[0]).Kind.ShouldBe(TransitionKind.Queued);
+            machine.State.ShouldBe(LightState.Broken);
+        }
+
+        [Fact]
+        public async Task Should_Run_A_Trigger_Fired_By_Work_That_Outlived_The_Firing_As_An_Ordinary_Call()
+        {
+            var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var (machine, work) = CreateLightThatStartsWork(ended.Task);
+
+            await machine.FireAsync(LightTrigger.SwitchOn, TestContext.Current.CancellationToken);
+            ended.SetResult();
+            var transition = await work.ShouldHaveSingleItem();
+
+            transition.Kind.ShouldBe(TransitionKind.Transitioned);
+            machine.State.ShouldBe(LightState.Broken);
+        }
+
+        [Fact]
+        public async Task Should_Refuse_A_Trigger_Fired_By_Work_From_An_Earlier_Firing_While_Another_Waits()
+        {
+            var earlierEnded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var waiting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var (machine, work) = CreateLightThatStartsWork(earlierEnded.Task, waiting.Task);
+            await machine.FireAsync(LightTrigger.SwitchOn, TestContext.Current.CancellationToken);
+
+            var firing = machine.FireAsync(LightTrigger.SwitchOff, TestContext.Current.CancellationToken);
+            earlierEnded.SetResult();
+
+            (await Should.ThrowAsync<InvalidOperationException>(() => work.ShouldHaveSingleItem())).Message.ShouldBe(
+                "Trigger 'Break' cannot be fired: a call to FireAsync on this machine has not finished. " +
+                "Await it before the next call, or fire the trigger from one of its actions, where it is queued.");
+
+            waiting.SetResult();
+            await firing;
+
+            machine.State.ShouldBe(LightState.Off);
+        }
+
+        [Fact]
+        public async Task Should_Refuse_A_Trigger_Fired_By_Work_While_A_Guard_Runs()
+        {
+            Exception? failure = null;
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off).PermitIf(LightTrigger.SwitchOn, LightState.On, () =>
+            {
+                var work = new Thread(() => failure = Record.Exception(() => machine.Fire(LightTrigger.Break)));
+                work.Start();
+                work.Join();
+
+                return true;
+            });
+
+            await machine.FireAsync(LightTrigger.SwitchOn, TestContext.Current.CancellationToken);
+
+            failure.ShouldBeOfType<InvalidOperationException>().Message.ShouldBe(
+                "Trigger 'Break' cannot be fired from a guard or a destination function: they decide what a trigger does " +
+                "and must not fire one. Fire it from an action, where it is queued.");
+
+            machine.State.ShouldBe(LightState.On);
+        }
+
+        // Real threads, because the guarantee is about work that fires while the machine is taking triggers from its queue:
+        // none is lost or run twice, and no two run at once. The seed is written out so that a failure can be repeated with it.
+        [Fact]
+        public async Task Should_Run_Every_Trigger_Once_And_One_At_A_Time_When_Work_That_Was_Not_Awaited_Fires_Them()
+        {
+            const int workerCount = 4;
+            const int triggersPerWorker = 2_500;
+
+            var seed = Random.Shared.Next();
+            TestContext.Current.TestOutputHelper?.WriteLine($"Seed: {seed}");
+
+            var received = new List<int>();
+            var work = Task.CompletedTask;
+            var running = 0;
+            var overlaps = 0;
+            var ownTriggers = 0;
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
+            machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On);
+
+            machine.Configure(LightState.On)
+                .OnEntryFrom(LightTrigger.SwitchOn, () =>
+                {
+                    work = Task.WhenAll(Enumerable.Range(0, workerCount).Select(worker => Task.Run(() => FireAll(worker))));
+                    machine.Fire(LightTrigger.Reset);
+                })
+                .OnEntryFromAsync(LightTrigger.Reset, async _ =>
+                {
+                    // Fires itself until the work has finished, so that the firing cannot end first and the queue is used from
+                    // both sides all the time.
+                    if (!work.IsCompleted)
+                    {
+                        ownTriggers++;
+                        machine.Fire(LightTrigger.Reset);
+                        await Task.Yield();
+                    }
+                })
+                .PermitReentry(LightTrigger.Reset)
+                .InternalTransition(dim, Receive);
+
+            await machine.FireAsync(LightTrigger.SwitchOn, TestContext.Current.CancellationToken);
+            await work;
+
+            TestContext.Current.TestOutputHelper?.WriteLine($"Triggers the action fired itself: {ownTriggers}");
+            overlaps.ShouldBe(0);
+            received.Count.ShouldBe(workerCount * triggersPerWorker);
+
+            // Each worker's own triggers also keep their order.
+            foreach (var worker in Enumerable.Range(0, workerCount))
+            {
+                received.Where(item => item / triggersPerWorker == worker)
+                    .ShouldBe(Enumerable.Range(worker * triggersPerWorker, triggersPerWorker));
+            }
+
+            async Task FireAll(int worker)
+            {
+                var random = new Random(seed + worker);
+
+                foreach (var index in Enumerable.Range(worker * triggersPerWorker, triggersPerWorker))
+                {
+                    var transition = random.Next(2) == 0
+                        ? machine.Fire(dim, index)
+                        : await machine.FireAsync(dim, index);
+
+                    transition.Kind.ShouldBe(TransitionKind.Queued);
+                    Thread.SpinWait(random.Next(100));
+                }
+            }
+
+            void Receive(int index)
+            {
+                if (Interlocked.Increment(ref running) > 1)
+                {
+                    Interlocked.Increment(ref overlaps);
+                }
+
+                received.Add(index);
+                Interlocked.Decrement(ref running);
+            }
+        }
+
+        // Makes a call from outside while an entry action of On waits, then lets the firing finish.
+        private static async Task CallWhileWaiting(CallerThread thread, Action<StateMachine<LightState, LightTrigger>> call)
+        {
+            var waiting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var machine = CreateSwitchableLight();
+            machine.Configure(LightState.On).OnEntryAsync(_ => waiting.Task);
+            var firing = machine.FireAsync(LightTrigger.SwitchOn, TestContext.Current.CancellationToken);
+
+            try
+            {
+                await CallFrom(thread, () => call.Invoke(machine));
+            }
+            finally
+            {
+                waiting.SetResult();
+            }
+
+            // The call left the firing, and the machine, as they were.
+            (await firing).Destination.ShouldBe(LightState.On);
+            machine.Fire(LightTrigger.SwitchOff).Kind.ShouldBe(TransitionKind.Transitioned);
+        }
+
+        private static Task CallFrom(CallerThread thread, Action call)
+        {
+            return thread switch
+            {
+                CallerThread.TheOneThatStartedTheFiring => CallHere(call),
+                CallerThread.Another => Task.Factory.StartNew(call, TestContext.Current.CancellationToken,
+                    TaskCreationOptions.LongRunning, TaskScheduler.Default)
+            };
+        }
+
+        private static Task CallHere(Action call)
+        {
+            call.Invoke();
+
+            return Task.CompletedTask;
+        }
+
+        // Entering On queues Break, whose entry action is async.
+        private static StateMachine<LightState, LightTrigger> CreateLightThatBreaksWithAsyncWork(List<string> log, FiringMember member)
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On);
+
+            machine.Configure(LightState.On)
+                .OnEntry(() => FireThrough(member, machine, LightTrigger.Break).IsCompletedSuccessfully.ShouldBeTrue())
+                .Permit(LightTrigger.Break, LightState.Broken);
+
+            machine.Configure(LightState.Broken).OnEntryAsync(async _ =>
+            {
+                await new NewThread();
+                log.Add("entry Broken");
+            });
+
+            return machine;
+        }
+
+        // Entering On starts work, which the action does not await, that fires Break once it is told to. Entering Off can wait.
+        private static (StateMachine<LightState, LightTrigger> Machine, List<Task<Transition<LightState, LightTrigger>>> Work)
+            CreateLightThatStartsWork(Task start, Task? entryOff = null)
+        {
+            var work = new List<Task<Transition<LightState, LightTrigger>>>();
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            machine.Configure(LightState.Off).Permit(LightTrigger.SwitchOn, LightState.On);
+
+            machine.Configure(LightState.On)
+                .OnEntry(() => work.Add(FireBreakAfterStart()))
+                .Permit(LightTrigger.SwitchOff, LightState.Off)
+                .Permit(LightTrigger.Break, LightState.Broken);
+
+            machine.Configure(LightState.Off).OnEntryAsync(_ => entryOff ?? Task.CompletedTask);
+
+            return (machine, work);
+
+            async Task<Transition<LightState, LightTrigger>> FireBreakAfterStart()
+            {
+                await start;
+
+                return machine.Fire(LightTrigger.Break);
+            }
         }
     }
 }

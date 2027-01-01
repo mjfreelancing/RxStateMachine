@@ -24,6 +24,11 @@ internal sealed class TriggerRegistrations<TState, TTrigger>
     public bool HasUnguardedRegistration => _registrations.Exists(registration => registration.Guard is null);
 
     /// <summary>
+    /// Gets whether one of the registrations has a guard.
+    /// </summary>
+    public bool HasGuards => _guardDescriptions.Count > 0;
+
+    /// <summary>
     /// Lists the registrations in the order they are considered when the trigger is fired, so the fallback is last.
     /// </summary>
     /// <returns>Every registration, the fallback included.</returns>

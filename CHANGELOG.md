@@ -129,5 +129,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   firing.
 - `Fire` throws `InvalidOperationException` when the trigger would run an async action, before any action has run. Triggers that
   need none can still be fired with it on the same machine.
+- While `FireAsync` waits, a trigger fired from inside the firing is queued on whichever thread an action resumes, and may itself
+  need async work. A call from outside to fire or evaluate a trigger throws `InvalidOperationException` until the task completes,
+  even on the thread that started the firing; a trigger from a connected source is reported to `Errors` instead. Work that an
+  action started and did not await counts as inside until then, and as outside afterwards.
 
 [Unreleased]: https://github.com/mjfreelancing/RxStateMachine/commits/main/
