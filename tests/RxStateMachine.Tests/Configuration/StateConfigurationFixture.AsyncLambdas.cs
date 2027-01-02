@@ -274,14 +274,14 @@ public partial class StateConfigurationFixture
         [MemberData(nameof(Methods))]
         public void Should_Throw_When_The_Action_Is_An_Async_Lambda(string method)
         {
-            AssertRefused(Cases[method], AsyncLambdaActions);
+            AssertRefused(method, AsyncLambdaActions);
         }
 
         [Theory]
         [MemberData(nameof(Methods))]
         public void Should_Throw_When_The_Action_Is_An_Async_Void_Method(string method)
         {
-            AssertRefused(Cases[method], AsyncVoidMethods);
+            AssertRefused(method, AsyncVoidMethods);
         }
 
         [Theory]
@@ -325,8 +325,8 @@ public partial class StateConfigurationFixture
 
             configure.ShouldThrow<ArgumentException>().Message.ShouldBe(
                 "Trigger 'Toggle' in state 'Off' was given an async action that would not be awaited: " +
-                "'async () => await Task.Yield()'. Use PermitIfAsync with an action that takes a CancellationToken and returns a task. " +
-                "(Parameter 'transitionAction')");
+                "'async () => await Task.Yield()'. Give PermitIfAsync an action that returns a task and takes a CancellationToken " +
+                "as its last parameter, so that it is awaited. (Parameter 'transitionAction')");
         }
 
         [Fact]
@@ -341,8 +341,9 @@ public partial class StateConfigurationFixture
             configure.ShouldThrow<ArgumentException>().ParamName.ShouldBe("exitAction");
         }
 
-        private static void AssertRefused(ActionCase actionCase, ActionSet actions)
+        private static void AssertRefused(string method, ActionSet actions)
         {
+            var actionCase = Cases[method];
             var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
             var dim = machine.SetTriggerPayload<int>(LightTrigger.Dim);
             var configuration = machine.Configure(LightState.Off);
@@ -350,9 +351,14 @@ public partial class StateConfigurationFixture
 
             var configure = () => actionCase.Call.Invoke(configuration, dim, actions);
 
+            var advice = method.StartsWith(actionCase.AsyncMethod, StringComparison.Ordinal)
+                ? $"Give {actionCase.AsyncMethod} an action that returns a task and takes a CancellationToken " +
+                  "as its last parameter, so that it is awaited."
+                : $"Use {actionCase.AsyncMethod} with an action that takes a CancellationToken and returns a task.";
+
             configure.ShouldThrow<ArgumentException>().Message.ShouldBe(
-                $"{actionCase.Subject} was given an async action that would not be awaited: '{Description}'. Use {actionCase.AsyncMethod} " +
-                $"with an action that takes a CancellationToken and returns a task. (Parameter '{actionCase.ActionParameter}')");
+                $"{actionCase.Subject} was given an async action that would not be awaited: '{Description}'. {advice} " +
+                $"(Parameter '{actionCase.ActionParameter}')");
 
             machine.GetDefinition().ShouldBe(definition);
         }

@@ -2518,11 +2518,12 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         var subject = trigger is null ? $"State '{State}'" : $"Trigger '{trigger}' in state '{State}'";
 
         // An async method takes a synchronous action beside an async guard or destination function.
-        var asyncMethodName = methodName.EndsWith("Async", StringComparison.Ordinal) ? methodName : $"{methodName}Async";
+        var advice = methodName.EndsWith("Async", StringComparison.Ordinal)
+            ? $"Give {methodName} an action that returns a task and takes a CancellationToken as its last parameter, so that it is awaited."
+            : $"Use {methodName}Async with an action that takes a CancellationToken and returns a task.";
 
         throw new ArgumentException(
-            $"{subject} was given an async action that would not be awaited: '{actionDescription}'. " +
-            $"Use {asyncMethodName} with an action that takes a CancellationToken and returns a task.", parameterName);
+            $"{subject} was given an async action that would not be awaited: '{actionDescription}'. {advice}", parameterName);
     }
 
     private TTrigger GetDeclaredTrigger<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger)
