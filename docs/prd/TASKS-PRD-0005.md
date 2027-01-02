@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0005-async-and-cancellation.md`
 - Status: In Progress
 - Started: 2027-01-01
-- Progress: 49/69
+- Progress: 53/69
 
 ## Settled for delivery
 
@@ -283,14 +283,31 @@ unless another fixture is named.
 - Requirements: K1.
 - Touches: `benchmarks/RxStateMachine.Benchmarks/`, `docs/allocation-history.md`.
 - Validation: `dotnet run -c Release --project benchmarks/RxStateMachine.Benchmarks --framework <each target> -- --filter *`
-- Progress: 0/4 complete
+- Progress: 4/4 complete
 - Notes: no tests; the benchmarks are infrastructure. If `Fire` allocates more than in 1.1, the stage stops and reports it. If
   engine code changes after this stage, the entry is re-run before close-out.
 
-- [ ] 10.1 **Benchmark** — the simple transition through `FireAsync`, reporting allocated bytes
-- [ ] 10.2 **Compare** — run on both targets, and report the existing benchmarks against the baseline from 1.1
-- [ ] 10.3 **History** — a new entry at the top of `docs/allocation-history.md`, and the representative timings replaced
-- [ ] 10.4 Run `pwsh ./build.ps1` and format the changed files
+  Comparison, the engine before Stage 1 and the engine now, run one after the other on the same machine on 2027-01-02:
+
+  | Benchmark | .NET 10.0 old | new | .NET 11.0 old | new |
+  | --------- | --: | --: | --: | --: |
+  | SimpleTransition | 34.88 ns, 48 B | 41.95 ns, 48 B | 33.80 ns, 48 B | 39.68 ns, 48 B |
+  | GuardedTransition | 38.93 ns, 48 B | 41.69 ns, 48 B | 36.51 ns, 48 B | 46.82 ns, 48 B |
+  | TransitionWithPayload | 40.27 ns, 72 B | 45.98 ns, 72 B | 39.65 ns, 72 B | 43.79 ns, 72 B |
+  | TransitionWithStatesSubscriber | 35.71 ns, 48 B | 40.57 ns, 48 B | 35.15 ns, 48 B | 40.32 ns, 48 B |
+  | TransitionWithSubscriberToEachStream | 41.57 ns, 48 B | 46.87 ns, 48 B | 42.17 ns, 48 B | 44.86 ns, 48 B |
+  | EvaluateTriggers | 72.54 ns, 312 B | 59.71 ns, 216 B | 67.29 ns, 304 B | 59.17 ns, 216 B |
+  | TransitionWithTriggerEvaluationsSubscriber | 125.63 ns, 360 B | 107.10 ns, 264 B | 120.48 ns, 352 B | 111.53 ns, 264 B |
+  | SimpleTransitionAsync (new) | | 155.61 ns, 216 B | | 157.89 ns, 216 B |
+
+  No benchmark allocates more, so K1 is met. `Fire` is about 3 to 10 ns slower. It was still about 5 ns slower on
+  .NET 10 when the order of the runs was reversed, so it is not noise. No lock or atomic operation was added to its path, only checks and parameters.
+  Moving the loop that waits for an async firing out of `TryStartFiring` gained about 1 ns in a trial, and was not kept.
+
+- [x] 10.1 **Benchmark** — the simple transition through `FireAsync`, reporting allocated bytes
+- [x] 10.2 **Compare** — run on both targets, and report the existing benchmarks against the baseline from 1.1
+- [x] 10.3 **History** — a new entry at the top of `docs/allocation-history.md`, and the representative timings replaced
+- [x] 10.4 Run `pwsh ./build.ps1` and format the changed files
 
 ## Stage 11 — Samples
 

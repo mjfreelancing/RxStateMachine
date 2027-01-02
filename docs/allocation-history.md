@@ -21,16 +21,36 @@ columns mean little.
 
 | Benchmark                                  | .NET 10.0 | .NET 11.0 |
 | ------------------------------------------ | --------: | --------: |
-| SimpleTransition                           |   39.5 ns |   35.5 ns |
-| GuardedTransition                          |   39.7 ns |   37.6 ns |
-| TransitionWithPayload                      |   42.4 ns |   40.9 ns |
-| TransitionWithStatesSubscriber             |   38.3 ns |   36.6 ns |
-| TransitionWithSubscriberToEachStream       |   46.1 ns |   43.4 ns |
-| EvaluateTriggers                           |   73.3 ns |   72.3 ns |
-| TransitionWithTriggerEvaluationsSubscriber |  129.1 ns |  126.5 ns |
+| SimpleTransition                           |   41.9 ns |   39.7 ns |
+| SimpleTransitionAsync                      |  155.6 ns |  157.9 ns |
+| GuardedTransition                          |   41.7 ns |   46.8 ns |
+| TransitionWithPayload                      |   46.0 ns |   43.8 ns |
+| TransitionWithStatesSubscriber             |   40.6 ns |   40.3 ns |
+| TransitionWithSubscriberToEachStream       |   46.9 ns |   44.9 ns |
+| EvaluateTriggers                           |   59.7 ns |   59.2 ns |
+| TransitionWithTriggerEvaluationsSubscriber |  107.1 ns |  111.5 ns |
 
-Measured on 2027-01-01 on an AMD Ryzen 5 220 (6 cores, 12 threads) with Windows 11, .NET SDK 11.0.101, and the
+Measured on 2027-01-02 on an AMD Ryzen 5 220 (6 cores, 12 threads) with Windows 11, .NET SDK 11.0.101, and the
 .NET 10.0.16 and 11.0.1 runtimes.
+
+## 2027-01-02 — Async and cancellation
+
+`FireAsync`, async guards, destination functions and actions, cancellation and async queries
+([PRD-0005](prd/PRD-0005-async-and-cancellation.md)). `Fire` allocates what it did before. One benchmark is new: the simple
+transition through `FireAsync`, where nothing waits. Besides its `Transition`, it allocates the task and what the machine uses
+to recognise calls made from inside the firing. A query, and a transition observed by a subscriber to `TriggerEvaluations`,
+allocate less, because the list of evaluations is now built without LINQ.
+
+| Benchmark                                  | .NET 10.0 | .NET 11.0 |
+| ------------------------------------------ | --------: | --------: |
+| SimpleTransition                           |      48 B |      48 B |
+| SimpleTransitionAsync                      |     216 B |     216 B |
+| GuardedTransition                          |      48 B |      48 B |
+| TransitionWithPayload                      |      72 B |      72 B |
+| TransitionWithStatesSubscriber             |      48 B |      48 B |
+| TransitionWithSubscriberToEachStream       |      48 B |      48 B |
+| EvaluateTriggers                           |     216 B |     216 B |
+| TransitionWithTriggerEvaluationsSubscriber |     264 B |     264 B |
 
 ## 2027-01-01 — Introspection and diagnostics
 

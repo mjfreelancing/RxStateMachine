@@ -62,6 +62,13 @@ public class TransitionBenchmarks : IDisposable
         return _simpleMachine.Fire(SwitchTrigger.Toggle);
     }
 
+    // The same transition as SimpleTransition. Nothing waits, so the task is already complete when it is returned.
+    [Benchmark]
+    public Task<Transition<SwitchState, SwitchTrigger>> SimpleTransitionAsync()
+    {
+        return _simpleMachine.FireAsync(SwitchTrigger.Toggle);
+    }
+
     [Benchmark]
     public Transition<SwitchState, SwitchTrigger> GuardedTransition()
     {
