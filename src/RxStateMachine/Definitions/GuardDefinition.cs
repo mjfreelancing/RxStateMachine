@@ -11,11 +11,18 @@ public sealed record GuardDefinition
     public string Description { get; }
 
     /// <summary>
+    /// Gets whether the guard is async, so that only <c>FireAsync</c> and the async queries can evaluate it.
+    /// </summary>
+    public bool IsAsync { get; }
+
+    /// <summary>
     /// Creates the definition of a guard.
     /// </summary>
     /// <param name="description">The guard's description.</param>
-    internal GuardDefinition(string description)
+    /// <param name="isAsync">Whether the guard is async.</param>
+    internal GuardDefinition(string description, bool isAsync)
     {
         Description = description;
+        IsAsync = isAsync;
     }
 }

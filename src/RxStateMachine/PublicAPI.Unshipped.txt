@@ -3,11 +3,13 @@ RxStateMachine.Definitions.ActionDefinition<TTrigger>
 RxStateMachine.Definitions.ActionDefinition<TTrigger>.<Clone>$() -> RxStateMachine.Definitions.ActionDefinition<TTrigger>!
 RxStateMachine.Definitions.ActionDefinition<TTrigger>.Description.get -> string!
 RxStateMachine.Definitions.ActionDefinition<TTrigger>.Equals(RxStateMachine.Definitions.ActionDefinition<TTrigger>? other) -> bool
+RxStateMachine.Definitions.ActionDefinition<TTrigger>.IsAsync.get -> bool
 RxStateMachine.Definitions.ActionDefinition<TTrigger>.Triggers.get -> System.Collections.Generic.IReadOnlyList<TTrigger>!
 RxStateMachine.Definitions.GuardDefinition
 RxStateMachine.Definitions.GuardDefinition.<Clone>$() -> RxStateMachine.Definitions.GuardDefinition!
 RxStateMachine.Definitions.GuardDefinition.Description.get -> string!
 RxStateMachine.Definitions.GuardDefinition.Equals(RxStateMachine.Definitions.GuardDefinition? other) -> bool
+RxStateMachine.Definitions.GuardDefinition.IsAsync.get -> bool
 RxStateMachine.Configuration.StateConfiguration<TState, TTrigger>
 RxStateMachine.Configuration.StateConfiguration<TState, TTrigger>.InternalTransition(TTrigger trigger) -> RxStateMachine.Configuration.StateConfiguration<TState, TTrigger>!
 RxStateMachine.Configuration.StateConfiguration<TState, TTrigger>.InternalTransition(TTrigger trigger, System.Action! internalAction, string? actionDescription = null) -> RxStateMachine.Configuration.StateConfiguration<TState, TTrigger>!

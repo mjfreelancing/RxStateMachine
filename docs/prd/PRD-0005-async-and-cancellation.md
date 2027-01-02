@@ -72,7 +72,7 @@ recorded in the public API files and XML documentation.
   | Guard, destination function | the token; or the payload and the token |
 
   There is no form without the token.
-- **A5.** An `async` lambda, or an `async void` method passed by name, that is given to a synchronous configuration method throws `ArgumentException` at that call, and the message names the async method to use. Nothing is added to the configuration. `OnEntry(() => SendAsync())`, which discards a task without being `async`, cannot be recognised; the documentation warns about it.
+- **A5.** An `async` lambda, or an `async void` method passed by name, that is given to a synchronous configuration method throws `ArgumentException` at that call, and the message names the async method to use. Nothing is added to the configuration. An async method that takes a synchronous action, such as `PermitIfAsync` with an async guard, refuses one in the same way. `OnEntry(() => SendAsync())`, which discards a task without being `async`, cannot be recognised; the documentation warns about it.
 - **A6.** In everything else the async versions follow the rules of the synchronous ones: descriptions and their source-text default, listed destinations, one payload type for each trigger, configuration-time checks, and closing at the first trigger.
 
 ### B. How async work runs

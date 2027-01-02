@@ -162,5 +162,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   subscriber returns while a query it started is still running, the firing waits for the query to end and then throws
   `InvalidOperationException`. That includes a query, synchronous or async, made by work that was not awaited, so no two guards
   run at once. During `Fire` an async query answers without waiting, and throws when a guard it asks about is async.
+- `GuardDefinition.IsAsync` and `ActionDefinition.IsAsync`, which say whether a guard or an action is async. Two definitions that
+  differ only in this are not equal.
+
+### Changed
+
+- A configuration method given an `async` lambda or an `async void` method as a synchronous action, such as
+  `OnEntry(async () => ...)`, throws `ArgumentException` and adds nothing. The message names the async method to use. Before, the
+  action was accepted and never awaited. An action that discards a task without being `async`, such as `() => SendAsync()`, is
+  still accepted.
 
 [Unreleased]: https://github.com/mjfreelancing/RxStateMachine/commits/main/

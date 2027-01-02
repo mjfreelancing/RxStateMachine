@@ -382,6 +382,58 @@ public class StateMachineDefinitionFixture
         }
     }
 
+    public class AsyncParts : StateMachineDefinitionFixture
+    {
+        [Fact]
+        public void Should_Say_Whether_The_Guard_And_The_Action_Of_Each_Transition_Are_Async()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .PermitIf(LightTrigger.Toggle, LightState.On, () => true, () => { })
+                .PermitIfAsync(LightTrigger.Toggle, LightState.On, _ => Task.FromResult(true), () => { })
+                .PermitIfAsync(LightTrigger.Toggle, LightState.On, () => true, _ => Task.CompletedTask)
+                .InternalTransitionIfAsync(LightTrigger.Toggle, _ => Task.FromResult(true), _ => Task.CompletedTask)
+                .PermitOtherwiseAsync(LightTrigger.Toggle, LightState.Broken, _ => Task.CompletedTask);
+
+            var transitions = GetTransitions(machine, LightState.Off);
+
+            transitions.Select(item => item.Guard?.IsAsync).ShouldBe([false, true, false, true, null]);
+            transitions.Select(item => item.Action?.IsAsync).ShouldBe([false, false, true, true, true]);
+        }
+
+        [Fact]
+        public void Should_Say_Whether_Each_Entry_And_Exit_Action_Is_Async()
+        {
+            var machine = new StateMachine<LightState, LightTrigger>(LightState.Off);
+
+            machine.Configure(LightState.Off)
+                .OnEntry(() => { })
+                .OnEntryAsync(_ => Task.CompletedTask)
+                .OnEntryFrom(LightTrigger.Reset, () => { })
+                .OnEntryFromAsync(LightTrigger.Reset, _ => Task.CompletedTask)
+                .OnExit(() => { })
+                .OnExitAsync(_ => Task.CompletedTask);
+
+            var state = machine.GetDefinition().States[0];
+
+            state.EntryActions.Select(item => item.IsAsync).ShouldBe([false, true, false, true]);
+            state.EntryActions[3].Triggers.ShouldBe([LightTrigger.Reset]);
+            state.ExitActions.Select(item => item.IsAsync).ShouldBe([false, true]);
+        }
+
+        [Fact]
+        public void Should_Compare_Definitions_By_What_Is_Async()
+        {
+            var synchronous = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            synchronous.Configure(LightState.Off).OnExit(() => { }, "save");
+            var waiting = new StateMachine<LightState, LightTrigger>(LightState.Off);
+            waiting.Configure(LightState.Off).OnExitAsync(_ => Task.CompletedTask, "save");
+
+            waiting.GetDefinition().ShouldNotBe(synchronous.GetDefinition());
+        }
+    }
+
     public class GetDefinition : StateMachineDefinitionFixture
     {
         [Fact]
@@ -649,7 +701,7 @@ public class StateMachineDefinitionFixture
 
         private static IReadOnlyList<ActionDefinition<LightTrigger>> CreateActions(params string[] descriptions)
         {
-            return [.. descriptions.Select(description => new ActionDefinition<LightTrigger>(description, []))];
+            return [.. descriptions.Select(description => new ActionDefinition<LightTrigger>(description, false, []))];
         }
     }
 
@@ -658,8 +710,8 @@ public class StateMachineDefinitionFixture
         [Fact]
         public void Should_Be_Equal_When_The_Content_Is_Equal()
         {
-            var first = CreateTransition(guard: new GuardDefinition("power"));
-            var second = CreateTransition(guard: new GuardDefinition("power"));
+            var first = CreateTransition(guard: new GuardDefinition("power", false));
+            var second = CreateTransition(guard: new GuardDefinition("power", false));
 
             (first == second).ShouldBeTrue();
             first.GetHashCode().ShouldBe(second.GetHashCode());
@@ -699,19 +751,19 @@ public class StateMachineDefinitionFixture
         [Fact]
         public void Should_Not_Be_Equal_When_The_Guard_Differs()
         {
-            var guarded = CreateTransition(guard: new GuardDefinition("power"));
+            var guarded = CreateTransition(guard: new GuardDefinition("power", false));
 
-            guarded.Equals(CreateTransition(guard: new GuardDefinition("bulb"))).ShouldBeFalse();
+            guarded.Equals(CreateTransition(guard: new GuardDefinition("bulb", false))).ShouldBeFalse();
             guarded.Equals(CreateTransition()).ShouldBeFalse();
         }
 
         [Fact]
         public void Should_Not_Be_Equal_When_The_Action_Differs()
         {
-            var acting = CreateTransition(action: new ActionDefinition<LightTrigger>("start", []));
+            var acting = CreateTransition(action: new ActionDefinition<LightTrigger>("start", false, []));
 
-            acting.Equals(CreateTransition(action: new ActionDefinition<LightTrigger>("start", []))).ShouldBeTrue();
-            acting.Equals(CreateTransition(action: new ActionDefinition<LightTrigger>("stop", []))).ShouldBeFalse();
+            acting.Equals(CreateTransition(action: new ActionDefinition<LightTrigger>("start", false, []))).ShouldBeTrue();
+            acting.Equals(CreateTransition(action: new ActionDefinition<LightTrigger>("stop", false, []))).ShouldBeFalse();
             acting.Equals(CreateTransition()).ShouldBeFalse();
         }
 
@@ -747,31 +799,36 @@ public class StateMachineDefinitionFixture
     public class GuardDefinitionEquality : StateMachineDefinitionFixture
     {
         [Fact]
-        public void Should_Compare_The_Description()
+        public void Should_Compare_The_Description_And_Whether_It_Is_Async()
         {
-            var guard = new GuardDefinition("power");
-            var same = new GuardDefinition("power");
+            var guard = new GuardDefinition("power", false);
+            var same = new GuardDefinition("power", false);
 
             guard.ShouldBe(same);
             guard.GetHashCode().ShouldBe(same.GetHashCode());
-            guard.ShouldNotBe(new GuardDefinition("bulb"));
+            guard.GetHashCode().ShouldNotBe(new GuardDefinition("power", true).GetHashCode());
+            guard.ShouldNotBe(new GuardDefinition("bulb", false));
+            guard.ShouldNotBe(new GuardDefinition("power", true));
         }
     }
 
     public class ActionDefinitionEquality : StateMachineDefinitionFixture
     {
         [Fact]
-        public void Should_Compare_The_Description_And_The_Triggers()
+        public void Should_Compare_The_Description_The_Triggers_And_Whether_It_Is_Async()
         {
-            var action = new ActionDefinition<LightTrigger>("start", [LightTrigger.Reset, LightTrigger.Toggle]);
-            var same = new ActionDefinition<LightTrigger>("start", [LightTrigger.Reset, LightTrigger.Toggle]);
+            var action = new ActionDefinition<LightTrigger>("start", false, [LightTrigger.Reset, LightTrigger.Toggle]);
+            var same = new ActionDefinition<LightTrigger>("start", false, [LightTrigger.Reset, LightTrigger.Toggle]);
 
             action.ShouldBe(same);
             action.GetHashCode().ShouldBe(same.GetHashCode());
-            action.ShouldNotBe(new ActionDefinition<LightTrigger>("stop", [LightTrigger.Reset, LightTrigger.Toggle]));
-            action.ShouldNotBe(new ActionDefinition<LightTrigger>("start", [LightTrigger.Toggle, LightTrigger.Reset]));
-            action.ShouldNotBe(new ActionDefinition<LightTrigger>("start", [LightTrigger.Reset]));
-            action.ShouldNotBe(new ActionDefinition<LightTrigger>("start", []));
+            action.GetHashCode().ShouldNotBe(
+                new ActionDefinition<LightTrigger>("start", true, [LightTrigger.Reset, LightTrigger.Toggle]).GetHashCode());
+            action.ShouldNotBe(new ActionDefinition<LightTrigger>("stop", false, [LightTrigger.Reset, LightTrigger.Toggle]));
+            action.ShouldNotBe(new ActionDefinition<LightTrigger>("start", false, [LightTrigger.Toggle, LightTrigger.Reset]));
+            action.ShouldNotBe(new ActionDefinition<LightTrigger>("start", false, [LightTrigger.Reset]));
+            action.ShouldNotBe(new ActionDefinition<LightTrigger>("start", false, []));
+            action.ShouldNotBe(new ActionDefinition<LightTrigger>("start", true, [LightTrigger.Reset, LightTrigger.Toggle]));
             action.Equals(null).ShouldBeFalse();
         }
     }

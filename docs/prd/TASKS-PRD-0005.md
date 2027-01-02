@@ -6,7 +6,7 @@
 - PRD: `docs/prd/PRD-0005-async-and-cancellation.md`
 - Status: In Progress
 - Started: 2027-01-01
-- Progress: 44/69
+- Progress: 49/69
 
 ## Settled for delivery
 
@@ -255,17 +255,27 @@ unless another fixture is named.
 
 - Goal: `OnEntry(async () => ...)` fails where it is written, and a definition shows what is async.
 - Requirements: A5, I1.
-- Touches: `StateConfiguration.cs`, `GuardDefinition.cs`, `ActionDefinition.cs`; both configuration fixtures and
-  `StateMachineDefinitionFixture.cs`.
+- Touches: both `StateConfiguration` files, `GuardDefinition.cs`, `ActionDefinition.cs`; a third file of the configuration fixture,
+  `StateConfigurationFixture.AsyncLambdas.cs`, and `StateMachineDefinitionFixture.cs`.
 - Validation: `dotnet test RxStateMachine.slnx`
-- Progress: 0/5 complete
+- Progress: 5/5 complete
 - Notes: this changes what existing code may do, so the changelog says so under "Changed".
 
-- [ ] 9.1 **Tests (red)** — for each of the 36 synchronous methods that take an action: an `async` lambda throws, with the whole message asserted, and adds nothing; an `async void` method passed by name; lambdas that only throw, and that discard a task, are accepted (**already green**)
-- [ ] 9.2 **Tests (red)** — `IsAsync` for each kind of guard and action, and in equality and hash codes
-- [ ] 9.3 **Green** — the check and the property
-- [ ] 9.4 Public API file, XML documentation and `CHANGELOG.md` updated; run the whole suite and format the changed files
-- [ ] 9.5 **AOT** — publish a scratch project with native AOT where a linker is available, and record what P5 does there; otherwise say in the PRD's evidence that it was not checked
+  Decisions taken here that the PRD and this plan left open:
+  - **Async methods that take a synchronous action**, such as `PermitIfAsync` with an async guard, refuse an `async` lambda too.
+    Agreed during the stage and added to A5. Without it, `async () => ...` beside an async guard was silently not awaited. The
+    check therefore covers 60 overloads: the 36 synchronous ones and 24 async ones.
+  - **Combined delegates** are refused when any of their parts is async.
+
+  Native AOT (9.5): checked on .NET 10 and 11, Windows x64, with the library itself. `async` lambdas, `async void` methods and
+  lambdas with a payload are refused with the same messages, so P5's fallback is not needed there. The linker was an old one that
+  ships with Visual Studio. It lacks two C++ runtime symbols, which the scratch project stubbed; they play no part in the check.
+
+- [x] 9.1 **Tests (red)** — for each of the 36 synchronous methods that take an action: an `async` lambda throws, with the whole message asserted, and adds nothing; an `async void` method passed by name; lambdas that only throw, and that discard a task, are accepted (**already green**)
+- [x] 9.2 **Tests (red)** — `IsAsync` for each kind of guard and action, and in equality and hash codes
+- [x] 9.3 **Green** — the check and the property
+- [x] 9.4 Public API file, XML documentation and `CHANGELOG.md` updated; run the whole suite and format the changed files
+- [x] 9.5 **AOT** — publish a scratch project with native AOT where a linker is available, and record what P5 does there; otherwise say in the PRD's evidence that it was not checked
 
 ## Stage 10 — Benchmarks and the allocation history
 

@@ -118,8 +118,8 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     /// <paramref name="actionDescription" /> is <see langword="null" />.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="destinationState" /> is the state being configured, or <paramref name="actionDescription" /> is
-    /// empty or white space.
+    /// <paramref name="transitionAction" /> is an <see langword="async" /> lambda or method, <paramref name="destinationState" /> is
+    /// the state being configured, or <paramref name="actionDescription" /> is empty or white space.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The trigger already has a registration in this state, or the machine's configuration is closed.
@@ -132,7 +132,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         ArgumentNullException.ThrowIfNull(transitionAction);
         ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
 
-        var action = CreateAction(transitionAction, actionDescription);
+        var action = CreateAction(trigger, transitionAction, actionDescription);
 
         return AddPermit(trigger, destinationState, action);
     }
@@ -155,8 +155,8 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     /// <paramref name="actionDescription" /> is <see langword="null" />.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="destinationState" /> is the state being configured, or <paramref name="actionDescription" /> is
-    /// empty or white space.
+    /// <paramref name="transitionAction" /> is an <see langword="async" /> lambda or method, <paramref name="destinationState" /> is
+    /// the state being configured, or <paramref name="actionDescription" /> is empty or white space.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The trigger already has a registration in this state, or the machine's configuration is closed.
@@ -170,7 +170,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         ArgumentNullException.ThrowIfNull(transitionAction);
         ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
 
-        var action = CreateAction(transitionAction, actionDescription);
+        var action = CreateAction(trigger, transitionAction, actionDescription);
 
         return AddPermit(trigger, destinationState, action);
     }
@@ -196,9 +196,9 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     /// <paramref name="actionDescription" /> is <see langword="null" />.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="destinationState" /> is the state being configured, <paramref name="actionDescription" /> is
-    /// empty or white space, or the machine does not declare <typeparamref name="TPayload" /> as the trigger's payload
-    /// type.
+    /// <paramref name="transitionAction" /> is an <see langword="async" /> lambda or method, <paramref name="destinationState" /> is
+    /// the state being configured, <paramref name="actionDescription" /> is empty or white space, or the machine does not declare
+    /// <typeparamref name="TPayload" /> as the trigger's payload type.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The trigger already has a registration in this state, or the machine's configuration is closed.
@@ -213,7 +213,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         ArgumentNullException.ThrowIfNull(transitionAction);
         ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
 
-        var action = CreateAction(transitionAction, actionDescription);
+        var action = CreateAction(trigger.Trigger, transitionAction, actionDescription);
 
         return AddPermit(GetDeclaredTrigger(trigger), destinationState, action);
     }
@@ -240,9 +240,9 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     /// <paramref name="actionDescription" /> is <see langword="null" />.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="destinationState" /> is the state being configured, <paramref name="actionDescription" /> is
-    /// empty or white space, or the machine does not declare <typeparamref name="TPayload" /> as the trigger's payload
-    /// type.
+    /// <paramref name="transitionAction" /> is an <see langword="async" /> lambda or method, <paramref name="destinationState" /> is
+    /// the state being configured, <paramref name="actionDescription" /> is empty or white space, or the machine does not declare
+    /// <typeparamref name="TPayload" /> as the trigger's payload type.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The trigger already has a registration in this state, or the machine's configuration is closed.
@@ -257,7 +257,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         ArgumentNullException.ThrowIfNull(transitionAction);
         ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
 
-        var action = CreateAction(transitionAction, actionDescription);
+        var action = CreateAction(trigger.Trigger, transitionAction, actionDescription);
 
         return AddPermit(GetDeclaredTrigger(trigger), destinationState, action);
     }
@@ -322,8 +322,9 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     /// <paramref name="actionDescription" /> is <see langword="null" />.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="destinationState" /> is the state being configured, or <paramref name="guardDescription" /> or
-    /// <paramref name="actionDescription" /> is empty or white space.
+    /// <paramref name="transitionAction" /> is an <see langword="async" /> lambda or method, <paramref name="destinationState" /> is
+    /// the state being configured, or <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white
+    /// space.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
@@ -339,7 +340,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
         ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
 
-        var action = CreateAction(transitionAction, actionDescription);
+        var action = CreateAction(trigger, transitionAction, actionDescription);
 
         return AddGuardedPermit(trigger, destinationState, CreateGuard(guard, guardDescription), action);
     }
@@ -369,8 +370,9 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     /// <paramref name="actionDescription" /> is <see langword="null" />.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="destinationState" /> is the state being configured, or <paramref name="guardDescription" /> or
-    /// <paramref name="actionDescription" /> is empty or white space.
+    /// <paramref name="transitionAction" /> is an <see langword="async" /> lambda or method, <paramref name="destinationState" /> is
+    /// the state being configured, or <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white
+    /// space.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
@@ -386,7 +388,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
         ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
 
-        var action = CreateAction(transitionAction, actionDescription);
+        var action = CreateAction(trigger, transitionAction, actionDescription);
 
         return AddGuardedPermit(trigger, destinationState, CreateGuard(guard, guardDescription), action);
     }
@@ -466,9 +468,9 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     /// <paramref name="actionDescription" /> is <see langword="null" />.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="destinationState" /> is the state being configured, <paramref name="guardDescription" /> or
-    /// <paramref name="actionDescription" /> is empty or white space, or the machine does not declare
-    /// <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// <paramref name="transitionAction" /> is an <see langword="async" /> lambda or method, <paramref name="destinationState" /> is
+    /// the state being configured, <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white
+    /// space, or the machine does not declare <typeparamref name="TPayload" /> as the trigger's payload type.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
@@ -486,7 +488,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
         ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
 
-        var action = CreateAction(transitionAction, actionDescription);
+        var action = CreateAction(trigger.Trigger, transitionAction, actionDescription);
 
         return AddGuardedPermit(GetDeclaredTrigger(trigger), destinationState, CreateGuard(guard, guardDescription),
             action);
@@ -523,9 +525,9 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     /// <paramref name="actionDescription" /> is <see langword="null" />.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="destinationState" /> is the state being configured, <paramref name="guardDescription" /> or
-    /// <paramref name="actionDescription" /> is empty or white space, or the machine does not declare
-    /// <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// <paramref name="transitionAction" /> is an <see langword="async" /> lambda or method, <paramref name="destinationState" /> is
+    /// the state being configured, <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white
+    /// space, or the machine does not declare <typeparamref name="TPayload" /> as the trigger's payload type.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
@@ -543,7 +545,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
         ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
 
-        var action = CreateAction(transitionAction, actionDescription);
+        var action = CreateAction(trigger.Trigger, transitionAction, actionDescription);
 
         return AddGuardedPermit(GetDeclaredTrigger(trigger), destinationState, CreateGuard(guard, guardDescription),
             action);
@@ -592,8 +594,8 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     /// <paramref name="actionDescription" /> is <see langword="null" />.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="destinationState" /> is the state being configured, or <paramref name="actionDescription" /> is
-    /// empty or white space.
+    /// <paramref name="transitionAction" /> is an <see langword="async" /> lambda or method, <paramref name="destinationState" /> is
+    /// the state being configured, or <paramref name="actionDescription" /> is empty or white space.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The trigger already has a fallback or an unguarded registration in this state, or the machine's
@@ -607,7 +609,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         ArgumentNullException.ThrowIfNull(transitionAction);
         ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
 
-        var action = CreateAction(transitionAction, actionDescription);
+        var action = CreateAction(trigger, transitionAction, actionDescription);
 
         return AddFallback(trigger, destinationState, action);
     }
@@ -631,8 +633,8 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     /// <paramref name="actionDescription" /> is <see langword="null" />.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="destinationState" /> is the state being configured, or <paramref name="actionDescription" /> is
-    /// empty or white space.
+    /// <paramref name="transitionAction" /> is an <see langword="async" /> lambda or method, <paramref name="destinationState" /> is
+    /// the state being configured, or <paramref name="actionDescription" /> is empty or white space.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The trigger already has a fallback or an unguarded registration in this state, or the machine's
@@ -647,7 +649,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         ArgumentNullException.ThrowIfNull(transitionAction);
         ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
 
-        var action = CreateAction(transitionAction, actionDescription);
+        var action = CreateAction(trigger, transitionAction, actionDescription);
 
         return AddFallback(trigger, destinationState, action);
     }
@@ -674,9 +676,9 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     /// <paramref name="actionDescription" /> is <see langword="null" />.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="destinationState" /> is the state being configured, <paramref name="actionDescription" /> is
-    /// empty or white space, or the machine does not declare <typeparamref name="TPayload" /> as the trigger's payload
-    /// type.
+    /// <paramref name="transitionAction" /> is an <see langword="async" /> lambda or method, <paramref name="destinationState" /> is
+    /// the state being configured, <paramref name="actionDescription" /> is empty or white space, or the machine does not declare
+    /// <typeparamref name="TPayload" /> as the trigger's payload type.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The trigger already has a fallback or an unguarded registration in this state, or the machine's
@@ -692,7 +694,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         ArgumentNullException.ThrowIfNull(transitionAction);
         ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
 
-        var action = CreateAction(transitionAction, actionDescription);
+        var action = CreateAction(trigger.Trigger, transitionAction, actionDescription);
 
         return AddFallback(GetDeclaredTrigger(trigger), destinationState, action);
     }
@@ -719,9 +721,9 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     /// <paramref name="actionDescription" /> is <see langword="null" />.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="destinationState" /> is the state being configured, <paramref name="actionDescription" /> is
-    /// empty or white space, or the machine does not declare <typeparamref name="TPayload" /> as the trigger's payload
-    /// type.
+    /// <paramref name="transitionAction" /> is an <see langword="async" /> lambda or method, <paramref name="destinationState" /> is
+    /// the state being configured, <paramref name="actionDescription" /> is empty or white space, or the machine does not declare
+    /// <typeparamref name="TPayload" /> as the trigger's payload type.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The trigger already has a fallback or an unguarded registration in this state, or the machine's
@@ -737,7 +739,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         ArgumentNullException.ThrowIfNull(transitionAction);
         ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
 
-        var action = CreateAction(transitionAction, actionDescription);
+        var action = CreateAction(trigger.Trigger, transitionAction, actionDescription);
 
         return AddFallback(GetDeclaredTrigger(trigger), destinationState, action);
     }
@@ -867,7 +869,10 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     /// <paramref name="trigger" />, <paramref name="internalAction" /> or <paramref name="actionDescription" /> is
     /// <see langword="null" />.
     /// </exception>
-    /// <exception cref="ArgumentException"><paramref name="actionDescription" /> is empty or white space.</exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="internalAction" /> is an <see langword="async" /> lambda or method, or <paramref name="actionDescription" /> is
+    /// empty or white space.
+    /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The trigger already has a registration in this state, or the machine's configuration is closed.
     /// </exception>
@@ -878,7 +883,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         ArgumentNullException.ThrowIfNull(internalAction);
         ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
 
-        var action = CreateAction(internalAction, actionDescription);
+        var action = CreateAction(trigger, internalAction, actionDescription);
 
         return AddUnguardedRegistration(trigger, CreateInternalRegistration(null, action));
     }
@@ -898,7 +903,10 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     /// <paramref name="trigger" />, <paramref name="internalAction" /> or <paramref name="actionDescription" /> is
     /// <see langword="null" />.
     /// </exception>
-    /// <exception cref="ArgumentException"><paramref name="actionDescription" /> is empty or white space.</exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="internalAction" /> is an <see langword="async" /> lambda or method, or <paramref name="actionDescription" /> is
+    /// empty or white space.
+    /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The trigger already has a registration in this state, or the machine's configuration is closed.
     /// </exception>
@@ -909,7 +917,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         ArgumentNullException.ThrowIfNull(internalAction);
         ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
 
-        var action = CreateAction(internalAction, actionDescription);
+        var action = CreateAction(trigger, internalAction, actionDescription);
 
         return AddUnguardedRegistration(trigger, CreateInternalRegistration(null, action));
     }
@@ -934,8 +942,8 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     /// <see langword="null" />.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="actionDescription" /> is empty or white space, or the machine does not declare
-    /// <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// <paramref name="internalAction" /> is an <see langword="async" /> lambda or method, <paramref name="actionDescription" /> is
+    /// empty or white space, or the machine does not declare <typeparamref name="TPayload" /> as the trigger's payload type.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The trigger already has a registration in this state, or the machine's configuration is closed.
@@ -949,7 +957,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         ArgumentNullException.ThrowIfNull(internalAction);
         ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
 
-        var action = CreateAction(internalAction, actionDescription);
+        var action = CreateAction(trigger.Trigger, internalAction, actionDescription);
 
         return AddUnguardedRegistration(GetDeclaredTrigger(trigger), CreateInternalRegistration(null, action));
     }
@@ -974,8 +982,8 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     /// <see langword="null" />.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="actionDescription" /> is empty or white space, or the machine does not declare
-    /// <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// <paramref name="internalAction" /> is an <see langword="async" /> lambda or method, <paramref name="actionDescription" /> is
+    /// empty or white space, or the machine does not declare <typeparamref name="TPayload" /> as the trigger's payload type.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The trigger already has a registration in this state, or the machine's configuration is closed.
@@ -989,7 +997,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         ArgumentNullException.ThrowIfNull(internalAction);
         ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
 
-        var action = CreateAction(internalAction, actionDescription);
+        var action = CreateAction(trigger.Trigger, internalAction, actionDescription);
 
         return AddUnguardedRegistration(GetDeclaredTrigger(trigger), CreateInternalRegistration(null, action));
     }
@@ -1048,7 +1056,8 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is <see langword="null" />.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space.
+    /// <paramref name="internalAction" /> is an <see langword="async" /> lambda or method, or <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is empty or white space.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
@@ -1063,7 +1072,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
         ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
 
-        var action = CreateAction(internalAction, actionDescription);
+        var action = CreateAction(trigger, internalAction, actionDescription);
         var transitionGuard = CreateGuard(guard, guardDescription);
 
         return AddGuardedRegistration(trigger, CreateInternalRegistration(transitionGuard, action));
@@ -1091,7 +1100,8 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is <see langword="null" />.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space.
+    /// <paramref name="internalAction" /> is an <see langword="async" /> lambda or method, or <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is empty or white space.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
@@ -1106,7 +1116,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
         ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
 
-        var action = CreateAction(internalAction, actionDescription);
+        var action = CreateAction(trigger, internalAction, actionDescription);
         var transitionGuard = CreateGuard(guard, guardDescription);
 
         return AddGuardedRegistration(trigger, CreateInternalRegistration(transitionGuard, action));
@@ -1180,8 +1190,9 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is <see langword="null" />.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space, or the
-    /// machine does not declare <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// <paramref name="internalAction" /> is an <see langword="async" /> lambda or method, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is empty or white space, or the machine does not declare <typeparamref name="TPayload" />
+    /// as the trigger's payload type.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
@@ -1198,7 +1209,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
         ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
 
-        var action = CreateAction(internalAction, actionDescription);
+        var action = CreateAction(trigger.Trigger, internalAction, actionDescription);
 
         return AddGuardedRegistration(GetDeclaredTrigger(trigger),
             CreateInternalRegistration(CreateGuard(guard, guardDescription), action));
@@ -1233,8 +1244,9 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is <see langword="null" />.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space, or the
-    /// machine does not declare <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// <paramref name="internalAction" /> is an <see langword="async" /> lambda or method, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is empty or white space, or the machine does not declare <typeparamref name="TPayload" />
+    /// as the trigger's payload type.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
@@ -1251,7 +1263,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
         ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
 
-        var action = CreateAction(internalAction, actionDescription);
+        var action = CreateAction(trigger.Trigger, internalAction, actionDescription);
 
         return AddGuardedRegistration(GetDeclaredTrigger(trigger),
             CreateInternalRegistration(CreateGuard(guard, guardDescription), action));
@@ -1317,8 +1329,8 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     /// <paramref name="actionDescription" /> is <see langword="null" />.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="actionDescription" /> is empty or white space, or <paramref name="possibleDestinations" /> is
-    /// empty or contains <see langword="null" />.
+    /// <paramref name="transitionAction" /> is an <see langword="async" /> lambda or method, <paramref name="actionDescription" /> is
+    /// empty or white space, or <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The trigger already has a registration in this state, or the machine's configuration is closed.
@@ -1332,7 +1344,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         ArgumentNullException.ThrowIfNull(transitionAction);
         ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
 
-        var action = CreateAction(transitionAction, actionDescription);
+        var action = CreateAction(trigger, transitionAction, actionDescription);
         var destinations = CopyPossibleDestinations(trigger, possibleDestinations);
 
         return AddUnguardedRegistration(trigger,
@@ -1364,8 +1376,8 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     /// <paramref name="actionDescription" /> is <see langword="null" />.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="actionDescription" /> is empty or white space, or <paramref name="possibleDestinations" /> is
-    /// empty or contains <see langword="null" />.
+    /// <paramref name="transitionAction" /> is an <see langword="async" /> lambda or method, <paramref name="actionDescription" /> is
+    /// empty or white space, or <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The trigger already has a registration in this state, or the machine's configuration is closed.
@@ -1380,7 +1392,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         ArgumentNullException.ThrowIfNull(transitionAction);
         ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
 
-        var action = CreateAction(transitionAction, actionDescription);
+        var action = CreateAction(trigger, transitionAction, actionDescription);
         var destinations = CopyPossibleDestinations(trigger, possibleDestinations);
 
         return AddUnguardedRegistration(trigger,
@@ -1460,9 +1472,9 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     /// <paramref name="actionDescription" /> is <see langword="null" />.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="actionDescription" /> is empty or white space, <paramref name="possibleDestinations" /> is empty
-    /// or contains <see langword="null" />, or the machine does not declare <typeparamref name="TPayload" /> as the
-    /// trigger's payload type.
+    /// <paramref name="transitionAction" /> is an <see langword="async" /> lambda or method, <paramref name="actionDescription" /> is
+    /// empty or white space, <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />, or the machine
+    /// does not declare <typeparamref name="TPayload" /> as the trigger's payload type.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The trigger already has a registration in this state, or the machine's configuration is closed.
@@ -1478,7 +1490,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         ArgumentNullException.ThrowIfNull(transitionAction);
         ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
 
-        var action = CreateAction(transitionAction, actionDescription);
+        var action = CreateAction(trigger.Trigger, transitionAction, actionDescription);
         var destinations = CopyPossibleDestinations(trigger.Trigger, possibleDestinations);
 
         return AddUnguardedRegistration(GetDeclaredTrigger(trigger),
@@ -1515,9 +1527,9 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     /// <paramref name="actionDescription" /> is <see langword="null" />.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="actionDescription" /> is empty or white space, <paramref name="possibleDestinations" /> is empty
-    /// or contains <see langword="null" />, or the machine does not declare <typeparamref name="TPayload" /> as the
-    /// trigger's payload type.
+    /// <paramref name="transitionAction" /> is an <see langword="async" /> lambda or method, <paramref name="actionDescription" /> is
+    /// empty or white space, <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />, or the machine
+    /// does not declare <typeparamref name="TPayload" /> as the trigger's payload type.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The trigger already has a registration in this state, or the machine's configuration is closed.
@@ -1533,7 +1545,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         ArgumentNullException.ThrowIfNull(transitionAction);
         ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
 
-        var action = CreateAction(transitionAction, actionDescription);
+        var action = CreateAction(trigger.Trigger, transitionAction, actionDescription);
         var destinations = CopyPossibleDestinations(trigger.Trigger, possibleDestinations);
 
         return AddUnguardedRegistration(GetDeclaredTrigger(trigger),
@@ -1618,8 +1630,9 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     /// <paramref name="actionDescription" /> is <see langword="null" />.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space, or
-    /// <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />.
+    /// <paramref name="transitionAction" /> is an <see langword="async" /> lambda or method, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is empty or white space, or <paramref name="possibleDestinations" /> is empty or contains
+    /// <see langword="null" />.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
@@ -1636,7 +1649,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
         ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
 
-        var action = CreateAction(transitionAction, actionDescription);
+        var action = CreateAction(trigger, transitionAction, actionDescription);
         var transitionGuard = CreateGuard(guard, guardDescription);
         var destinations = CopyPossibleDestinations(trigger, possibleDestinations);
 
@@ -1676,8 +1689,9 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     /// <paramref name="actionDescription" /> is <see langword="null" />.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space, or
-    /// <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />.
+    /// <paramref name="transitionAction" /> is an <see langword="async" /> lambda or method, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is empty or white space, or <paramref name="possibleDestinations" /> is empty or contains
+    /// <see langword="null" />.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
@@ -1694,7 +1708,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
         ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
 
-        var action = CreateAction(transitionAction, actionDescription);
+        var action = CreateAction(trigger, transitionAction, actionDescription);
         var transitionGuard = CreateGuard(guard, guardDescription);
         var destinations = CopyPossibleDestinations(trigger, possibleDestinations);
 
@@ -1797,9 +1811,9 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     /// <paramref name="actionDescription" /> is <see langword="null" />.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space,
-    /// <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />, or the machine does not
-    /// declare <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// <paramref name="transitionAction" /> is an <see langword="async" /> lambda or method, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is empty or white space, <paramref name="possibleDestinations" /> is empty or contains
+    /// <see langword="null" />, or the machine does not declare <typeparamref name="TPayload" /> as the trigger's payload type.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
@@ -1818,7 +1832,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
         ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
 
-        var action = CreateAction(transitionAction, actionDescription);
+        var action = CreateAction(trigger.Trigger, transitionAction, actionDescription);
         var destinations = CopyPossibleDestinations(trigger.Trigger, possibleDestinations);
 
         return AddGuardedRegistration(GetDeclaredTrigger(trigger),
@@ -1865,9 +1879,9 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     /// <paramref name="actionDescription" /> is <see langword="null" />.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="guardDescription" /> or <paramref name="actionDescription" /> is empty or white space,
-    /// <paramref name="possibleDestinations" /> is empty or contains <see langword="null" />, or the machine does not
-    /// declare <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// <paramref name="transitionAction" /> is an <see langword="async" /> lambda or method, <paramref name="guardDescription" /> or
+    /// <paramref name="actionDescription" /> is empty or white space, <paramref name="possibleDestinations" /> is empty or contains
+    /// <see langword="null" />, or the machine does not declare <typeparamref name="TPayload" /> as the trigger's payload type.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The trigger has an unguarded registration in this state, or the machine's configuration is closed.
@@ -1887,7 +1901,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         ArgumentException.ThrowIfNullOrWhiteSpace(guardDescription);
         ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
 
-        var action = CreateAction(transitionAction, actionDescription);
+        var action = CreateAction(trigger.Trigger, transitionAction, actionDescription);
         var destinations = CopyPossibleDestinations(trigger.Trigger, possibleDestinations);
 
         return AddGuardedRegistration(GetDeclaredTrigger(trigger),
@@ -1908,7 +1922,10 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="entryAction" /> or <paramref name="actionDescription" /> is <see langword="null" />.
     /// </exception>
-    /// <exception cref="ArgumentException"><paramref name="actionDescription" /> is empty or white space.</exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="entryAction" /> is an <see langword="async" /> lambda or method, or <paramref name="actionDescription" /> is
+    /// empty or white space.
+    /// </exception>
     /// <exception cref="InvalidOperationException">The machine's configuration is closed.</exception>
     public StateConfiguration<TState, TTrigger> OnEntry(Action entryAction,
         [CallerArgumentExpression(nameof(entryAction))] string? actionDescription = null)
@@ -1916,7 +1933,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         ArgumentNullException.ThrowIfNull(entryAction);
         ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
 
-        var action = CreateAction(entryAction, actionDescription);
+        var action = CreateAction(null, entryAction, actionDescription);
 
         return AddEntryAction(action);
     }
@@ -1935,7 +1952,10 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="entryAction" /> or <paramref name="actionDescription" /> is <see langword="null" />.
     /// </exception>
-    /// <exception cref="ArgumentException"><paramref name="actionDescription" /> is empty or white space.</exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="entryAction" /> is an <see langword="async" /> lambda or method, or <paramref name="actionDescription" /> is
+    /// empty or white space.
+    /// </exception>
     /// <exception cref="InvalidOperationException">The machine's configuration is closed.</exception>
     public StateConfiguration<TState, TTrigger> OnEntry(Action<Transition<TState, TTrigger>> entryAction,
         [CallerArgumentExpression(nameof(entryAction))] string? actionDescription = null)
@@ -1943,7 +1963,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         ArgumentNullException.ThrowIfNull(entryAction);
         ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
 
-        var action = CreateAction(entryAction, actionDescription);
+        var action = CreateAction(null, entryAction, actionDescription);
 
         return AddEntryAction(action);
     }
@@ -1963,7 +1983,10 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     /// <paramref name="trigger" />, <paramref name="entryAction" /> or <paramref name="actionDescription" /> is
     /// <see langword="null" />.
     /// </exception>
-    /// <exception cref="ArgumentException"><paramref name="actionDescription" /> is empty or white space.</exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="entryAction" /> is an <see langword="async" /> lambda or method, or <paramref name="actionDescription" /> is
+    /// empty or white space.
+    /// </exception>
     /// <exception cref="InvalidOperationException">The machine's configuration is closed.</exception>
     public StateConfiguration<TState, TTrigger> OnEntryFrom(TTrigger trigger, Action entryAction,
         [CallerArgumentExpression(nameof(entryAction))] string? actionDescription = null)
@@ -1972,7 +1995,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         ArgumentNullException.ThrowIfNull(entryAction);
         ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
 
-        var action = CreateAction(entryAction, actionDescription);
+        var action = CreateAction(trigger, entryAction, actionDescription);
 
         return AddEntryActionForTrigger(trigger, action);
     }
@@ -1992,7 +2015,10 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     /// <paramref name="trigger" />, <paramref name="entryAction" /> or <paramref name="actionDescription" /> is
     /// <see langword="null" />.
     /// </exception>
-    /// <exception cref="ArgumentException"><paramref name="actionDescription" /> is empty or white space.</exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="entryAction" /> is an <see langword="async" /> lambda or method, or <paramref name="actionDescription" /> is
+    /// empty or white space.
+    /// </exception>
     /// <exception cref="InvalidOperationException">The machine's configuration is closed.</exception>
     public StateConfiguration<TState, TTrigger> OnEntryFrom(TTrigger trigger, Action<Transition<TState, TTrigger>> entryAction,
         [CallerArgumentExpression(nameof(entryAction))] string? actionDescription = null)
@@ -2001,7 +2027,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         ArgumentNullException.ThrowIfNull(entryAction);
         ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
 
-        var action = CreateAction(entryAction, actionDescription);
+        var action = CreateAction(trigger, entryAction, actionDescription);
 
         return AddEntryActionForTrigger(trigger, action);
     }
@@ -2026,8 +2052,8 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     /// <see langword="null" />.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="actionDescription" /> is empty or white space, or the machine does not declare
-    /// <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// <paramref name="entryAction" /> is an <see langword="async" /> lambda or method, <paramref name="actionDescription" /> is empty
+    /// or white space, or the machine does not declare <typeparamref name="TPayload" /> as the trigger's payload type.
     /// </exception>
     /// <exception cref="InvalidOperationException">The machine's configuration is closed.</exception>
     public StateConfiguration<TState, TTrigger> OnEntryFrom<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
@@ -2039,7 +2065,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         ArgumentNullException.ThrowIfNull(entryAction);
         ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
 
-        var action = CreateAction(entryAction, actionDescription);
+        var action = CreateAction(trigger.Trigger, entryAction, actionDescription);
 
         return AddEntryActionForTrigger(GetDeclaredTrigger(trigger), action);
     }
@@ -2064,8 +2090,8 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     /// <see langword="null" />.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="actionDescription" /> is empty or white space, or the machine does not declare
-    /// <typeparamref name="TPayload" /> as the trigger's payload type.
+    /// <paramref name="entryAction" /> is an <see langword="async" /> lambda or method, <paramref name="actionDescription" /> is empty
+    /// or white space, or the machine does not declare <typeparamref name="TPayload" /> as the trigger's payload type.
     /// </exception>
     /// <exception cref="InvalidOperationException">The machine's configuration is closed.</exception>
     public StateConfiguration<TState, TTrigger> OnEntryFrom<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger,
@@ -2077,7 +2103,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         ArgumentNullException.ThrowIfNull(entryAction);
         ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
 
-        var action = CreateAction(entryAction, actionDescription);
+        var action = CreateAction(trigger.Trigger, entryAction, actionDescription);
 
         return AddEntryActionForTrigger(GetDeclaredTrigger(trigger), action);
     }
@@ -2094,7 +2120,10 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="exitAction" /> or <paramref name="actionDescription" /> is <see langword="null" />.
     /// </exception>
-    /// <exception cref="ArgumentException"><paramref name="actionDescription" /> is empty or white space.</exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="exitAction" /> is an <see langword="async" /> lambda or method, or <paramref name="actionDescription" /> is
+    /// empty or white space.
+    /// </exception>
     /// <exception cref="InvalidOperationException">The machine's configuration is closed.</exception>
     public StateConfiguration<TState, TTrigger> OnExit(Action exitAction,
         [CallerArgumentExpression(nameof(exitAction))] string? actionDescription = null)
@@ -2102,7 +2131,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         ArgumentNullException.ThrowIfNull(exitAction);
         ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
 
-        var action = CreateAction(exitAction, actionDescription);
+        var action = CreateAction(null, exitAction, actionDescription);
 
         return AddExitAction(action);
     }
@@ -2120,7 +2149,10 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="exitAction" /> or <paramref name="actionDescription" /> is <see langword="null" />.
     /// </exception>
-    /// <exception cref="ArgumentException"><paramref name="actionDescription" /> is empty or white space.</exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="exitAction" /> is an <see langword="async" /> lambda or method, or <paramref name="actionDescription" /> is
+    /// empty or white space.
+    /// </exception>
     /// <exception cref="InvalidOperationException">The machine's configuration is closed.</exception>
     public StateConfiguration<TState, TTrigger> OnExit(Action<Transition<TState, TTrigger>> exitAction,
         [CallerArgumentExpression(nameof(exitAction))] string? actionDescription = null)
@@ -2128,7 +2160,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         ArgumentNullException.ThrowIfNull(exitAction);
         ArgumentException.ThrowIfNullOrWhiteSpace(actionDescription);
 
-        var action = CreateAction(exitAction, actionDescription);
+        var action = CreateAction(null, exitAction, actionDescription);
 
         return AddExitAction(action);
     }
@@ -2152,7 +2184,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
     internal StateDefinition<TState, TTrigger> CreateDefinition()
     {
         return new StateDefinition<TState, TTrigger>(State, [.. _registeredTriggers.SelectMany(CreateTransitionDefinitions)],
-            [.. _entryActionDefinitions], [.. _exitActions.Select(CreateActionDefinition)]);
+            [.. _entryActionDefinitions], [.. _exitActions.Select(exitAction => CreateActionDefinition(exitAction, []))]);
     }
 
     /// <summary>
@@ -2198,8 +2230,8 @@ public sealed partial class StateConfiguration<TState, TTrigger>
 
         foreach (var registration in registrations.GetAllInOrder())
         {
-            var guard = registration.Guard is null ? null : new GuardDefinition(registration.Guard.Description);
-            var action = registration.TransitionAction is null ? null : CreateActionDefinition(registration.TransitionAction);
+            var guard = registration.Guard is null ? null : CreateGuardDefinition(registration.Guard);
+            var action = registration.TransitionAction is null ? null : CreateActionDefinition(registration.TransitionAction, []);
             var isFallback = ReferenceEquals(registration, registrations.Fallback);
 
             yield return new TransitionDefinition<TState, TTrigger>(trigger, registration.Kind, [.. registration.Destinations],
@@ -2207,9 +2239,15 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         }
     }
 
-    private static ActionDefinition<TTrigger> CreateActionDefinition(ConfiguredAction<TState, TTrigger> action)
+    private static GuardDefinition CreateGuardDefinition(TransitionGuard guard)
     {
-        return new ActionDefinition<TTrigger>(action.Description, []);
+        return new GuardDefinition(guard.Description, guard.AsyncCondition is not null);
+    }
+
+    private static ActionDefinition<TTrigger> CreateActionDefinition(ConfiguredAction<TState, TTrigger> action,
+        IReadOnlyList<TTrigger> triggers)
+    {
+        return new ActionDefinition<TTrigger>(action.Description, action.AsyncAction is not null, triggers);
     }
 
     private StateConfiguration<TState, TTrigger> AddPermit(TTrigger trigger, TState destinationState,
@@ -2313,7 +2351,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
             HasAsyncEntryActions = true;
             _hasAsyncEntryActionForEveryTrigger = true;
         }
-        _entryActionDefinitions.Add(new ActionDefinition<TTrigger>(entryAction.Description, []));
+        _entryActionDefinitions.Add(CreateActionDefinition(entryAction, []));
 
         return this;
     }
@@ -2330,7 +2368,7 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         }
 
         entryActionsForTrigger.Add(entryAction);
-        _entryActionDefinitions.Add(new ActionDefinition<TTrigger>(entryAction.Description, [trigger]));
+        _entryActionDefinitions.Add(CreateActionDefinition(entryAction, [trigger]));
         _machine.RecordNames(trigger, []);
 
         if (entryAction.AsyncAction is not null)
@@ -2430,28 +2468,61 @@ public sealed partial class StateConfiguration<TState, TTrigger>
         return new TransitionGuard(payload => guard.Invoke((TPayload)payload!), guardDescription, true);
     }
 
-    private static ConfiguredAction<TState, TTrigger> CreateAction(Action action, string actionDescription)
+    // The last two parameters are filled in by the compiler, with the caller's parameter and its method.
+    private ConfiguredAction<TState, TTrigger> CreateAction(object? trigger, Action action, string actionDescription,
+        [CallerArgumentExpression(nameof(action))] string parameterName = "", [CallerMemberName] string methodName = "")
     {
+        ThrowIfAsync(trigger, action, actionDescription, parameterName, methodName);
+
         return new ConfiguredAction<TState, TTrigger>(_ => action.Invoke(), actionDescription);
     }
 
-    private static ConfiguredAction<TState, TTrigger> CreateAction(Action<Transition<TState, TTrigger>> action, string actionDescription)
+    private ConfiguredAction<TState, TTrigger> CreateAction(object? trigger, Action<Transition<TState, TTrigger>> action,
+        string actionDescription, [CallerArgumentExpression(nameof(action))] string parameterName = "",
+        [CallerMemberName] string methodName = "")
     {
+        ThrowIfAsync(trigger, action, actionDescription, parameterName, methodName);
+
         return new ConfiguredAction<TState, TTrigger>(action, actionDescription);
     }
 
-    private static ConfiguredAction<TState, TTrigger> CreateAction<TPayload>(Action<TPayload> action, string actionDescription)
+    private ConfiguredAction<TState, TTrigger> CreateAction<TPayload>(object? trigger, Action<TPayload> action, string actionDescription,
+        [CallerArgumentExpression(nameof(action))] string parameterName = "", [CallerMemberName] string methodName = "")
         where TPayload : notnull
     {
+        ThrowIfAsync(trigger, action, actionDescription, parameterName, methodName);
+
         return new ConfiguredAction<TState, TTrigger>(transition => action.Invoke((TPayload)transition.Payload!), actionDescription);
     }
 
-    private static ConfiguredAction<TState, TTrigger> CreateAction<TPayload>(Action<TPayload, Transition<TState, TTrigger>> action,
-        string actionDescription)
+    private ConfiguredAction<TState, TTrigger> CreateAction<TPayload>(object? trigger, Action<TPayload, Transition<TState, TTrigger>> action,
+        string actionDescription, [CallerArgumentExpression(nameof(action))] string parameterName = "",
+        [CallerMemberName] string methodName = "")
         where TPayload : notnull
     {
+        ThrowIfAsync(trigger, action, actionDescription, parameterName, methodName);
+
         return new ConfiguredAction<TState, TTrigger>(transition => action.Invoke((TPayload)transition.Payload!, transition),
             actionDescription);
+    }
+
+    // An async lambda fits an Action, but the machine could neither wait for it nor see it fail. The compiler marks async lambdas
+    // and methods with an attribute. One that only calls an async method and discards its task carries no mark, so it is accepted.
+    private void ThrowIfAsync(object? trigger, Delegate action, string actionDescription, string parameterName, string methodName)
+    {
+        if (!action.GetInvocationList().Any(item => item.Method.IsDefined(typeof(AsyncStateMachineAttribute), false)))
+        {
+            return;
+        }
+
+        var subject = trigger is null ? $"State '{State}'" : $"Trigger '{trigger}' in state '{State}'";
+
+        // An async method takes a synchronous action beside an async guard or destination function.
+        var asyncMethodName = methodName.EndsWith("Async", StringComparison.Ordinal) ? methodName : $"{methodName}Async";
+
+        throw new ArgumentException(
+            $"{subject} was given an async action that would not be awaited: '{actionDescription}'. " +
+            $"Use {asyncMethodName} with an action that takes a CancellationToken and returns a task.", parameterName);
     }
 
     private TTrigger GetDeclaredTrigger<TPayload>(TriggerWithPayload<TTrigger, TPayload> trigger)

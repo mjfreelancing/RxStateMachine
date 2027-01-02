@@ -17,6 +17,11 @@ public sealed record ActionDefinition<TTrigger>
     public string Description { get; }
 
     /// <summary>
+    /// Gets whether the action is async, so that only <c>FireAsync</c> can run it.
+    /// </summary>
+    public bool IsAsync { get; }
+
+    /// <summary>
     /// Gets the triggers an entry action is limited to. The list is empty for an entry action that runs for every
     /// trigger, and for every exit action and transition action.
     /// </summary>
@@ -26,10 +31,12 @@ public sealed record ActionDefinition<TTrigger>
     /// Creates the definition of an action.
     /// </summary>
     /// <param name="description">The action's description.</param>
+    /// <param name="isAsync">Whether the action is async.</param>
     /// <param name="triggers">The triggers an entry action is limited to, or none.</param>
-    internal ActionDefinition(string description, IReadOnlyList<TTrigger> triggers)
+    internal ActionDefinition(string description, bool isAsync, IReadOnlyList<TTrigger> triggers)
     {
         Description = description;
+        IsAsync = isAsync;
         Triggers = triggers;
     }
 
@@ -38,7 +45,7 @@ public sealed record ActionDefinition<TTrigger>
     /// <inheritdoc />
     public bool Equals(ActionDefinition<TTrigger>? other)
     {
-        return other is not null && Description == other.Description && Triggers.SequenceEqual(other.Triggers);
+        return other is not null && Description == other.Description && IsAsync == other.IsAsync && Triggers.SequenceEqual(other.Triggers);
     }
 
     /// <inheritdoc />
@@ -46,6 +53,7 @@ public sealed record ActionDefinition<TTrigger>
     {
         var hashCode = new HashCode();
         hashCode.Add(Description);
+        hashCode.Add(IsAsync);
 
         foreach (var trigger in Triggers)
         {
